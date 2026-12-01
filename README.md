@@ -103,17 +103,36 @@ Setiap kali kamu membagikan foto, dokumen, atau rekaman suara, sering kali ada i
 
 ---
 
+## Tech Stack
+
+<p align="left">
+  <img src="https://img.shields.io/badge/React_19-141413?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-141413?style=for-the-badge&logo=typescript&logoColor=3178C6" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Vite_8-141413?style=for-the-badge&logo=vite&logoColor=646CFF" alt="Vite 8" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS_v4-141413?style=for-the-badge&logo=tailwindcss&logoColor=06B6D4" alt="Tailwind CSS v4" />
+  <img src="https://img.shields.io/badge/Cloudflare_Workers-141413?style=for-the-badge&logo=cloudflareworkers&logoColor=F38020" alt="Cloudflare Workers" />
+  <img src="https://img.shields.io/badge/Playwright-141413?style=for-the-badge&logo=playwright&logoColor=2EAD33" alt="Playwright" />
+</p>
+
+<p align="left">
+  <img src="https://img.shields.io/badge/pdf--lib_(lazy)-2C2B28?style=flat-square" alt="pdf-lib" />
+  <img src="https://img.shields.io/badge/JSZip_(lazy)-2C2B28?style=flat-square" alt="JSZip" />
+  <img src="https://img.shields.io/badge/heic--to_WASM_(lazy)-2C2B28?style=flat-square" alt="heic-to" />
+  <img src="https://img.shields.io/badge/Lucide_Icons-2C2B28?style=flat-square" alt="Lucide Icons" />
+  <img src="https://img.shields.io/badge/Canvas_2D_%26_Binary_Engine_(0_KB)-158059?style=flat-square" alt="Pure Canvas & Binary Engine" />
+</p>
+
+---
+
 <details>
 <summary><strong>Untuk Pengembang (Menjalankan & Memverifikasi Secara Lokal)</strong></summary>
 
 <br />
 
-Dibangun dengan **React 19**, **TypeScript (`strict`)**, **Vite 8**, **Tailwind CSS v4**, dan di-hosting statis di **Cloudflare Workers Static Assets** (`wrangler.jsonc`). Modul berat (`pdf-lib`, `jszip`, `heic-to`) dimuat secara *lazy* hanya ketika format terkait digunakan.
-
 ```bash
 npm install
-npm run dev              # Jalankan server lokal
-npm run verify           # Typecheck, unit test, production build & audit aset
+npm run dev              # Jalankan server lokal (HMR)
+npm run verify           # Typecheck strict, unit test, production build & audit aset
 npm run test:responsive  # Pengujian responsif Playwright (320px – 1920px)
 ```
 
