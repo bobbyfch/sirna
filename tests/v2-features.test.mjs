@@ -54,7 +54,7 @@ function fixImports(relPath) {
 
 const { inspectFile, parseC2paSummary, computeAiVerdict, shouldSkipImageCleaning } = await import(fixImports('inspection.js'));
 const { stripMp3Meta, stripWavMeta, stripM4aMeta } = await import(fixImports('engine/audio.js'));
-const { clampBox } = await import(fixImports('engine/redact.js'));
+const { clampBox, buildRedactTemplate } = await import(fixImports('engine/redact.js'));
 const { cleanInvisibleText, redactSensitiveText } = await import(fixImports('engine/textclean.js'));
 const { isSensitiveOcrToken, isSensitiveOcrLine } = await import(fixImports('engine/autodetect.js'));
 const { cleanPdfBlob } = await import(fixImports('engine/pdf.js'));
@@ -288,4 +288,16 @@ test('OCR PII matchers accurately flag NIK, phone, email, and Indonesian license
   assert.equal(isSensitiveOcrToken('Halo'), false);
   assert.equal(isSensitiveOcrLine('Plat B 1234 ABC'), true);
   assert.equal(isSensitiveOcrLine('Selamat pagi'), false);
+});
+
+test('Indonesian redaction templates produce valid normalized tunable boxes for e-KTP, Bank Card, and Resi', () => {
+  const ktp = buildRedactTemplate('ktp', 'blur', '🙈', 0.8);
+  assert.equal(ktp.length, 3);
+  assert.ok(ktp.some(b => b.label === 'NIK'));
+  assert.ok(ktp.some(b => b.label === 'Tanda Tangan'));
+  for (const b of ktp) {
+    assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= 1 && b.y + b.h <= 1);
+  }
+  assert.equal(buildRedactTemplate('card', 'solid').length, 2);
+  assert.equal(buildRedactTemplate('resi', 'pixelate').length, 2);
 });

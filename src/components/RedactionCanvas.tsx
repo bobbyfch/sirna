@@ -1,32 +1,55 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { clampBox, paintRedactionRegion, type RedactBox, type RedactStyle } from "../engine/redact";
+import {
+  clampBox,
+  paintRedactionRegion,
+  paintVerificationWatermark,
+  type RedactBox,
+  type RedactStyle,
+} from "../engine/redact";
 
 interface RedactionCanvasProps {
   imageUrl: string;
   imageName: string;
   style: RedactStyle;
   emoji?: string;
+  strength?: number;
+  watermarkText?: string;
   boxes: RedactBox[];
+  selectedBoxId: string | null;
+  onSelectBox: (id: string | null) => void;
   onAddBox: (box: RedactBox) => void;
-  onRemoveBox?: (id: string) => void;
+  onUpdateBox: (id: string, patch: Partial<RedactBox>) => void;
+  onRemoveBox: (id: string) => void;
 }
+
+type HandleKind = "nw" | "ne" | "sw" | "se";
+
+type DragState =
+  | { mode: "draw"; startX: number; startY: number }
+  | { mode: "move"; boxId: string; offsetX: number; offsetY: number; origW: number; origH: number }
+  | { mode: "resize"; boxId: string; handle: HandleKind; orig: { x: number; y: number; w: number; h: number } };
 
 export function RedactionCanvas({
   imageUrl,
   imageName,
   style,
   emoji = "🙈",
+  strength = 0.75,
+  watermarkText = "",
   boxes,
+  selectedBoxId,
+  onSelectBox,
   onAddBox,
+  onUpdateBox,
   onRemoveBox,
 }: RedactionCanvasProps) {
   const imgRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [imgReady, setImgReady] = useState(false);
   const [draft, setDraft] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const startPt = useRef<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<DragState | null>(null);
 
-  /* Repaint live redaction preview whenever boxes, draft, or image size changes */
+  /* Repaint live redaction & watermark preview */
   useEffect(() => {
     const img = imgRef.current;
     const cv = canvasRef.current;
@@ -45,12 +68,50 @@ export function RedactionCanvas({
 
     for (const box of boxes) {
       paintRedactionRegion(ctx, img, img.naturalWidth, img.naturalHeight, w, h, box);
-      /* Subtle vermilion dashed outline so user sees placed boxes clearly */
+      const isSel = box.id === selectedBoxId;
+      const bx = box.x * w;
+      const by = box.y * h;
+      const bw = box.w * w;
+      const bh = box.h * h;
+
       ctx.save();
-      ctx.strokeStyle = "rgba(232, 69, 44, 0.72)";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 3]);
-      ctx.strokeRect(box.x * w, box.y * h, box.w * w, box.h * h);
+      ctx.strokeStyle = isSel ? "#E8452C" : "rgba(232, 69, 44, 0.72)";
+      ctx.lineWidth = isSel ? 2.2 : 1.4;
+      if (!isSel) ctx.setLineDash([4, 3]);
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.setLineDash([]);
+
+      /* Compact label tag for template/auto boxes */
+      if (box.label) {
+        const tag = box.label;
+        ctx.font = "700 10px system-ui, -apple-system, sans-serif";
+        const tw = ctx.measureText(tag).width + 10;
+        const ty = Math.max(2, by - 17);
+        ctx.fillStyle = isSel ? "#E8452C" : "rgba(20, 20, 19, 0.82)";
+        ctx.fillRect(bx, ty, tw, 16);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.textBaseline = "middle";
+        ctx.fillText(tag, bx + 5, ty + 8.5);
+      }
+
+      /* 4 corner resize handles when selected */
+      if (isSel) {
+        const corners = [
+          [bx, by],
+          [bx + bw, by],
+          [bx, by + bh],
+          [bx + bw, by + bh],
+        ];
+        for (const [cx, cy] of corners) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#E8452C";
+          ctx.stroke();
+        }
+      }
       ctx.restore();
     }
 
@@ -62,6 +123,7 @@ export function RedactionCanvas({
           ...clamped,
           style,
           emoji,
+          strength,
         });
         ctx.save();
         ctx.strokeStyle = "#E8452C";
@@ -70,9 +132,13 @@ export function RedactionCanvas({
         ctx.restore();
       }
     }
-  }, [boxes, draft, emoji, imgReady, style]);
 
-  /* Re-render overlay on resize */
+    if (watermarkText.trim()) {
+      paintVerificationWatermark(ctx, w, h, watermarkText);
+    }
+  }, [boxes, draft, emoji, imgReady, selectedBoxId, strength, style, watermarkText]);
+
+  /* Re-render overlay on window resize */
   useEffect(() => {
     if (!imgReady) return;
     const onResize = () => setDraft(d => (d ? { ...d } : null));
@@ -82,67 +148,129 @@ export function RedactionCanvas({
 
   const toNorm = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const cv = canvasRef.current;
-    if (!cv) return { x: 0, y: 0 };
+    if (!cv) return { x: 0, y: 0, pxW: 1, pxH: 1 };
     const rect = cv.getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width))),
       y: Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height))),
+      pxW: Math.max(1, rect.width),
+      pxH: Math.max(1, rect.height),
     };
+  };
+
+  const hitCorner = (box: RedactBox, nx: number, ny: number, pxW: number, pxH: number): HandleKind | null => {
+    const tolX = 14 / pxW;
+    const tolY = 14 / pxH;
+    const corners: Array<{ k: HandleKind; x: number; y: number }> = [
+      { k: "nw", x: box.x, y: box.y },
+      { k: "ne", x: box.x + box.w, y: box.y },
+      { k: "sw", x: box.x, y: box.y + box.h },
+      { k: "se", x: box.x + box.w, y: box.y + box.h },
+    ];
+    for (const c of corners) {
+      if (Math.abs(nx - c.x) <= tolX && Math.abs(ny - c.y) <= tolY) return c.k;
+    }
+    return null;
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const pt = toNorm(e);
-    startPt.current = pt;
-    setDraft({ x: pt.x, y: pt.y, w: 0, h: 0 });
+    const { x, y, pxW, pxH } = toNorm(e);
+
+    /* 1. Check resize handle on selected box first */
+    const selBox = boxes.find(b => b.id === selectedBoxId);
+    if (selBox) {
+      const handle = hitCorner(selBox, x, y, pxW, pxH);
+      if (handle) {
+        dragRef.current = {
+          mode: "resize",
+          boxId: selBox.id,
+          handle,
+          orig: { x: selBox.x, y: selBox.y, w: selBox.w, h: selBox.h },
+        };
+        return;
+      }
+    }
+
+    /* 2. Check hit inside any existing box (topmost first) -> select & move */
+    for (let i = boxes.length - 1; i >= 0; i--) {
+      const b = boxes[i];
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) {
+        onSelectBox(b.id);
+        dragRef.current = {
+          mode: "move",
+          boxId: b.id,
+          offsetX: x - b.x,
+          offsetY: y - b.y,
+          origW: b.w,
+          origH: b.h,
+        };
+        return;
+      }
+    }
+
+    /* 3. Empty space -> draw new redaction box */
+    onSelectBox(null);
+    dragRef.current = { mode: "draw", startX: x, startY: y };
+    setDraft({ x, y, w: 0, h: 0 });
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!startPt.current) return;
-    const pt = toNorm(e);
-    setDraft({
-      x: startPt.current.x,
-      y: startPt.current.y,
-      w: pt.x - startPt.current.x,
-      h: pt.y - startPt.current.y,
-    });
-  };
+    const d = dragRef.current;
+    if (!d) return;
+    const { x, y } = toNorm(e);
 
-  const finishDrag = () => {
-    const start = startPt.current;
-    const curDraft = draft;
-    startPt.current = null;
-    setDraft(null);
-    if (!start || !curDraft) return;
-
-    const clamped = clampBox(curDraft);
-    if (clamped) {
-      onAddBox({
-        id: `box-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        ...clamped,
-        style,
-        emoji,
-      });
+    if (d.mode === "draw") {
+      setDraft({ x: d.startX, y: d.startY, w: x - d.startX, h: y - d.startY });
       return;
     }
 
-    /* Tap-to-toggle: clicking an existing box removes it */
-    if (onRemoveBox) {
-      for (let i = boxes.length - 1; i >= 0; i--) {
-        const b = boxes[i];
-        if (
-          start.x >= b.x &&
-          start.x <= b.x + b.w &&
-          start.y >= b.y &&
-          start.y <= b.y + b.h
-        ) {
-          onRemoveBox(b.id);
-          return;
-        }
+    if (d.mode === "move") {
+      const nx = Math.max(0, Math.min(1 - d.origW, x - d.offsetX));
+      const ny = Math.max(0, Math.min(1 - d.origH, y - d.offsetY));
+      onUpdateBox(d.boxId, { x: nx, y: ny });
+      return;
+    }
+
+    if (d.mode === "resize") {
+      const { orig, handle } = d;
+      let x1 = orig.x;
+      let y1 = orig.y;
+      let x2 = orig.x + orig.w;
+      let y2 = orig.y + orig.h;
+      if (handle === "nw" || handle === "sw") x1 = Math.min(x2 - 0.02, Math.max(0, x));
+      if (handle === "ne" || handle === "se") x2 = Math.max(x1 + 0.02, Math.min(1, x));
+      if (handle === "nw" || handle === "ne") y1 = Math.min(y2 - 0.02, Math.max(0, y));
+      if (handle === "sw" || handle === "se") y2 = Math.max(y1 + 0.02, Math.min(1, y));
+      onUpdateBox(d.boxId, { x: x1, y: y1, w: x2 - x1, h: y2 - y1 });
+    }
+  };
+
+  const finishDrag = () => {
+    const d = dragRef.current;
+    const curDraft = draft;
+    dragRef.current = null;
+    setDraft(null);
+    if (!d) return;
+
+    if (d.mode === "draw" && curDraft) {
+      const clamped = clampBox(curDraft);
+      if (clamped) {
+        const newBox: RedactBox = {
+          id: `box-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          ...clamped,
+          style,
+          emoji,
+          strength,
+        };
+        onAddBox(newBox);
+        onSelectBox(newBox.id);
       }
     }
   };
+
+  const selectedBox = boxes.find(b => b.id === selectedBoxId) ?? null;
 
   return (
     <div className="relative inline-flex max-h-full max-w-full items-center justify-center select-none">
@@ -158,13 +286,34 @@ export function RedactionCanvas({
       <canvas
         ref={canvasRef}
         id="redactCanvas"
-        aria-label="Seret di atas gambar untuk menambahkan area sensor"
+        aria-label="Seret untuk menambah, geser, atau ubah ukuran area sensor"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
         className="absolute inset-0 h-full w-full cursor-crosshair touch-none rounded-xl"
       />
+      {/* Quick floating delete badge on selected box */}
+      {selectedBox && (
+        <button
+          type="button"
+          id="deleteSelectedBoxBtn"
+          aria-label="Hapus area sensor terpilih"
+          title="Hapus area ini (Del / Backspace)"
+          onClick={e => {
+            e.stopPropagation();
+            onRemoveBox(selectedBox.id);
+            onSelectBox(null);
+          }}
+          style={{
+            left: `calc(${(selectedBox.x + selectedBox.w) * 100}% - 10px)`,
+            top: `calc(${selectedBox.y * 100}% - 10px)`,
+          }}
+          className="absolute z-20 grid h-6 w-6 place-items-center rounded-full bg-[var(--danger)] text-[11px] font-extrabold text-white shadow-md hover:scale-105"
+        >
+          ×
+        </button>
+      )}
     </div>
   );
 }

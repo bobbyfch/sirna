@@ -42,9 +42,12 @@ import {
 } from "../engine/media";
 import type { CleanProfile } from "../engine/cleaner";
 import {
+  buildRedactTemplate,
+  defaultKtpWatermarkText,
   REDACT_EMOJIS,
   type RedactBox,
   type RedactStyle,
+  type RedactTemplateId,
 } from "../engine/redact";
 import { integrityOf } from "../inspection";
 import { BrandChip } from "./BrandChip";
@@ -71,10 +74,10 @@ interface WorkbenchProps {
   onUpdateOptions: (patch: Partial<ExportOptions>) => void;
   onChangeProfile: (profile: CleanProfile) => void;
   onApplyChanges: () => void;
-  onApplyRedactions: (boxes: RedactBox[]) => Promise<void>;
+  onApplyRedactions: (boxes: RedactBox[], watermarkText?: string) => Promise<void>;
   onBlurBackground: () => Promise<void>;
   onStripPdfAnnotations: () => Promise<void>;
-  onAnonymizeVoice: () => Promise<void>;
+  onAnonymizeVoice: (semitones: number) => Promise<void>;
   onDownload: () => void;
   onShareFile: () => void;
   onCopyResult: () => void;
@@ -125,7 +128,12 @@ export function Workbench({
   const [zoomed, setZoomed] = useState(false);
   const [redactStyle, setRedactStyle] = useState<RedactStyle>("blur");
   const [redactEmoji, setRedactEmoji] = useState<string>(REDACT_EMOJIS[0]);
+  const [redactStrength, setRedactStrength] = useState<number>(0.75);
   const [redactBoxes, setRedactBoxes] = useState<RedactBox[]>([]);
+  const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null);
+  const [wmEnabled, setWmEnabled] = useState(false);
+  const [wmText, setWmText] = useState<string>(() => defaultKtpWatermarkText());
+  const [voicePitch, setVoicePitch] = useState<number>(-3.2);
   const [autoScanMode, setAutoScanMode] = useState<"face" | "qr" | "ocr" | null>(null);
 
   const canNativeShare = canShareFilesNatively();
@@ -133,22 +141,31 @@ export function Workbench({
   /* Reset draft redaction boxes when switching selected file */
   useEffect(() => {
     setRedactBoxes([]);
+    setSelectedBoxId(null);
+    setWmEnabled(false);
     setComparing(false);
     setZoomed(false);
   }, [selected.id]);
 
-  /* Undo shortcut (⌘Z / Ctrl+Z) while in Sensor mode */
+  /* Undo (⌘Z) & Delete selected box shortcut while in Sensor mode */
   useEffect(() => {
-    if (activeTool !== "redact" || redactBoxes.length === 0) return;
+    if (activeTool !== "redact") return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+      const activeEl = document.activeElement;
+      if (activeEl && /^(INPUT|TEXTAREA)$/.test(activeEl.tagName)) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && redactBoxes.length > 0) {
         e.preventDefault();
         setRedactBoxes(prev => prev.slice(0, -1));
+        setSelectedBoxId(null);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedBoxId) {
+        e.preventDefault();
+        setRedactBoxes(prev => prev.filter(b => b.id !== selectedBoxId));
+        setSelectedBoxId(null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [activeTool, redactBoxes.length]);
+  }, [activeTool, redactBoxes.length, selectedBoxId]);
 
   const curVersion =
     selected.versions.find(v => v.label === selected.currentVersion) ?? selected.versions[0];
@@ -286,10 +303,27 @@ export function Workbench({
     }
   };
 
+  const applyRedactTemplate = (tpl: RedactTemplateId) => {
+    const boxes = buildRedactTemplate(tpl, redactStyle, redactEmoji, redactStrength);
+    setRedactBoxes(boxes);
+    setSelectedBoxId(boxes[0]?.id ?? null);
+    if (tpl === "ktp") {
+      setWmEnabled(true);
+      onToast("Template e-KTP + Watermark dipasang — geser & resize kotak sesuai pasnya ✓");
+    } else if (tpl === "card") {
+      onToast("Template Kartu Bank dipasang — sesuaikan posisi kotak jika perlu ✓");
+    } else {
+      onToast("Template Resi Paket dipasang — sesuaikan posisi kotak jika perlu ✓");
+    }
+  };
+
   const handleCommitRedactions = async () => {
-    if (!redactBoxes.length) return;
-    await onApplyRedactions(redactBoxes);
+    const activeWm = wmEnabled ? wmText.trim() : "";
+    if (!redactBoxes.length && !activeWm) return;
+    await onApplyRedactions(redactBoxes, activeWm);
     setRedactBoxes([]);
+    setSelectedBoxId(null);
+    setWmEnabled(false);
   };
 
   return (
@@ -465,12 +499,35 @@ export function Workbench({
                   {curVersion?.note || "Pembersihan metadata audio lossless (tanpa re-encode)."}
                 </p>
                 <audio controls src={displayUrl} className="mt-4 w-full" />
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5" role="group" aria-label="Pilih nada samaran suara">
+                  {(
+                    [
+                      { st: -4.2, label: "Berat" },
+                      { st: -2.5, label: "Sedang" },
+                      { st: 4.0, label: "Tinggi" },
+                    ] as const
+                  ).map(p => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      aria-pressed={voicePitch === p.st}
+                      onClick={() => setVoicePitch(p.st)}
+                      className={`h-7 rounded-full border px-2.5 text-[11px] font-bold ${
+                        voicePitch === p.st
+                          ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
+                          : "border-[var(--line)] bg-[var(--bg)] text-[var(--muted)]"
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   id="anonymizeVoiceBtn"
                   disabled={redacting}
-                  onClick={() => void onAnonymizeVoice()}
-                  className="mt-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg)] px-4 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                  onClick={() => void onAnonymizeVoice(voicePitch)}
+                  className="mt-2.5 inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg)] px-4 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                 >
                   <MicOff className="h-3.5 w-3.5" />
                   {redacting ? "Menyamarkan suara…" : "Samarkan suara (anonim)"}
@@ -540,9 +597,19 @@ export function Workbench({
                 imageName={selected.file.name}
                 style={redactStyle}
                 emoji={redactEmoji}
+                strength={redactStrength}
+                watermarkText={wmEnabled ? wmText : ""}
                 boxes={redactBoxes}
+                selectedBoxId={selectedBoxId}
+                onSelectBox={setSelectedBoxId}
                 onAddBox={box => setRedactBoxes(prev => [...prev, box])}
-                onRemoveBox={id => setRedactBoxes(prev => prev.filter(b => b.id !== id))}
+                onUpdateBox={(id, patch) =>
+                  setRedactBoxes(prev => prev.map(b => (b.id === id ? { ...b, ...patch } : b)))
+                }
+                onRemoveBox={id => {
+                  setRedactBoxes(prev => prev.filter(b => b.id !== id));
+                  if (selectedBoxId === id) setSelectedBoxId(null);
+                }}
               />
             ) : (
               <div className="relative inline-flex max-h-full max-w-full items-center justify-center">
@@ -1165,9 +1232,31 @@ export function Workbench({
           {/* Visual Redaction (Sensor Privasi) Controls */}
           {activeTool === "redact" && selected.kind === "image" && (
             <div id="redactPanel" className="flex flex-col gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
-              <p className="text-[11.5px] leading-relaxed text-[var(--muted)]">
-                Seret langsung di atas wajah, plat nomor, NIK, atau chat sensitif. Sensor akan di-render permanen tanpa metadata.
-              </p>
+              {/* 1-Click Indonesian Templates (Fully Tunable) */}
+              <div>
+                <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">
+                  Template cepat (bisa digeser &amp; di-resize)
+                </span>
+                <div className="grid grid-cols-3 gap-1" role="group" aria-label="Template sensor dokumen Indonesia">
+                  {(
+                    [
+                      { id: "ktp", label: "e-KTP Indo" },
+                      { id: "card", label: "Kartu Bank" },
+                      { id: "resi", label: "Resi Paket" },
+                    ] as Array<{ id: RedactTemplateId; label: string }>
+                  ).map(tpl => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      data-redact-template={tpl.id}
+                      onClick={() => applyRedactTemplate(tpl.id)}
+                      className="h-8 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <div
                 role="group"
@@ -1187,7 +1276,14 @@ export function Workbench({
                     type="button"
                     data-redact-style={st.id}
                     aria-pressed={redactStyle === st.id}
-                    onClick={() => setRedactStyle(st.id)}
+                    onClick={() => {
+                      setRedactStyle(st.id);
+                      if (selectedBoxId) {
+                        setRedactBoxes(prev =>
+                          prev.map(b => (b.id === selectedBoxId ? { ...b, style: st.id, emoji: redactEmoji } : b)),
+                        );
+                      }
+                    }}
                     className={`h-8 rounded-lg text-[11.5px] font-bold ${
                       redactStyle === st.id
                         ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
@@ -1199,6 +1295,38 @@ export function Workbench({
                 ))}
               </div>
 
+              {(redactStyle === "blur" || redactStyle === "pixelate") && (
+                <div>
+                  <div className="mb-1 flex items-center justify-between text-[11px]">
+                    <label htmlFor="redactStrengthRange" className="font-semibold text-[var(--muted)]">
+                      Intensitas {redactStyle === "blur" ? "blur" : "pixel"}
+                    </label>
+                    <span className="font-extrabold tabular-nums text-[var(--brand)]">
+                      {Math.round(redactStrength * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    id="redactStrengthRange"
+                    type="range"
+                    min={25}
+                    max={100}
+                    value={Math.round(redactStrength * 100)}
+                    onChange={e => {
+                      const val = Number(e.target.value) / 100;
+                      setRedactStrength(val);
+                      if (selectedBoxId) {
+                        setRedactBoxes(prev =>
+                          prev.map(b => (b.id === selectedBoxId ? { ...b, strength: val } : b)),
+                        );
+                      } else if (redactBoxes.length > 0) {
+                        setRedactBoxes(prev => prev.map(b => ({ ...b, strength: val })));
+                      }
+                    }}
+                    className="w-full accent-[var(--brand)]"
+                  />
+                </div>
+              )}
+
               {redactStyle === "emoji" && (
                 <div className="flex items-center justify-between gap-1.5" role="group" aria-label="Pilih emoji sensor">
                   <span className="text-[11px] font-semibold text-[var(--muted)]">Pilih emoji:</span>
@@ -1208,7 +1336,14 @@ export function Workbench({
                         key={em}
                         type="button"
                         aria-pressed={redactEmoji === em}
-                        onClick={() => setRedactEmoji(em)}
+                        onClick={() => {
+                          setRedactEmoji(em);
+                          if (selectedBoxId) {
+                            setRedactBoxes(prev =>
+                              prev.map(b => (b.id === selectedBoxId ? { ...b, emoji: em } : b)),
+                            );
+                          }
+                        }}
                         className={`grid h-8 w-8 place-items-center rounded-lg border text-base ${
                           redactEmoji === em
                             ? "border-[var(--brand)] bg-[var(--brand-soft)]"
@@ -1222,8 +1357,8 @@ export function Workbench({
                 </div>
               )}
 
-              <p className="text-[11.5px] leading-relaxed text-[var(--muted)]">
-                Pilih deteksi otomatis 1-klik atau seret manual. Ketuk kotak untuk membuka satu area.
+              <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+                Klik kotak untuk geser, ubah ukuran dari 4 sudut, atau tekan <strong>×</strong> / <strong>Del</strong> untuk hapus.
               </p>
 
               {/* 1-Click Universal Local Auto-Detection Grid */}
@@ -1286,12 +1421,40 @@ export function Workbench({
                 </button>
               </div>
 
+              {/* Anti-Misuse Verification Watermark (Ideal for e-KTP / ID) */}
+              <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2.5 flex flex-col gap-1.5">
+                <label className="flex cursor-pointer items-center justify-between gap-2 text-[11.5px] font-bold text-[var(--ink)]">
+                  <span>Watermark verifikasi KTP</span>
+                  <input
+                    id="ktpWatermarkToggle"
+                    type="checkbox"
+                    checked={wmEnabled}
+                    onChange={e => setWmEnabled(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--brand)]"
+                  />
+                </label>
+                {wmEnabled && (
+                  <input
+                    id="ktpWatermarkInput"
+                    type="text"
+                    value={wmText}
+                    onChange={e => setWmText(e.target.value)}
+                    placeholder="HANYA UNTUK VERIFIKASI…"
+                    aria-label="Teks watermark verifikasi KTP"
+                    className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--ink)]"
+                  />
+                )}
+              </div>
+
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   id="redactUndoBtn"
                   disabled={redactBoxes.length === 0}
-                  onClick={() => setRedactBoxes(prev => prev.slice(0, -1))}
+                  onClick={() => {
+                    setRedactBoxes(prev => prev.slice(0, -1));
+                    setSelectedBoxId(null);
+                  }}
                   className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)]"
                 >
                   <Undo2 className="h-3.5 w-3.5" />
@@ -1300,8 +1463,12 @@ export function Workbench({
                 <button
                   type="button"
                   id="redactResetBtn"
-                  disabled={redactBoxes.length === 0}
-                  onClick={() => setRedactBoxes([])}
+                  disabled={redactBoxes.length === 0 && !wmEnabled}
+                  onClick={() => {
+                    setRedactBoxes([]);
+                    setSelectedBoxId(null);
+                    setWmEnabled(false);
+                  }}
                   className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--danger)]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -1312,12 +1479,18 @@ export function Workbench({
               <button
                 type="button"
                 id="applyRedactBtn"
-                disabled={redactBoxes.length === 0 || redacting}
+                disabled={(redactBoxes.length === 0 && (!wmEnabled || !wmText.trim())) || redacting}
                 onClick={() => void handleCommitRedactions()}
                 className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 text-xs font-bold text-white hover:opacity-92"
               >
                 <EyeOff className="h-3.5 w-3.5" />
-                {redacting ? "Merender sensor…" : `Terapkan ${redactBoxes.length} area sensor`}
+                {redacting
+                  ? "Merender sensor…"
+                  : redactBoxes.length > 0 && wmEnabled
+                    ? `Terapkan ${redactBoxes.length} area + Watermark`
+                    : wmEnabled
+                      ? "Terapkan Watermark Verifikasi"
+                      : `Terapkan ${redactBoxes.length} area sensor`}
               </button>
             </div>
           )}

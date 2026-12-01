@@ -125,6 +125,7 @@ export function redactSensitiveText(input: string): TextPiiResult {
     { label: "NIK (16 digit)", re: /\b\d{16}\b/g, mask: "[NIK-DISENSOR]" },
     { label: "Kartu / Rekening", re: /\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b/g, mask: "[KARTU-DISENSOR]" },
     { label: "No. HP", re: /(?:\+62|62|0)8\d{2}[\s-]?\d{3,4}[\s-]?\d{3,5}\b/g, mask: "[HP-DISENSOR]" },
+    { label: "Plat Nomor", re: /\b[A-Z]{1,2}\s+\d{1,4}\s+[A-Z]{1,3}\b/g, mask: "[PLAT-DISENSOR]" },
   ];
 
   let text = input;

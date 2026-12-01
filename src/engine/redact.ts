@@ -1,5 +1,7 @@
 /* Sirna v2 — 100% browser-local visual redaction (0 KB dependencies).
-   Supports Blur, Pixelate, and Solid Obsidian blackout, plus progressive native FaceDetector API. */
+   Supports Blur, Pixelate, Solid Obsidian, and Emoji redaction with tunable strength,
+   Indonesian document templates (e-KTP, Bank Card, Resi), diagonal verification watermark,
+   and progressive native FaceDetector API. */
 
 export type RedactStyle = "blur" | "pixelate" | "solid" | "emoji";
 
@@ -14,16 +16,50 @@ export interface RedactBox {
   h: number;
   style: RedactStyle;
   emoji?: string;
+  /** Redaction intensity in [0.25..1], default 0.75 (affects blur radius & pixel block size). */
+  strength?: number;
+  label?: string;
 }
 
-export function clampBox(box: Omit<RedactBox, "id" | "style" | "emoji">): { x: number; y: number; w: number; h: number } | null {
+export type RedactTemplateId = "ktp" | "card" | "resi";
+
+export function buildRedactTemplate(
+  template: RedactTemplateId,
+  style: RedactStyle,
+  emoji?: string,
+  strength = 0.75,
+): RedactBox[] {
+  const ts = Date.now();
+  if (template === "ktp") {
+    /* Standard Indonesian e-KTP layout (landscape ~85.6x54mm): NIK, TTL/Alamat, Signature */
+    return [
+      { id: `tpl-ktp-nik-${ts}`, x: 0.23, y: 0.19, w: 0.45, h: 0.095, style, emoji, strength, label: "NIK" },
+      { id: `tpl-ktp-addr-${ts}`, x: 0.23, y: 0.36, w: 0.46, h: 0.25, style, emoji, strength, label: "TTL & Alamat" },
+      { id: `tpl-ktp-sig-${ts}`, x: 0.71, y: 0.69, w: 0.23, h: 0.18, style, emoji, strength, label: "Tanda Tangan" },
+    ];
+  }
+  if (template === "card") {
+    /* Standard payment/bank card: 16-digit number + expiry/name */
+    return [
+      { id: `tpl-card-num-${ts}`, x: 0.08, y: 0.50, w: 0.84, h: 0.14, style, emoji, strength, label: "Nomor Kartu" },
+      { id: `tpl-card-exp-${ts}`, x: 0.36, y: 0.67, w: 0.34, h: 0.11, style, emoji, strength, label: "Masa Berlaku" },
+    ];
+  }
+  /* Indonesian shipping label (resi): recipient phone/address + QR area */
+  return [
+    { id: `tpl-resi-info-${ts}`, x: 0.08, y: 0.36, w: 0.48, h: 0.30, style, emoji, strength, label: "Penerima & HP" },
+    { id: `tpl-resi-qr-${ts}`, x: 0.62, y: 0.32, w: 0.30, h: 0.44, style, emoji, strength, label: "QR / Barcode" },
+  ];
+}
+
+export function clampBox(box: Pick<RedactBox, "x" | "y" | "w" | "h">): { x: number; y: number; w: number; h: number } | null {
   const x1 = Math.max(0, Math.min(1, Math.min(box.x, box.x + box.w)));
   const y1 = Math.max(0, Math.min(1, Math.min(box.y, box.y + box.h)));
   const x2 = Math.max(0, Math.min(1, Math.max(box.x, box.x + box.w)));
   const y2 = Math.max(0, Math.min(1, Math.max(box.y, box.y + box.h)));
   const w = x2 - x1;
   const h = y2 - y1;
-  if (w < 0.008 || h < 0.008) return null;
+  if (w < 0.01 || h < 0.01) return null;
   return { x: x1, y: y1, w, h };
 }
 
@@ -46,6 +82,7 @@ export function paintRedactionRegion(
   const sy = Math.round(box.y * srcHeight);
   const sw = Math.max(1, Math.round(box.w * srcWidth));
   const sh = Math.max(1, Math.round(box.h * srcHeight));
+  const strength = Math.max(0.25, Math.min(1, box.strength ?? 0.75));
 
   ctx.save();
   ctx.beginPath();
@@ -60,7 +97,8 @@ export function paintRedactionRegion(
   }
 
   if (box.style === "pixelate") {
-    const block = Math.max(8, Math.round(Math.min(dstWidth, dstHeight) * 0.022));
+    const factor = 0.012 + strength * 0.026;
+    const block = Math.max(6, Math.round(Math.min(dstWidth, dstHeight) * factor));
     const tinyW = Math.max(2, Math.round(rw / block));
     const tinyH = Math.max(2, Math.round(rh / block));
     const tmp = document.createElement("canvas");
@@ -78,11 +116,11 @@ export function paintRedactionRegion(
   }
 
   /* Blur (also used as irreversible privacy backdrop behind Emoji redaction) */
-  const radius = Math.max(10, Math.round(Math.min(dstWidth, dstHeight) * 0.028));
-  const pad = Math.min(radius * 2, 48);
-  const smallScale = Math.max(0.06, Math.min(0.14, 16 / Math.max(rw, rh)));
-  const bw = Math.max(4, Math.round(rw * smallScale));
-  const bh = Math.max(4, Math.round(rh * smallScale));
+  const radius = Math.max(6, Math.round(Math.min(dstWidth, dstHeight) * (0.012 + strength * 0.028)));
+  const pad = Math.min(radius * 2, 56);
+  const smallScale = Math.max(0.04, Math.min(0.22, (0.24 - strength * 0.16)));
+  const bw = Math.max(3, Math.round(rw * smallScale));
+  const bh = Math.max(3, Math.round(rh * smallScale));
   const tmp = document.createElement("canvas");
   tmp.width = bw;
   tmp.height = bh;
@@ -109,12 +147,50 @@ export function paintRedactionRegion(
   ctx.restore();
 }
 
-/** Permanently bake redaction boxes into a fresh metadata-free image Blob. */
+/** Paint a subtle diagonal anti-misuse verification watermark (e.g. for e-KTP / ID verification). */
+export function paintVerificationWatermark(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  text: string,
+): void {
+  const clean = text.trim();
+  if (!clean) return;
+  ctx.save();
+  const fontSize = Math.max(14, Math.round(Math.min(width, height) * 0.042));
+  ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.translate(width / 2, height / 2);
+  ctx.rotate((-24 * Math.PI) / 180);
+
+  const stepY = Math.max(fontSize * 3.1, height * 0.24);
+  const stepX = Math.max(ctx.measureText(clean).width + fontSize * 2.4, width * 0.55);
+  for (let y = -height; y <= height; y += stepY) {
+    for (let x = -width; x <= width; x += stepX) {
+      ctx.lineWidth = Math.max(2, fontSize * 0.12);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.strokeText(clean, x, y);
+      ctx.fillStyle = "rgba(232, 69, 44, 0.36)";
+      ctx.fillText(clean, x, y);
+    }
+  }
+  ctx.restore();
+}
+
+export function defaultKtpWatermarkText(): string {
+  const d = new Date();
+  const formatted = d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
+  return `HANYA UNTUK VERIFIKASI · ${formatted}`;
+}
+
+/** Permanently bake redaction boxes & optional verification watermark into a fresh metadata-free image Blob. */
 export async function applyRedactionsToBlob(
   blob: Blob,
   boxes: RedactBox[],
   targetMime = "image/jpeg",
   quality = 92,
+  watermarkText = "",
 ): Promise<{ blob: Blob; mime: string }> {
   const bmp = await createImageBitmap(blob);
   const cv = document.createElement("canvas");
@@ -128,6 +204,9 @@ export async function applyRedactionsToBlob(
   ctx.drawImage(bmp, 0, 0);
   for (const box of boxes) {
     paintRedactionRegion(ctx, bmp, bmp.width, bmp.height, cv.width, cv.height, box);
+  }
+  if (watermarkText.trim()) {
+    paintVerificationWatermark(ctx, cv.width, cv.height, watermarkText);
   }
   bmp.close();
 
@@ -175,7 +254,7 @@ export async function detectFacesNative(blob: Blob, style: RedactStyle): Promise
         h: (r.height + padY * 2) / bmp.height,
       });
       if (norm) {
-        out.push({ id: `face-${Date.now()}-${i}`, ...norm, style });
+        out.push({ id: `face-${Date.now()}-${i}`, ...norm, style, label: `Wajah ${i + 1}` });
       }
     }
     return out;

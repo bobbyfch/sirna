@@ -48,13 +48,10 @@ Setiap kali kamu membagikan foto, dokumen, atau rekaman suara, sering kali ada i
 - **Dukungan HEIC/HEIF iPhone universal** — foto dari iPhone bisa langsung dibuka dan dibersihkan di Chrome, Edge, Firefox, maupun Safari.
 - **Otomatis lewati file yang sudah bersih** — jika tidak ditemukan label AI maupun metadata privasi, file aslimu tidak disentuh atau dikompres ulang.
 
-### 2. Sensor Privasi Otomatis & Manual
-- **Deteksi otomatis 1-klik (100% lokal di browser)**:
-  - **Auto-Wajah**: otomatis menandai semua wajah di semua browser (Chrome, Safari iOS, Firefox, Edge) — tinggal **ketuk kotak** untuk membuka wajah tertentu.
-  - **Blur Latar Belakang**: 1-klik blur kamar/meja kerja di belakang subjek.
-  - **Auto-QR**: otomatis mendeteksi & menyensor QR code di foto resi paket, tiket pesawat, atau e-wallet.
-  - **Auto-NIK / HP (OCR)**: otomatis membaca & mem-blur NIK 16 digit, nomor HP, email, dan plat nomor di foto KTP/struk/screenshot.
-- Pilih 4 gaya sensor: **Blur**, **Pixel**, **Hitam**, atau **Emoji (`🙈`, `😎`, `⭐`, `🔒`)** — atau seret manual dengan **Undo (`⌘Z`)** & **Reset**.
+### 2. Sensor Privasi Otomatis, Template e-KTP & Tuning Presisi
+- **Template cepat Indonesia (100% bisa digeser & di-resize)**: **e-KTP Indo** (NIK, TTL/Alamat, Tanda Tangan + **Watermark Verifikasi KTP** anti-penyalahgunaan), **Kartu Bank**, dan **Resi Paket**.
+- **Deteksi otomatis 1-klik (100% lokal di browser)**: **Auto-Wajah**, **Blur Latar Belakang**, **Auto-QR**, dan **Auto-NIK / HP (OCR)**.
+- **Tuning penuh di Canvas**: klik kotak mana saja (baik hasil otomatis maupun template) untuk **geser**, **ubah ukuran dari 4 sudut**, atur **slider intensitas Blur/Pixel**, ubah gaya (**Blur**, **Pixel**, **Hitam**, **Emoji** `🙈😎⭐🔒`), atau hapus satuan (`×` / `Del`).
 
 ### 3. C2PA X-Ray (Cek Asal-Usul File)
 - Membedakan secara jujur antara **tangkapan kamera asli** vs **konten buatan AI** atau hasil suntingan.

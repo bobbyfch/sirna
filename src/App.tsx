@@ -525,8 +525,8 @@ export function App() {
   }, [cleanOneItem, items, options, showToast]);
 
   const handleApplyRedactions = useCallback(
-    async (boxes: RedactBox[]) => {
-      if (!selected || selected.kind !== "image" || !boxes.length) return;
+    async (boxes: RedactBox[], watermarkText = "") => {
+      if (!selected || selected.kind !== "image" || (!boxes.length && !watermarkText.trim())) return;
       setRedacting(true);
       try {
         const curV = selected.versions.find(v => v.label === selected.currentVersion);
@@ -542,17 +542,25 @@ export function App() {
           boxes,
           targetMime,
           options.quality,
+          watermarkText,
         );
         const url = URL.createObjectURL(outBlob);
         const scan = await scanMediaBlob(outBlob, "image");
         const insp = await inspectSafe(outBlob, selected.file.name);
 
+        const noteParts: string[] = [];
+        if (boxes.length) noteParts.push(`${boxes.length} area disensor`);
+        if (watermarkText.trim()) noteParts.push("watermark verifikasi");
+
         setItems(prev =>
           prev.map(x => {
             if (x.id !== selected.id) return x;
+            const prevSensor = x.versions.find(v => v.label === "Sensor");
+            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
             const others = x.versions.filter(v => v.label !== "Sensor");
             return {
               ...x,
+              alreadyClean: false,
               versions: [
                 ...others,
                 {
@@ -562,7 +570,7 @@ export function App() {
                   mime,
                   scan,
                   lossless: false,
-                  note: `${boxes.length} area disensor permanen (0 metadata).`,
+                  note: `${noteParts.join(" + ")} permanen (0 metadata).`,
                 },
               ],
               currentVersion: "Sensor",
@@ -570,7 +578,7 @@ export function App() {
             };
           }),
         );
-        showToast(`${boxes.length} area sensor diterapkan ✓`);
+        showToast(`${noteParts.join(" + ")} diterapkan ✓`);
       } catch (err) {
         showToast(err instanceof Error ? err.message : "Gagal menerapkan sensor.");
       } finally {
@@ -681,14 +689,14 @@ export function App() {
     }
   }, [inspectSafe, selected, showToast]);
 
-  const handleAnonymizeVoice = useCallback(async () => {
+  const handleAnonymizeVoice = useCallback(async (semitones = -3.2) => {
     if (!selected || selected.kind !== "audio") return;
     setRedacting(true);
     try {
       const curV = selected.versions.find(v => v.label === selected.currentVersion);
       const srcBlob = curV ? curV.blob : selected.file;
       const { anonymizeVoiceWav } = await import("./engine/audio");
-      const outBlob = await anonymizeVoiceWav(srcBlob, -3.2);
+      const outBlob = await anonymizeVoiceWav(srcBlob, semitones);
       const url = URL.createObjectURL(outBlob);
       const scan = await scanMediaBlob(outBlob, "audio");
       const insp = await inspectSafe(outBlob, selected.file.name);
@@ -979,10 +987,10 @@ export function App() {
           onUpdateOptions={patch => setOptions(prev => ({ ...prev, ...patch }))}
           onChangeProfile={p => void handleChangeProfile(p)}
           onApplyChanges={() => void handleApplyChanges()}
-          onApplyRedactions={boxes => handleApplyRedactions(boxes)}
+          onApplyRedactions={(boxes, wm) => handleApplyRedactions(boxes, wm)}
           onBlurBackground={() => handleBlurBackground()}
           onStripPdfAnnotations={() => handleStripPdfAnnotations()}
-          onAnonymizeVoice={() => handleAnonymizeVoice()}
+          onAnonymizeVoice={st => handleAnonymizeVoice(st)}
           onDownload={() => void handleDownload()}
           onShareFile={() => void handleShareFile()}
           onCopyResult={() => void handleCopyResult()}
