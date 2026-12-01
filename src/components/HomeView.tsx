@@ -5,6 +5,7 @@ import {
   Download,
   EyeOff,
   FileAudio,
+  FileSpreadsheet,
   FileText,
   Film,
   FolderOpen,
@@ -32,6 +33,8 @@ interface HomeViewProps {
   onDropFiles: (files: File[]) => void;
   onTrySample: (index: number) => void;
   sampleLoading: number | null;
+  onTryDocSample: (kind: "pdf" | "docx" | "wav") => void;
+  docSampleLoading: "pdf" | "docx" | "wav" | null;
   queueCount: number;
   onResumeEditor: () => void;
   history: HistoryEntry[];
@@ -118,6 +121,20 @@ const FAQS = [
   },
 ];
 
+const DOC_SAMPLES: Array<{
+  kind: "pdf" | "docx" | "wav";
+  label: string;
+  hint: string;
+  icon: typeof FileText;
+}> = [
+  { kind: "pdf", label: "PDF Rahasia", hint: "Author · Creator · Producer", icon: FileText },
+  { kind: "docx", label: "DOCX Internal", hint: "Penulis · Perusahaan · Revisi", icon: FileSpreadsheet },
+  { kind: "wav", label: "Audio WAV", hint: "LIST/INFO · C2PA X-Ray", icon: FileAudio },
+];
+
+const SAMPLE_DIRTY_TEXT =
+  "Laporan\u200B ini\u202Fdisusun\u200D otomatis\u200B oleh AI\u{E0061} dengan karakter\u202Ftersembunyi.";
+
 export function HomeView({
   dark,
   homeMode,
@@ -129,6 +146,8 @@ export function HomeView({
   onDropFiles,
   onTrySample,
   sampleLoading,
+  onTryDocSample,
+  docSampleLoading,
   queueCount,
   onResumeEditor,
   history,
@@ -243,13 +262,13 @@ export function HomeView({
             </div>
           )}
 
-          {/* Apple HIG Segmented Tool Picker */}
+          {/* Apple HIG Liquid Glass Segmented Tool Picker (WWDC 2026) */}
           <div className="mx-auto mt-6 max-w-[640px]">
             <div
               id="homeModeRail"
               role="group"
               aria-label="Pilih alat privasi"
-              className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-[16px] border border-[var(--line)] bg-[var(--subtle)] p-1"
+              className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-[18px] glass-pill p-1"
             >
               {HOME_MODES.map(m => {
                 const Icon = m.icon;
@@ -261,9 +280,9 @@ export function HomeView({
                     data-home-mode={m.id}
                     aria-pressed={active}
                     onClick={() => onChangeHomeMode(m.id)}
-                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[12.5px] font-bold transition-colors ${
+                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[13px] px-2.5 text-[12.5px] font-bold transition-colors ${
                       active
-                        ? "bg-[var(--surface)] text-[var(--brand)] shadow-xs"
+                        ? "glass-pill-active text-[var(--brand)]"
                         : "text-[var(--muted)] hover:text-[var(--ink)]"
                     }`}
                   >
@@ -279,20 +298,30 @@ export function HomeView({
           <div className="mx-auto mt-3.5 max-w-[640px] rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_20px_50px_-36px_rgba(20,20,19,0.18)]">
             {homeMode === "text" ? (
               <div id="textCleanerStage" className="flex flex-col gap-3 rounded-[16px] bg-[var(--bg)] p-4 sm:p-5 text-left">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-[17px] font-bold tracking-[-0.02em]">{activeCfg.title}</h2>
                     <p className="text-xs text-[var(--muted)]">{activeCfg.subtitle}</p>
                   </div>
-                  {rawText && (
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setRawText("")}
-                      className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
+                      id="sampleTextBtn"
+                      onClick={() => setRawText(SAMPLE_DIRTY_TEXT)}
+                      className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--brand)] hover:border-[var(--brand)]"
                     >
-                      Kosongkan
+                      Coba teks contoh
                     </button>
-                  )}
+                    {rawText && (
+                      <button
+                        type="button"
+                        onClick={() => setRawText("")}
+                        className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
+                      >
+                        Kosongkan
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <textarea
@@ -428,17 +457,19 @@ export function HomeView({
             )}
           </div>
 
-          {/* Compact 4-Thumb Sample Row with Real Generator Logos */}
-          {homeMode !== "text" && (
+          {/* Contextual Sample Try-Out Rows (Photos + PDF/DOCX/Audio) */}
+          {(homeMode === "all" || homeMode === "redact") && (
             <div id="sampleRow" className="mx-auto mt-5 max-w-[640px]">
-              <p className="mb-2.5 text-xs font-semibold text-[var(--muted)]">Coba foto contoh</p>
+              <p className="mb-2.5 text-xs font-semibold text-[var(--muted)]">
+                {homeMode === "redact" ? "Coba sensor pada foto contoh" : "Coba foto contoh (AI & C2PA)"}
+              </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="group" aria-label="Foto contoh berlabel AI">
                 {SAMPLES.map(s => (
                   <button
                     key={s.idx}
                     type="button"
                     id={s.idx === 0 ? "sampleBtn" : undefined}
-                    disabled={sampleLoading !== null}
+                    disabled={sampleLoading !== null || docSampleLoading !== null}
                     onClick={() => onTrySample(s.idx)}
                     className="group relative aspect-[4/3] overflow-hidden rounded-[13px] border border-[var(--line)] bg-[var(--subtle)] text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)]"
                   >
@@ -460,6 +491,40 @@ export function HomeView({
                     </span>
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {(homeMode === "all" || homeMode === "docs") && (
+            <div id="docSampleRow" className="mx-auto mt-4 max-w-[640px]">
+              <p className="mb-2 text-xs font-semibold text-[var(--muted)]">
+                {homeMode === "docs" ? "Coba dokumen & audio contoh" : "Atau coba dokumen & audio contoh"}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="group" aria-label="Contoh PDF, DOCX, dan Audio WAV">
+                {DOC_SAMPLES.map(d => {
+                  const Icon = d.icon;
+                  const loading = docSampleLoading === d.kind;
+                  return (
+                    <button
+                      key={d.kind}
+                      type="button"
+                      data-doc-sample={d.kind}
+                      disabled={sampleLoading !== null || docSampleLoading !== null}
+                      onClick={() => onTryDocSample(d.kind)}
+                      className="flex items-center gap-2.5 rounded-[14px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)]"
+                    >
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--brand-soft)] text-[var(--brand)]">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <strong className="block truncate text-xs font-bold text-[var(--ink)]">
+                          {loading ? "Membuat…" : d.label}
+                        </strong>
+                        <span className="block truncate text-[10.5px] text-[var(--muted)]">{d.hint}</span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

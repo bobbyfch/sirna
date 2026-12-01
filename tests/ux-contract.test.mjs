@@ -11,6 +11,8 @@ test('Sirna v2 Workbench preserves file-first, 4-tool rail, version chips and ex
   assert.match(home, /id="homeModeRail"/);
   assert.match(home, /id="dropZone"/);
   assert.match(home, /id="textCleanerStage"/);
+  assert.match(home, /id="docSampleRow"/);
+  assert.match(home, /id="sampleTextBtn"/);
   assert.match(wb, /id="toolBar"/);
   assert.match(wb, /id="shellVersions"/);
   assert.match(wb, /id="primaryBtn"/);

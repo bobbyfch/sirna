@@ -24,8 +24,12 @@
   --warn-soft: #FFF7ED;
   --danger: #DC2626;
   --danger-soft: #FEF2F2;
-  --glass: rgba(255, 255, 255, .82);
-  --glass-border: rgba(20, 20, 19, .10);
+  /* Liquid Glass WWDC 2026 semantic tokens */
+  --glass: rgba(252, 251, 248, 0.72);
+  --glass-elevated: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(20, 20, 19, 0.10);
+  --glass-specular: rgba(255, 255, 255, 0.92);
+  --glass-shadow: 0 10px 30px -16px rgba(20, 20, 19, 0.22), 0 1px 2px rgba(20, 20, 19, 0.06);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-tactile: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: light;
@@ -47,8 +51,12 @@ html.dark {
   --warn-soft: rgba(251, 146, 60, .14);
   --danger: #F87171;
   --danger-soft: rgba(248, 113, 113, .14);
-  --glass: rgba(23, 23, 22, .82);
-  --glass-border: rgba(247, 245, 240, .12);
+  /* Liquid Glass WWDC 2026 dark tokens */
+  --glass: rgba(24, 24, 22, 0.72);
+  --glass-elevated: rgba(34, 33, 30, 0.78);
+  --glass-border: rgba(247, 245, 240, 0.14);
+  --glass-specular: rgba(255, 255, 255, 0.22);
+  --glass-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.72), 0 1px 2px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 
@@ -71,20 +79,20 @@ html.dark {
   button {
     cursor: pointer;
     transition:
-      background-color 160ms var(--ease-tactile),
-      border-color 160ms var(--ease-tactile),
-      color 160ms var(--ease-tactile),
-      transform 140ms var(--ease-spring),
+      background-color 180ms var(--ease-tactile),
+      border-color 180ms var(--ease-tactile),
+      color 180ms var(--ease-tactile),
+      transform 160ms var(--ease-spring),
       opacity 160ms var(--ease-tactile),
-      box-shadow 180ms var(--ease-tactile);
+      box-shadow 200ms var(--ease-tactile);
   }
-  button:active:not(:disabled) { transform: scale(0.975); }
+  button:active:not(:disabled) { transform: scale(0.972); }
   button:disabled { cursor: not-allowed; opacity: .52; }
   details summary::-webkit-details-marker { display: none; }
   details[open] > *:not(summary) {
     animation: disclosureIn 220ms var(--ease-spring) both;
   }
-  :where(button, a, [tabindex], input, summary):focus-visible {
+  :where(button, a, [tabindex], input, textarea, summary):focus-visible {
     outline: 2.5px solid var(--brand);
     outline-offset: 2px;
   }
@@ -96,11 +104,38 @@ html.dark {
   background-size: 20px 20px;
 }
 
+/* Liquid Glass (WWDC 2026) — purposeful navigation & floating control chrome only (no glass-on-glass) */
 .glass-chrome {
-  background: var(--glass);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--glass-specular) 38%, transparent) 0%, transparent 48%),
+    var(--glass);
   border: 1px solid var(--glass-border);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  backdrop-filter: blur(26px) saturate(185%);
+}
+
+.glass-pill {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--glass-specular) 48%, transparent) 0%, transparent 55%),
+    var(--glass-elevated);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    inset 0 -1px 0 color-mix(in srgb, var(--ink) 5%, transparent),
+    var(--glass-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(24px) saturate(190%);
+}
+
+.glass-pill-active {
+  background: var(--surface);
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 3px 10px -4px rgba(20, 20, 19, 0.18),
+    0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
 }
 
 /* Smooth GPU-composited motion primitives */
@@ -160,10 +195,13 @@ html.dark {
   }
   button:active:not(:disabled) { transform: none; }
 }
-@media (prefers-reduced-transparency: reduce) {
-  .glass-chrome {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass-chrome,
+  .glass-pill {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: var(--surface);
+    border-color: var(--line);
+    box-shadow: none;
   }
 }

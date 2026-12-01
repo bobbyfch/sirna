@@ -59,6 +59,7 @@ export function App() {
     targetSizeKB: 0,
   });
   const [sampleLoading, setSampleLoading] = useState<number | null>(null);
+  const [docSampleLoading, setDocSampleLoading] = useState<"pdf" | "docx" | "wav" | null>(null);
   const [watermarkRunning, setWatermarkRunning] = useState(false);
   const [redacting, setRedacting] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -371,6 +372,22 @@ export function App() {
         showToast("Gagal memuat foto contoh.");
       } finally {
         setSampleLoading(null);
+      }
+    },
+    [ingestFiles, showToast],
+  );
+
+  const handleTryDocSample = useCallback(
+    async (kind: "pdf" | "docx" | "wav") => {
+      setDocSampleLoading(kind);
+      try {
+        const mod = await import("./sample");
+        const file = await mod.makeSampleDocumentFile(kind);
+        await ingestFiles([file]);
+      } catch {
+        showToast("Gagal membuat file contoh.");
+      } finally {
+        setDocSampleLoading(null);
       }
     },
     [ingestFiles, showToast],
@@ -708,6 +725,8 @@ export function App() {
           onDropFiles={files => void ingestFiles(files)}
           onTrySample={idx => void handleTrySample(idx)}
           sampleLoading={sampleLoading}
+          onTryDocSample={kind => void handleTryDocSample(kind)}
+          docSampleLoading={docSampleLoading}
           queueCount={items.length}
           onResumeEditor={() => setActiveTool("clean")}
           history={history}

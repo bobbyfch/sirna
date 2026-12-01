@@ -255,12 +255,12 @@ export function Workbench({
           </div>
         </div>
 
-        {/* 4-Tool Segmented Rail */}
+        {/* 4-Tool Segmented Rail (Liquid Glass WWDC 2026) */}
         <div
           id="toolBar"
           role="group"
           aria-label="Ganti alat"
-          className="order-3 lg:order-2 grid w-full lg:w-auto grid-cols-4 lg:inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--subtle)] p-1"
+          className="order-3 lg:order-2 grid w-full lg:w-auto grid-cols-4 lg:inline-flex items-center gap-1 rounded-full glass-pill p-1"
         >
           {(
             [
@@ -283,7 +283,7 @@ export function Workbench({
                 onClick={() => onSwitchTool(t.id)}
                 className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-1.5 sm:px-3 text-[11px] sm:text-xs font-bold transition-colors truncate ${
                   active
-                    ? "bg-[var(--surface)] text-[var(--brand)] shadow-xs"
+                    ? "glass-pill-active text-[var(--brand)]"
                     : "text-[var(--muted)] hover:text-[var(--ink)]"
                 }`}
               >
@@ -352,8 +352,8 @@ export function Workbench({
                   onClick={() => setComparing(v => !v)}
                   className={`h-8 rounded-full px-3 text-xs font-bold transition-colors ${
                     comparing
-                      ? "bg-[var(--brand)] text-white"
-                      : "glass-chrome text-[var(--ink)]"
+                      ? "bg-[var(--brand)] text-white shadow-sm"
+                      : "glass-pill text-[var(--ink)]"
                   }`}
                 >
                   {comparing ? "Selesai bandingkan" : "Bandingkan"}
@@ -367,8 +367,8 @@ export function Workbench({
                   onClick={() => setZoomed(v => !v)}
                   className={`h-8 rounded-full px-3 text-xs font-bold transition-colors ${
                     zoomed
-                      ? "bg-[var(--brand)] text-white"
-                      : "glass-chrome text-[var(--ink)]"
+                      ? "bg-[var(--brand)] text-white shadow-sm"
+                      : "glass-pill text-[var(--ink)]"
                   }`}
                 >
                   100%
@@ -555,7 +555,7 @@ export function Workbench({
                 id="shellVersions"
                 role="group"
                 aria-label="Pilih versi untuk diunduh"
-                className="glass-chrome inline-flex flex-wrap items-center justify-center gap-1 rounded-full px-2 py-1 shadow-sm"
+                className="glass-pill inline-flex flex-wrap items-center justify-center gap-1 rounded-full px-2 py-1"
               >
                 <span className="px-1.5 text-[11px] font-semibold text-[var(--muted)]">Versi:</span>
                 {selected.versions.map(v => {
