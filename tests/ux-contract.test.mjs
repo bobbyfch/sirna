@@ -45,7 +45,7 @@ test('Sirna v2 SEO, Dissolving Frame branding, reduced-motion and reduced-transp
   assert.match(html, /type="application\/ld\+json"/);
   assert.match(sitemap, /https:\/\/sirna\.limaraya\.com\//);
   assert.match(robots, /Sitemap: https:\/\/sirna\.limaraya\.com\/sitemap\.xml/);
-  assert.match(manifest, /"theme_color":"#E8452C"/);
+  assert.match(manifest, /"theme_color":"#1D5BFF"/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/);
 });

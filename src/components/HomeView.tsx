@@ -273,7 +273,7 @@ export function HomeView({
               alt=""
               width={28}
               height={28}
-              className="h-7 w-7 rounded-[8px] shrink-0 shadow-[0_6px_14px_-6px_rgba(232,69,44,0.55)]"
+              className="h-7 w-7 rounded-[8px] shrink-0 shadow-[0_6px_14px_-6px_rgba(29,91,255,0.52)]"
             />
             <span className="text-[16px] font-extrabold tracking-[-0.04em]">Sirna</span>
             <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-0.5 telemetry-mono text-[10px] font-bold text-[var(--muted)]">
@@ -586,7 +586,7 @@ export function HomeView({
                     : "border-[var(--ink)]/20 hover:border-[var(--brand)]"
                 }`}
               >
-                <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-gradient-to-br from-[#F45E43] via-[#E8452C] to-[#C8311B] text-white shadow-[0_12px_26px_-12px_rgba(232,69,44,0.55)]">
+                <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-gradient-to-br from-[#3B82F6] via-[#1D5BFF] to-[#1438B8] text-white shadow-[0_12px_26px_-12px_rgba(29,91,255,0.55)]">
                   {homeMode === "redact" ? (
                     <EyeSlash weight="duotone" className="h-6 w-6" />
                   ) : homeMode === "docs" ? (

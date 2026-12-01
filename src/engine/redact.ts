@@ -193,7 +193,7 @@ export function paintVerificationWatermark(
       ctx.lineWidth = Math.max(2, fontSize * 0.12);
       ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.6, alpha + 0.06)})`;
       ctx.strokeText(clean, x, y);
-      ctx.fillStyle = `rgba(232, 69, 44, ${alpha})`;
+      ctx.fillStyle = `rgba(29, 91, 255, ${alpha})`;
       ctx.fillText(clean, x, y);
     }
   }

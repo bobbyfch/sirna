@@ -19,7 +19,7 @@ export async function celebratePrivacyWin(): Promise<void> {
       scalar: 0.78,
       ticks: 95,
       origin: { x: 0.82, y: 0.28 },
-      colors: ["#E8452C", "#158059", "#F59E0B", "#141413"],
+      colors: ["#1D5BFF", "#5B8CFF", "#158059", "#0B0B0D"],
       disableForReducedMotion: true,
     });
   } catch {

@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
     <linearGradient id="sirna-bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#F45E43"/>
-      <stop offset="55%" stop-color="#E8452C"/>
-      <stop offset="100%" stop-color="#C8311B"/>
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="55%" stop-color="#1D5BFF"/>
+      <stop offset="100%" stop-color="#1438B8"/>
     </linearGradient>
   </defs>
   <rect width="64" height="64" rx="16" fill="url(#sirna-bg)"/>

@@ -77,7 +77,7 @@ export function RedactionCanvas({
       const bh = box.h * h;
 
       ctx.save();
-      ctx.strokeStyle = isSel ? "#E8452C" : "rgba(232, 69, 44, 0.72)";
+      ctx.strokeStyle = isSel ? "#1D5BFF" : "rgba(29, 91, 255, 0.72)";
       ctx.lineWidth = isSel ? 2.2 : 1.4;
       if (!isSel) ctx.setLineDash([4, 3]);
       ctx.strokeRect(bx, by, bw, bh);
@@ -89,7 +89,7 @@ export function RedactionCanvas({
         ctx.font = "700 10px system-ui, -apple-system, sans-serif";
         const tw = ctx.measureText(tag).width + 10;
         const ty = Math.max(2, by - 17);
-        ctx.fillStyle = isSel ? "#E8452C" : "rgba(20, 20, 19, 0.82)";
+        ctx.fillStyle = isSel ? "#1D5BFF" : "rgba(11, 11, 13, 0.82)";
         ctx.fillRect(bx, ty, tw, 16);
         ctx.fillStyle = "#FFFFFF";
         ctx.textBaseline = "middle";
@@ -110,7 +110,7 @@ export function RedactionCanvas({
           ctx.fillStyle = "#FFFFFF";
           ctx.fill();
           ctx.lineWidth = 2;
-          ctx.strokeStyle = "#E8452C";
+          ctx.strokeStyle = "#1D5BFF";
           ctx.stroke();
         }
       }
@@ -128,7 +128,7 @@ export function RedactionCanvas({
           strength,
         });
         ctx.save();
-        ctx.strokeStyle = "#E8452C";
+        ctx.strokeStyle = "#1D5BFF";
         ctx.lineWidth = 2;
         ctx.strokeRect(clamped.x * w, clamped.y * h, clamped.w * w, clamped.h * h);
         ctx.restore();

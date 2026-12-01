@@ -121,10 +121,10 @@ export async function renderPrivacyReceiptPng(
     }
   }
 
-  /* 3. Subtle Limaraya Vermilion ambient glow top-left */
+  /* 3. Subtle Cobalt ambient glow top-left */
   const glow = ctx.createRadialGradient(140, 110, 10, 140, 110, 340);
-  glow.addColorStop(0, "rgba(232, 69, 44, 0.18)");
-  glow.addColorStop(1, "rgba(232, 69, 44, 0)");
+  glow.addColorStop(0, "rgba(29, 91, 255, 0.22)");
+  glow.addColorStop(1, "rgba(29, 91, 255, 0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
@@ -145,9 +145,9 @@ export async function renderPrivacyReceiptPng(
   const logoY = cardY + 40;
   const logoSize = 48;
   const lg = ctx.createLinearGradient(logoX, logoY, logoX + logoSize, logoY + logoSize);
-  lg.addColorStop(0, "#F45E43");
-  lg.addColorStop(0.55, "#E8452C");
-  lg.addColorStop(1, "#C8311B");
+  lg.addColorStop(0, "#3B82F6");
+  lg.addColorStop(0.55, "#1D5BFF");
+  lg.addColorStop(1, "#1438B8");
   roundRectPath(ctx, logoX, logoY, logoSize, logoSize, 13);
   ctx.fillStyle = lg;
   ctx.fill();
@@ -246,7 +246,7 @@ export async function renderPrivacyReceiptPng(
     ctx.font = '800 30px ui-monospace, "SFMono-Regular", Menlo, monospace';
     ctx.fillText(val, statX + 20, y + 70);
   };
-  drawStatTile(cardY + 142, isEn ? "TRACES WIPED" : "JEJAK DIHAPUS", data.removedLabel, "#FF5B40");
+  drawStatTile(cardY + 142, isEn ? "TRACES WIPED" : "JEJAK DIHAPUS", data.removedLabel, "#5B8CFF");
   drawStatTile(cardY + 248, isEn ? "OUTPUT / SAVED" : "UKURAN / HEMAT", data.sizeLabel, "#F5F5F7");
 
   /* 8. Wiped Layer Pills Row */
@@ -263,7 +263,7 @@ export async function renderPrivacyReceiptPng(
     ctx.strokeStyle = "rgba(245, 245, 247, 0.14)";
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = "#E8452C";
+    ctx.fillStyle = "#5B8CFF";
     ctx.beginPath();
     ctx.arc(bx + 15, by + 18, 3.2, 0, Math.PI * 2);
     ctx.fill();
@@ -290,7 +290,7 @@ export async function renderPrivacyReceiptPng(
   ctx.fillStyle = "#9898A4";
   ctx.font = '700 12px ui-monospace, "SFMono-Regular", Menlo, monospace';
   ctx.fillText(data.timestampUtc, cardX + cardW - 44, cardY + cardH - 68);
-  ctx.fillStyle = "#FF5B40";
+  ctx.fillStyle = "#5B8CFF";
   ctx.font = '800 17px "Plus Jakarta Sans", -apple-system, system-ui, sans-serif';
   ctx.fillText("sirna.limaraya.com", cardX + cardW - 44, cardY + cardH - 42);
   ctx.textAlign = "left";

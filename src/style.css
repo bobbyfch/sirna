@@ -4,12 +4,12 @@
 
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --color-brand: #E8452C;
+  --color-brand: #1D5BFF;
   --color-clean: #158059;
 }
 
 :root {
-  /* Limaraya Stealth (Limaraya Vermilion × Nothing OS Monochrome Ceramic) */
+  /* Limaraya Stealth 2027 (Electric Cobalt × Nothing OS Monochrome Ceramic) */
   --bg: #F4F4F6;
   --surface: #FFFFFF;
   --subtle: #ECECF0;
@@ -17,12 +17,12 @@
   --ink: #0B0B0D;
   --muted: #62626B;
   --line: #E2E2E8;
-  --brand: #E8452C;
-  --brand-soft: #FEF0ED;
+  --brand: #1D5BFF;
+  --brand-soft: #EEF3FF;
   --clean: #158059;
   --clean-soft: #ECFDF5;
-  --warn: #C2410C;
-  --warn-soft: #FFF7ED;
+  --warn: #B45309;
+  --warn-soft: #FFFBEB;
   --danger: #DC2626;
   --danger-soft: #FEF2F2;
   /* Liquid Glass WWDC 2026 semantic tokens */
@@ -37,7 +37,7 @@
 }
 
 html.dark {
-  /* True OLED Obsidian + Limaraya Signal Vermilion */
+  /* True OLED Obsidian + Glacier Signal Cobalt */
   --bg: #08080A;
   --surface: #121215;
   --subtle: #1B1B20;
@@ -45,12 +45,12 @@ html.dark {
   --ink: #F5F5F7;
   --muted: #9898A4;
   --line: #25252C;
-  --brand: #FF5B40;
-  --brand-soft: rgba(255, 91, 64, 0.14);
+  --brand: #5B8CFF;
+  --brand-soft: rgba(91, 140, 255, 0.15);
   --clean: #34D399;
   --clean-soft: rgba(52, 211, 153, 0.14);
-  --warn: #FB923C;
-  --warn-soft: rgba(251, 146, 60, 0.14);
+  --warn: #FBBF24;
+  --warn-soft: rgba(251, 191, 36, 0.14);
   --danger: #F87171;
   --danger-soft: rgba(248, 113, 113, 0.14);
   /* Liquid Glass WWDC 2026 dark tokens */
@@ -187,20 +187,20 @@ html.dark .btn-save-primary {
 }
 
 .btn-brand-primary {
-  background: linear-gradient(180deg, #f2553d 0%, #df3d24 100%);
+  background: linear-gradient(180deg, #3470ff 0%, #1d5bff 100%);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    0 10px 22px -10px rgba(232, 69, 44, 0.62),
-    0 2px 5px rgba(232, 69, 44, 0.22);
+    0 10px 22px -10px rgba(29, 91, 255, 0.58),
+    0 2px 5px rgba(29, 91, 255, 0.22);
 }
 .btn-brand-primary:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    0 14px 28px -10px rgba(232, 69, 44, 0.72),
-    0 3px 6px rgba(232, 69, 44, 0.26);
+    0 14px 28px -10px rgba(29, 91, 255, 0.68),
+    0 3px 6px rgba(29, 91, 255, 0.26);
 }
 
 .btn-action-tile {
@@ -209,7 +209,7 @@ html.dark .btn-save-primary {
   border: 1px solid var(--line);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
-    0 2px 6px -2px rgba(20, 20, 19, 0.08);
+    0 2px 6px -2px rgba(11, 11, 13, 0.08);
 }
 .btn-action-tile:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
@@ -217,7 +217,7 @@ html.dark .btn-save-primary {
   transform: translateY(-1px);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
-    0 8px 16px -10px rgba(232, 69, 44, 0.28);
+    0 8px 16px -10px rgba(29, 91, 255, 0.28);
 }
 
 .btn-social-pill {
@@ -266,7 +266,7 @@ html.dark .btn-save-primary {
   left: 0;
   right: 0;
   height: 30%;
-  background: linear-gradient(180deg, transparent, rgba(232, 69, 44, .22) 55%, rgba(232, 69, 44, .55) 100%);
+  background: linear-gradient(180deg, transparent, rgba(29, 91, 255, .22) 55%, rgba(29, 91, 255, .55) 100%);
   border-bottom: 2px solid var(--brand);
   animation: scanSweep 1.15s ease-in-out infinite alternate;
 }
