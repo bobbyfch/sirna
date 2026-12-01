@@ -340,3 +340,123 @@ export async function autoCropAndStraightenDocument(
     bmp.close();
   }
 }
+
+export type DocScanLook = "color" | "bw";
+
+/* Pure integral-image local background normalization (removes phone camera shadows & yellow paper cast,
+   producing crisp white-paper scanner output while keeping color stamps/signatures sharp). */
+export function enhanceDocumentScanPixels(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  look: DocScanLook = "color",
+): Uint8ClampedArray {
+  const n = width * height;
+  const out = new Uint8ClampedArray(rgba.length);
+  const lum = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const o = i * 4;
+    lum[i] = 0.299 * rgba[o] + 0.587 * rgba[o + 1] + 0.114 * rgba[o + 2];
+  }
+
+  /* 2D integral image of luminance for O(1) local paper-white estimation */
+  const stride = width + 1;
+  const integ = new Float64Array(stride * (height + 1));
+  for (let y = 0; y < height; y++) {
+    let rowSum = 0;
+    const yOff = y * width;
+    const iRow = (y + 1) * stride;
+    const prevRow = y * stride;
+    for (let x = 0; x < width; x++) {
+      rowSum += lum[yOff + x];
+      integ[iRow + x + 1] = integ[prevRow + x + 1] + rowSum;
+    }
+  }
+
+  const r = Math.max(12, Math.min(44, Math.round(Math.min(width, height) * 0.045)));
+  for (let y = 0; y < height; y++) {
+    const y0 = Math.max(0, y - r);
+    const y1 = Math.min(height, y + r + 1);
+    const r0 = y0 * stride;
+    const r1 = y1 * stride;
+    for (let x = 0; x < width; x++) {
+      const x0 = Math.max(0, x - r);
+      const x1 = Math.min(width, x + r + 1);
+      const area = (x1 - x0) * (y1 - y0);
+      const mean = (integ[r1 + x1] - integ[r0 + x1] - integ[r1 + x0] + integ[r0 + x0]) / Math.max(1, area);
+      /* Estimate local paper white slightly above local mean */
+      const paperWhite = Math.max(60, Math.min(255, mean * 1.07));
+      const idx = (y * width + x) * 4;
+
+      if (look === "bw") {
+        const norm = (lum[y * width + x] / paperWhite) * 255;
+        /* S-curve contrast stretch: crisp white paper + sharp dark ink */
+        const stretched = norm > 218 ? 255 : norm < 82 ? Math.max(0, norm * 0.65) : ((norm - 82) / 136) * 255;
+        const v = Math.max(0, Math.min(255, Math.round(stretched)));
+        out[idx] = v;
+        out[idx + 1] = v;
+        out[idx + 2] = v;
+        out[idx + 3] = 255;
+      } else {
+        const gain = 252 / paperWhite;
+        let R = rgba[idx] * gain;
+        let G = rgba[idx + 1] * gain;
+        let B = rgba[idx + 2] * gain;
+        /* Gentle highlight snap so warm/yellowish paper looks crisp white without blowing out vivid stamps/seals */
+        const lNew = 0.299 * R + 0.587 * G + 0.114 * B;
+        if (lNew > 218 && Math.max(R, G, B) - Math.min(R, G, B) < 52) {
+          R = G = B = 255;
+        } else {
+          /* Mild S-contrast boost on dark text */
+          R = (R - 128) * 1.12 + 128;
+          G = (G - 128) * 1.12 + 128;
+          B = (B - 128) * 1.12 + 128;
+        }
+        out[idx] = Math.max(0, Math.min(255, Math.round(R)));
+        out[idx + 1] = Math.max(0, Math.min(255, Math.round(G)));
+        out[idx + 2] = Math.max(0, Math.min(255, Math.round(B)));
+        out[idx + 3] = 255;
+      }
+    }
+  }
+  return out;
+}
+
+export async function enhanceDocumentScanBlob(
+  blob: Blob,
+  look: DocScanLook = "color",
+  targetMime = "image/jpeg",
+  quality = 92,
+): Promise<{ blob: Blob; mime: string }> {
+  const bmp = await createImageBitmap(blob);
+  try {
+    const w = bmp.width;
+    const h = bmp.height;
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("Canvas unavailable");
+    ctx.drawImage(bmp, 0, 0);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const enhanced = enhanceDocumentScanPixels(imgData.data, w, h, look);
+    imgData.data.set(enhanced);
+    ctx.putImageData(imgData, 0, 0);
+
+    const outMime =
+      targetMime === "image/png" || targetMime === "image/webp" || targetMime === "image/jpeg"
+        ? targetMime
+        : "image/jpeg";
+    const outBlob = await new Promise<Blob>((resolve, reject) => {
+      cv.toBlob(
+        b => (b ? resolve(b) : reject(new Error("Gagal memproses mode scan dokumen."))),
+        outMime,
+        outMime === "image/png" ? undefined : quality / 100,
+      );
+    });
+    return { blob: outBlob, mime: outMime };
+  } finally {
+    bmp.close();
+  }
+}
+

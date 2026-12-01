@@ -57,8 +57,8 @@ function fixImports(relPath) {
 const { inspectFile, parseC2paSummary, computeAiVerdict, shouldSkipImageCleaning } = await import(fixImports('inspection.js'));
 const { stripMp3Meta, stripWavMeta, stripM4aMeta } = await import(fixImports('engine/audio.js'));
 const { clampBox, buildRedactTemplate, isPhysicalDocumentTemplate } = await import(fixImports('engine/redact.js'));
-const { detectDocumentBounds } = await import(fixImports('engine/docscan.js'));
-const { cleanInvisibleText, redactSensitiveText, stripTrackingUrls } = await import(fixImports('engine/textclean.js'));
+const { detectDocumentBounds, enhanceDocumentScanPixels } = await import(fixImports('engine/docscan.js'));
+const { cleanInvisibleText, redactSensitiveText, stripTrackingUrls, inspectUrlSafety } = await import(fixImports('engine/textclean.js'));
 const { isSensitiveOcrToken, isSensitiveOcrLine } = await import(fixImports('engine/autodetect.js'));
 const { cleanPdfBlob, addWatermarkToPdfBlob, mergeFilesToCleanPdf, parsePageRanges, extractPdfPages, rotatePdfPages, signPdfBlob } = await import(fixImports('engine/pdf.js'));
 const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
@@ -480,6 +480,48 @@ test('Anonymous Privacy Receipt computes real SHA-256 fingerprint and formats ze
   assert.equal(enReceipt.removedLabel, '1 trace');
   assert.equal(enReceipt.originNote, 'OpenAI trace wiped');
 });
+
+test('Offline URL safety inspector flags .APK scams, bank phishing lookalikes, shortlinks, and approves clean HTTPS', () => {
+  const apk = inspectUrlSafety('Lihat undangan di https://promo-nikah.example/undangan.apk');
+  assert.equal(apk.level, 'danger');
+  assert.ok(apk.reasonsId.some(r => r.includes('.APK')));
+
+  const phish = inspectUrlSafety('Segera klik https://bca-verifikasi.xyz/tarif-baru');
+  assert.equal(phish.level, 'danger');
+
+  const short = inspectUrlSafety('Cek https://bit.ly/sirna-test');
+  assert.equal(short.level, 'warn');
+
+  const safe = inspectUrlSafety('Kunjungi https://sirna.limaraya.com/');
+  assert.equal(safe.level, 'safe');
+  assert.equal(safe.reasonsId.length, 0);
+});
+
+test('Document scan enhancer turns shadowed yellow paper into crisp white while preserving dark ink text', () => {
+  const w = 64;
+  const h = 64;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      const isInk = x >= 26 && x <= 34 && y >= 26 && y <= 34;
+      rgba[o] = isInk ? 28 : 176;
+      rgba[o + 1] = isInk ? 28 : 166;
+      rgba[o + 2] = isInk ? 30 : 146;
+      rgba[o + 3] = 255;
+    }
+  }
+  const colorOut = enhanceDocumentScanPixels(rgba, w, h, 'color');
+  const paperIdx = (4 * w + 4) * 4;
+  const inkIdx = (30 * w + 30) * 4;
+  assert.ok(colorOut[paperIdx] >= 245 && colorOut[paperIdx + 2] >= 245, 'Paper should normalize to crisp white');
+  assert.ok(colorOut[inkIdx] <= 75, 'Dark ink text must stay dark');
+
+  const bwOut = enhanceDocumentScanPixels(rgba, w, h, 'bw');
+  assert.equal(bwOut[paperIdx], 255);
+  assert.ok(bwOut[inkIdx] <= 55);
+});
+
 
 
 

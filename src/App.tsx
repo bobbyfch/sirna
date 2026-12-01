@@ -738,6 +738,63 @@ export function App() {
     [inspectSafe, options.format, options.quality, selected, showToast],
   );
 
+  const handleEnhanceDocScan = useCallback(
+    async (look: "color" | "bw" = "color") => {
+      if (!selected || selected.kind !== "image") return;
+      setRedacting(true);
+      try {
+        const curV = selected.versions.find(v => v.label === selected.currentVersion);
+        const srcBlob = curV ? curV.blob : selected.file;
+        const targetMime =
+          options.format === "same"
+            ? curV?.mime === "image/png" || curV?.mime === "image/webp"
+              ? curV.mime
+              : "image/jpeg"
+            : options.format;
+        const { enhanceDocumentScanBlob } = await import("./engine/docscan");
+        const res = await enhanceDocumentScanBlob(srcBlob, look, targetMime, options.quality);
+        const url = URL.createObjectURL(res.blob);
+        const scan = await scanMediaBlob(res.blob, "image");
+        const insp = await inspectSafe(res.blob, selected.file.name);
+        const labelNote = look === "bw" ? "Scan Hitam Putih tajam" : "Scan Putih Bersih (warna terjaga)";
+
+        setItems(prev =>
+          prev.map(x => {
+            if (x.id !== selected.id) return x;
+            const prevSensor = x.versions.find(v => v.label === "Sensor");
+            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
+            const others = x.versions.filter(v => v.label !== "Sensor");
+            return {
+              ...x,
+              alreadyClean: false,
+              versions: [
+                ...others,
+                {
+                  label: "Sensor",
+                  blob: res.blob,
+                  url,
+                  mime: res.mime,
+                  scan,
+                  lossless: false,
+                  note: `${labelNote} lokal (0 watermark, 0 metadata).`,
+                },
+              ],
+              currentVersion: "Sensor",
+              currentInspection: insp,
+            };
+          }),
+        );
+        showToast(`${labelNote} selesai ✓ (0 watermark)`);
+        void celebratePrivacyWin();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Gagal memproses mode scan dokumen.");
+      } finally {
+        setRedacting(false);
+      }
+    },
+    [inspectSafe, options.format, options.quality, selected, showToast],
+  );
+
   const handleStripPdfAnnotations = useCallback(async () => {
     if (!selected || selected.kind !== "pdf") return;
     setRedacting(true);
@@ -1327,6 +1384,7 @@ export function App() {
           onApplyChanges={() => void handleApplyChanges()}
           onApplyRedactions={(boxes, wm, op) => handleApplyRedactions(boxes, wm, op)}
           onAutoCropStraighten={silent => handleAutoCropStraighten(silent)}
+          onEnhanceDocScan={look => handleEnhanceDocScan(look)}
           onProcessBackground={mode => handleProcessBackground(mode)}
           onStripPdfAnnotations={() => handleStripPdfAnnotations()}
           onWatermarkPdf={(txt, op) => handleWatermarkPdf(txt, op)}

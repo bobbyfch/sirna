@@ -223,3 +223,114 @@ export function stripTrackingUrls(input: string): TrackingUrlCleanResult {
   return { cleaned, urlsCleaned, paramsRemoved };
 }
 
+export type UrlRiskLevel = "safe" | "warn" | "danger";
+
+export interface UrlSafetyReport {
+  urlsFound: number;
+  level: UrlRiskLevel;
+  reasonsId: string[];
+  reasonsEn: string[];
+}
+
+const SHORTENER_HOSTS = new Set([
+  "bit.ly",
+  "tinyurl.com",
+  "s.id",
+  "cutt.ly",
+  "rb.gy",
+  "is.gd",
+  "rebrand.ly",
+  "shorturl.at",
+  "t.ly",
+  "ow.ly",
+  "tiny.cc",
+]);
+
+const SUSPICIOUS_TLDS = /\.(xyz|top|click|buzz|cfd|icu|vip|tk|ml|ga|gq|cf|work|loan|rest|monster)$/i;
+const IMPERSONATED_BRANDS = /(bca|bri|brimo|mandiri|livin|bni|bsi|dana|ovo|gopay|shopeepay|bpjs|dukcapil|sscasn|cpns|pajak|djp|jne|jnt|posindonesia|paypal|apple|icloud|microsoft|netflix)/i;
+const PHISH_TERMS = /(verifikasi|aktivasi|tarif[-_]?baru|klaim|hadiah|undian|blokir|suspend|unlock|confirm[-_]?account|login[-_]?update)/i;
+
+/** 100% offline heuristic safety check for pasted URLs (detects .APK WA scams, phishing lookalikes, punycode, raw IPs, shortlinks, HTTP). */
+export function inspectUrlSafety(input: string): UrlSafetyReport {
+  const urlRe = /https?:\/\/[^\s<>"')]+/gi;
+  const matches = input.match(urlRe) ?? [];
+  if (matches.length === 0) {
+    return { urlsFound: 0, level: "safe", reasonsId: [], reasonsEn: [] };
+  }
+
+  let level: UrlRiskLevel = "safe";
+  const reasonsId = new Set<string>();
+  const reasonsEn = new Set<string>();
+
+  const escalate = (next: UrlRiskLevel) => {
+    if (next === "danger" || (next === "warn" && level === "safe")) level = next;
+  };
+
+  for (const raw of matches) {
+    const core = raw.replace(/[.,!?;:]+$/, "");
+    let parsed: URL;
+    try {
+      parsed = new URL(core);
+    } catch {
+      continue;
+    }
+    const host = parsed.hostname.toLowerCase();
+    const pathLower = parsed.pathname.toLowerCase();
+    const fullLower = `${host}${pathLower}${parsed.search.toLowerCase()}`;
+
+    if (/\.(apk|exe|msi|scr|bat|vbs)(\?|$)/i.test(pathLower)) {
+      escalate("danger");
+      reasonsId.add("Tautan unduh langsung file berbahaya (.APK / .EXE) · rawan penipuan");
+      reasonsEn.add("Direct executable/APK download link · high scam/malware risk");
+    }
+
+    if (host.includes("xn--")) {
+      escalate("danger");
+      reasonsId.add("Domain memakai karakter mirip/Punycode (xn--) · potensi phishing");
+      reasonsEn.add("Punycode/homograph domain (xn--) · potential spoofing");
+    }
+
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+      escalate("danger");
+      reasonsId.add("Link menuju alamat IP mentah tanpa domain resmi");
+      reasonsEn.add("Link points to a raw IP address instead of a verified domain");
+    }
+
+    const isOfficialIdGovOrBank =
+      host.endsWith(".go.id") ||
+      host.endsWith(".co.id") ||
+      host.endsWith(".ac.id") ||
+      host.endsWith(".or.id") ||
+      host === "bca.co.id" ||
+      host === "bri.co.id" ||
+      host === "bankmandiri.co.id" ||
+      host === "dana.id";
+
+    if (!isOfficialIdGovOrBank && IMPERSONATED_BRANDS.test(host) && (SUSPICIOUS_TLDS.test(host) || PHISH_TERMS.test(fullLower))) {
+      escalate("danger");
+      reasonsId.add("Menyerupai nama bank/instansi di domain tidak resmi · waspada phishing");
+      reasonsEn.add("Impersonates a bank/official brand on an unofficial domain · phishing risk");
+    }
+
+    if (SHORTENER_HOSTS.has(host)) {
+      escalate("warn");
+      reasonsId.add(`Memakai shortlink (${host}) yang menyembunyikan alamat tujuan asli`);
+      reasonsEn.add(`Uses a URL shortener (${host}) that hides the real destination`);
+    }
+
+    if (parsed.protocol === "http:") {
+      escalate("warn");
+      reasonsId.add("Belum memakai HTTPS terenkripsi (http://)");
+      reasonsEn.add("Uses unencrypted HTTP instead of HTTPS");
+    }
+  }
+
+  return {
+    urlsFound: matches.length,
+    level,
+    reasonsId: [...reasonsId],
+    reasonsEn: [...reasonsEn],
+  };
+}
+
+

@@ -28,7 +28,7 @@ import {
 import type { HistoryEntry } from "../history";
 import { formatBytes } from "../engine/media";
 import type { LocalPrivacyStats } from "../engine/stats";
-import { cleanInvisibleText, redactSensitiveText, stripTrackingUrls } from "../engine/textclean";
+import { cleanInvisibleText, inspectUrlSafety, redactSensitiveText, stripTrackingUrls } from "../engine/textclean";
 import { LangToggle, useI18n } from "../i18n";
 import type { HomeMode } from "../types";
 
@@ -221,6 +221,7 @@ export function HomeView({
   const activeCfg = HOME_MODES.find(m => m.id === homeMode) ?? HOME_MODES[0];
   const textResult = homeMode === "text" && rawText ? cleanInvisibleText(rawText) : null;
   const urlResult = homeMode === "text" && rawText ? stripTrackingUrls(rawText) : null;
+  const urlSafety = homeMode === "text" && rawText ? inspectUrlSafety(rawText) : null;
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -488,6 +489,34 @@ export function HomeView({
                           "Text & links are clean (0 hidden chars, 0 trackers)",
                         )}
                       </span>
+                    )}
+                  </div>
+                )}
+
+                {urlSafety && urlSafety.urlsFound > 0 && (
+                  <div
+                    id="urlSafetyBanner"
+                    className={`rounded-xl border px-3 py-2 text-xs ${
+                      urlSafety.level === "danger"
+                        ? "border-[var(--danger)]/35 bg-[var(--danger-soft)] text-[var(--danger)]"
+                        : urlSafety.level === "warn"
+                          ? "border-[var(--warn)]/35 bg-[var(--warn-soft)] text-[var(--warn)]"
+                          : "border-[var(--clean)]/30 bg-[var(--clean-soft)] text-[var(--clean)]"
+                    }`}
+                  >
+                    <strong className="block font-extrabold">
+                      {urlSafety.level === "danger"
+                        ? t("Waspada Link Berbahaya / Phishing", "Suspicious or Phishing Link Detected")
+                        : urlSafety.level === "warn"
+                          ? t("Perlu Hati-hati dengan Link Ini", "Proceed with Caution")
+                          : t("Link Terlihat Aman (HTTPS · Cek Offline)", "Link Looks Safe (HTTPS · Offline Check)")}
+                    </strong>
+                    {(isEn ? urlSafety.reasonsEn : urlSafety.reasonsId).length > 0 && (
+                      <ul className="mt-1 list-disc pl-4 text-[11.5px] font-medium leading-snug">
+                        {(isEn ? urlSafety.reasonsEn : urlSafety.reasonsId).map((r, i) => (
+                          <li key={i}>{r}</li>
+                        ))}
+                      </ul>
                     )}
                   </div>
                 )}

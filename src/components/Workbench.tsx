@@ -100,6 +100,7 @@ interface WorkbenchProps {
     straightened: boolean;
     angleDeg: number;
   }>;
+  onEnhanceDocScan: (look: "color" | "bw") => Promise<void>;
   onProcessBackground: (mode: "blur" | "transparent" | "red" | "blue") => Promise<void>;
   onStripPdfAnnotations: () => Promise<void>;
   onWatermarkPdf: (text: string, opacity?: number) => Promise<void>;
@@ -146,6 +147,7 @@ export function Workbench({
   onApplyChanges,
   onApplyRedactions,
   onAutoCropStraighten,
+  onEnhanceDocScan,
   onProcessBackground,
   onStripPdfAnnotations,
   onWatermarkPdf,
@@ -1723,7 +1725,33 @@ export function Workbench({
                   ) : (
                     <PhCrop weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
                   )}
-                  <span className="truncate">Crop &amp; Luruskan</span>
+                  <span className="truncate">{t("Crop & Luruskan", "Crop & Straighten")}</span>
+                </button>
+              </div>
+
+              {/* 1-Click CamScanner-Grade Document Scan Look (Zero Watermark, 100% Local) */}
+              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={t("Mode scan kertas bersih tanpa watermark", "Clean paper scan mode without watermark")}>
+                <button
+                  type="button"
+                  id="docScanColorBtn"
+                  disabled={autoScanMode !== null || redacting}
+                  onClick={() => void onEnhanceDocScan("color")}
+                  title={t("Hapus bayangan & kuning kamera, jaga warna stempel/tanda tangan (tanpa watermark)", "Remove phone shadows & yellow cast while keeping stamps/signatures crisp")}
+                  className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
+                  <span className="truncate">{t("Scan Putih Bersih", "Clean Paper Scan")}</span>
+                </button>
+                <button
+                  type="button"
+                  id="docScanBwBtn"
+                  disabled={autoScanMode !== null || redacting}
+                  onClick={() => void onEnhanceDocScan("bw")}
+                  title={t("Ubah foto dokumen jadi scan hitam putih tajam siap cetak/PDF", "Convert document photo into crisp print-ready B&W scan")}
+                  className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                >
+                  <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
+                  <span className="truncate">{t("Scan Hitam Putih", "Crisp B&W Scan")}</span>
                 </button>
               </div>
 
