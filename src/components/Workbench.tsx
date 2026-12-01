@@ -1,0 +1,864 @@
+import { useState } from "react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  Copy,
+  Download,
+  FileCode2,
+  Film,
+  History,
+  Loader2,
+  Moon,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+  Trash2,
+  Wand2,
+} from "lucide-react";
+import type { ExportOptions, MediaItem, ToolId, VersionLabel } from "../types";
+import { optionSignature } from "../types";
+import { formatBytes, type ExportFormat, type NamingMode } from "../engine/media";
+import type { CleanProfile } from "../engine/cleaner";
+import { integrityOf } from "../inspection";
+import { BrandChip } from "./BrandChip";
+import { MetadataHost } from "./MetadataHost";
+
+interface WorkbenchProps {
+  items: MediaItem[];
+  selected: MediaItem;
+  activeTool: ToolId;
+  options: ExportOptions;
+  dark: boolean;
+  isTouch: boolean;
+  watermarkRunning: boolean;
+  onBack: () => void;
+  onOpenHistory: () => void;
+  onToggleTheme: () => void;
+  onAddFiles: () => void;
+  onAddVideo: () => void;
+  onSwitchTool: (tool: ToolId) => void;
+  onSelectItem: (id: number) => void;
+  onSelectVersion: (label: VersionLabel) => void;
+  onUpdateOptions: (patch: Partial<ExportOptions>) => void;
+  onChangeProfile: (profile: CleanProfile) => void;
+  onApplyChanges: () => void;
+  onDownload: () => void;
+  onCopyResult: () => void;
+  onCopyPrompt: (prompt: string) => void;
+  onMetaApplied: (blob: Blob, doneText: string) => Promise<void>;
+  onRunWatermark: () => void;
+  onRemoveItem: (id: number) => void;
+  onRestart: () => void;
+  onToast: (msg: string) => void;
+}
+
+export function Workbench({
+  items,
+  selected,
+  activeTool,
+  options,
+  dark,
+  isTouch,
+  watermarkRunning,
+  onBack,
+  onOpenHistory,
+  onToggleTheme,
+  onAddFiles,
+  onAddVideo,
+  onSwitchTool,
+  onSelectItem,
+  onSelectVersion,
+  onUpdateOptions,
+  onChangeProfile,
+  onApplyChanges,
+  onDownload,
+  onCopyResult,
+  onCopyPrompt,
+  onMetaApplied,
+  onRunWatermark,
+  onRemoveItem,
+  onRestart,
+  onToast,
+}: WorkbenchProps) {
+  const [comparing, setComparing] = useState(false);
+  const [splitPct, setSplitPct] = useState(50);
+  const [zoomed, setZoomed] = useState(false);
+
+  const curVersion =
+    selected.versions.find(v => v.label === selected.currentVersion) ?? selected.versions[0];
+  const isOriginal = selected.currentVersion === "Asli";
+  const isWorking = selected.status === "cleaning" || watermarkRunning;
+  const canCompare = selected.kind === "image" && !isOriginal && !!curVersion;
+  const displayUrl = curVersion ? curVersion.url : selected.origUrl;
+
+  const sig = optionSignature(options);
+  const settingsOutdated =
+    activeTool === "clean" &&
+    items.some(
+      it =>
+        it.kind === "image" &&
+        it.currentVersion === "Bersih" &&
+        it.appliedSignature !== "" &&
+        it.appliedSignature !== sig,
+    );
+
+  const downloadableCount = items.filter(
+    it => it.currentVersion !== "Asli" && it.versions.some(v => v.label === it.currentVersion),
+  ).length;
+
+  const canDownload = settingsOutdated || (!isOriginal && !!curVersion && selected.status !== "error");
+  const canCopy =
+    !isOriginal &&
+    selected.kind === "image" &&
+    !!curVersion &&
+    typeof navigator !== "undefined" &&
+    !!navigator.clipboard &&
+    typeof ClipboardItem !== "undefined";
+
+  const origScan = selected.origScan;
+  const curScan = curVersion?.scan ?? origScan;
+  const removedLabels: string[] = [];
+  if (!isOriginal && origScan && curScan) {
+    const remaining = new Set([...curScan.found, ...curScan.types]);
+    for (const lbl of [...origScan.found, ...origScan.types]) {
+      if (!remaining.has(lbl) && !removedLabels.includes(lbl)) removedLabels.push(lbl);
+    }
+  }
+
+  const beforeInsp = selected.origInspection;
+  const curInsp = selected.currentInspection ?? beforeInsp;
+  const beforeTraces = beforeInsp ? beforeInsp.traces.filter(t => t.kind !== "filename").length : 0;
+  const afterTraces = curInsp ? curInsp.traces.filter(t => t.kind !== "filename").length : 0;
+  const removedCount = !isOriginal ? Math.max(0, beforeTraces - afterTraces) : 0;
+  const bytesSaved = !isOriginal && curVersion ? Math.max(0, selected.file.size - curVersion.blob.size) : 0;
+  const scoreBefore = beforeInsp?.privacyScore ?? 100;
+  const scoreAfter = curInsp?.privacyScore ?? scoreBefore;
+  const promptText = beforeInsp?.promptHint || origScan?.interesting[0] || "";
+  const integrity =
+    !isOriginal && beforeInsp && curInsp && curVersion
+      ? integrityOf(beforeInsp, curInsp, curVersion.lossless)
+      : null;
+
+  const selectedIndex = Math.max(0, items.findIndex(i => i.id === selected.id));
+
+  const applyQuickPreset = (preset: "lossless" | "social" | "max") => {
+    if (preset === "lossless") {
+      onUpdateOptions({ format: "same", quality: 95, naming: "copy" });
+      onChangeProfile("label");
+      onToast("Preset Lossless dipilih ✓");
+    } else if (preset === "social") {
+      onUpdateOptions({ format: "image/webp", quality: 85, naming: "neutral" });
+      onChangeProfile("privacy");
+      onToast("Preset WA / X Ringan dipilih ✓");
+    } else {
+      onUpdateOptions({ format: "image/jpeg", quality: 90, naming: "neutral" });
+      onChangeProfile("deep");
+      onToast("Preset Privasi Maksimal dipilih ✓");
+    }
+  };
+
+  return (
+    <div id="panel-cleaner" className="motion-view min-h-dvh flex flex-col lg:h-dvh lg:overflow-hidden">
+      {/* Top Command Bar */}
+      <header
+        id="editorTopBar"
+        className="sticky top-0 z-40 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 border-b border-[var(--line)] glass-chrome px-3 sm:px-4 py-2 pt-[calc(8px+env(safe-area-inset-top))]"
+      >
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            id="editorBackBtn"
+            onClick={onBack}
+            aria-label="Kembali ke beranda"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Beranda</span>
+          </button>
+          <div className="hidden sm:flex items-center gap-1.5 pl-1 text-[13.5px]">
+            <img src="/assets/logo.svg" alt="" width={20} height={20} className="h-5 w-5 rounded-[5px]" />
+            <strong className="font-extrabold tracking-[-0.03em]">Sirna</strong>
+          </div>
+        </div>
+
+        {/* 3-Tool Segmented Rail */}
+        <div
+          id="toolBar"
+          role="group"
+          aria-label="Ganti alat"
+          className="order-3 lg:order-2 grid w-full lg:w-auto grid-cols-3 lg:inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--subtle)] p-1"
+        >
+          {(
+            [
+              { id: "clean", label: "Bersihkan", icon: Sparkles, videoOk: true },
+              { id: "meta", label: "Edit Metadata", icon: SlidersHorizontal, videoOk: false },
+              { id: "watermark", label: "Hapus Watermark", icon: Wand2, videoOk: false },
+            ] as const
+          ).map(t => {
+            const Icon = t.icon;
+            const disabled = selected.kind === "video" && !t.videoOk;
+            const active = activeTool === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                data-tool-switch={t.id}
+                disabled={disabled}
+                aria-pressed={active}
+                onClick={() => onSwitchTool(t.id)}
+                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-2 sm:px-3.5 text-[11.5px] sm:text-xs font-bold transition-colors truncate ${
+                  active
+                    ? "bg-[var(--surface)] text-[var(--brand)] shadow-xs"
+                    : "text-[var(--muted)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <Icon className="hidden sm:inline h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <nav className="order-2 lg:order-3 flex items-center gap-1.5 shrink-0" aria-label="Aksi editor">
+          <button
+            type="button"
+            id="editorHistoryBtn"
+            onClick={onOpenHistory}
+            aria-label="Lihat hasil terakhir"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 sm:px-3 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+          >
+            <History className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Terakhir</span>
+          </button>
+          <button
+            type="button"
+            id="editorThemeBtn"
+            onClick={onToggleTheme}
+            aria-label={dark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
+            aria-pressed={dark}
+            className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]"
+          >
+            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            id="editorAddBtn"
+            onClick={onAddFiles}
+            aria-label="Tambah file"
+            className="inline-flex h-9 items-center gap-1 rounded-full bg-[var(--ink)] px-3 text-xs font-bold text-[var(--bg)] hover:opacity-88"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>File</span>
+          </button>
+        </nav>
+      </header>
+
+      {/* Spatial Workbench Grid */}
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_356px] lg:overflow-hidden">
+        {/* Left/Center Darkroom Matte Stage */}
+        <section className="darkroom-matte flex flex-col gap-3 p-3 sm:p-5 lg:h-full lg:overflow-hidden min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className="flex items-baseline gap-2 min-w-0">
+              <strong id="shellFileName" className="truncate text-[13px] font-bold" title={selected.file.name}>
+                {selected.file.name}
+              </strong>
+              {items.length > 1 && (
+                <span className="shrink-0 text-xs font-semibold text-[var(--muted)]">
+                  {selectedIndex + 1} / {items.length}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {canCompare && (
+                <button
+                  type="button"
+                  id="shellCompare"
+                  aria-pressed={comparing}
+                  onClick={() => setComparing(v => !v)}
+                  className={`h-8 rounded-full px-3 text-xs font-bold transition-colors ${
+                    comparing
+                      ? "bg-[var(--brand)] text-white"
+                      : "glass-chrome text-[var(--ink)]"
+                  }`}
+                >
+                  {comparing ? "Selesai bandingkan" : "Bandingkan"}
+                </button>
+              )}
+              {selected.kind === "image" && (
+                <button
+                  type="button"
+                  id="zoomToggleBtn"
+                  aria-pressed={zoomed}
+                  onClick={() => setZoomed(v => !v)}
+                  className={`h-8 rounded-full px-3 text-xs font-bold transition-colors ${
+                    zoomed
+                      ? "bg-[var(--brand)] text-white"
+                      : "glass-chrome text-[var(--ink)]"
+                  }`}
+                >
+                  100%
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Media Stage */}
+          <div className="relative grid flex-1 min-h-[260px] place-items-center overflow-auto rounded-2xl">
+            {isWorking && (
+              <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-2xl">
+                <div className="scan-beam-bar" />
+              </div>
+            )}
+
+            {selected.kind === "video" ? (
+              <video
+                src={displayUrl}
+                muted
+                playsInline
+                controls
+                preload="metadata"
+                className="max-h-[min(62dvh,640px)] rounded-xl shadow-[0_20px_50px_-20px_rgba(0,0,0,0.4)]"
+              />
+            ) : (
+              <div className="relative inline-flex max-h-full max-w-full items-center justify-center">
+                <img
+                  key={displayUrl}
+                  id="shellImg"
+                  src={displayUrl}
+                  alt={`Pratinjau ${selected.file.name}`}
+                  className={
+                    zoomed
+                      ? "motion-media block max-w-none rounded-xl shadow-[0_20px_50px_-20px_rgba(0,0,0,0.38)]"
+                      : "motion-media block max-h-[min(62dvh,640px)] w-auto rounded-xl shadow-[0_20px_50px_-20px_rgba(0,0,0,0.38)]"
+                  }
+                />
+                {comparing && canCompare && (
+                  <div className="absolute inset-0 z-10 overflow-hidden rounded-xl select-none">
+                    <img
+                      src={selected.origUrl}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                      style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
+                    />
+                    <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-bold text-white">
+                      Asli
+                    </span>
+                    <span className="pointer-events-none absolute top-3 right-3 rounded-full bg-[#158059]/90 px-2.5 py-1 text-[11px] font-bold text-white">
+                      Hasil
+                    </span>
+                    <div
+                      className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow"
+                      style={{ left: `${splitPct}%` }}
+                    >
+                      <span className="absolute top-1/2 left-1/2 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-black/85 text-xs font-bold text-white">
+                        ⇆
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={splitPct}
+                      aria-label="Geser perbandingan Asli dan Hasil"
+                      onChange={e => setSplitPct(Number(e.target.value))}
+                      className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Bottom Floating Liquid Glass Dock */}
+          <div className="flex flex-col items-center justify-center gap-2">
+            {items.length > 1 && (
+              <div className="flex max-w-full items-center gap-1.5 overflow-x-auto p-1" role="group" aria-label="Antrean file">
+                {items.map(it => {
+                  const thumb = it.versions.find(v => v.label === it.currentVersion)?.url ?? it.origUrl;
+                  return (
+                    <button
+                      key={it.id}
+                      type="button"
+                      onClick={() => onSelectItem(it.id)}
+                      aria-label={`Pilih ${it.file.name}`}
+                      aria-pressed={it.id === selected.id}
+                      className={`h-11 w-11 shrink-0 overflow-hidden rounded-xl border-2 bg-[var(--surface)] ${
+                        it.id === selected.id ? "border-[var(--brand)]" : "border-transparent opacity-75 hover:opacity-100"
+                      }`}
+                    >
+                      {it.kind === "video" ? (
+                        <span className="grid h-full w-full place-items-center text-[var(--muted)]">
+                          <Film className="h-4 w-4" />
+                        </span>
+                      ) : (
+                        <img src={thumb} alt="" className="h-full w-full object-cover" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {selected.versions.length > 1 && (
+              <div
+                id="shellVersions"
+                role="group"
+                aria-label="Pilih versi untuk diunduh"
+                className="glass-chrome inline-flex flex-wrap items-center justify-center gap-1 rounded-full px-2 py-1 shadow-sm"
+              >
+                <span className="px-1.5 text-[11px] font-semibold text-[var(--muted)]">Versi:</span>
+                {selected.versions.map(v => {
+                  const active = v.label === selected.currentVersion;
+                  return (
+                    <button
+                      key={v.label}
+                      type="button"
+                      data-v={v.label}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setComparing(false);
+                        onSelectVersion(v.label);
+                      }}
+                      className={`h-7 rounded-full px-3 text-xs font-bold transition-colors ${
+                        active
+                          ? "bg-[var(--ink)] text-[var(--bg)]"
+                          : "text-[var(--ink)] hover:bg-[var(--subtle)]"
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="hidden lg:inline-flex items-center gap-2 text-[11px] font-medium text-[var(--muted)] opacity-75">
+              <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">Space</kbd> Bandingkan</span>
+              <span>·</span>
+              <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘S</kbd> Unduh</span>
+              <span>·</span>
+              <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘C</kbd> Salin</span>
+              <span>·</span>
+              <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘V</kbd> Tempel</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Right Zero-Scroll Precision Inspector */}
+        <aside
+          aria-label="Inspektor dan aksi"
+          className="flex flex-col gap-3.5 border-t lg:border-t-0 lg:border-l border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 pb-[calc(24px+env(safe-area-inset-bottom))] lg:h-full lg:overflow-y-auto min-w-0 text-[12.5px]"
+        >
+          {/* Status Row */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            {isWorking ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--brand)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Memproses…
+              </span>
+            ) : selected.status === "error" ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--danger-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--danger)]">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Perlu perhatian
+              </span>
+            ) : isOriginal ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warn-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--warn)]">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                {origScan?.hasAI ? "Versi asli · Ada label AI" : "Versi asli"}
+              </span>
+            ) : curScan?.hasAI ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warn-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--warn)]">
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Masih ada penanda
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--clean)]">
+                <Check className="h-3.5 w-3.5" />
+                Sudah bersih
+              </span>
+            )}
+            <span className="text-xs font-semibold tabular-nums text-[var(--muted)]">
+              {formatBytes(curVersion ? curVersion.blob.size : selected.file.size)}
+            </span>
+          </div>
+
+          {selected.error && (
+            <div className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] p-3 text-xs text-[var(--danger)] font-medium">
+              {selected.error}
+            </div>
+          )}
+
+          {/* Compact 3-Cell Privacy Strip */}
+          {beforeInsp && (
+            <div
+              id="privacyReceipt"
+              className="grid grid-cols-3 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--bg)]"
+            >
+              <div className="border-r border-[var(--line)] px-2.5 py-2">
+                <span className="block text-[10px] font-semibold text-[var(--muted)]">Privasi</span>
+                <strong
+                  className={`text-[13px] font-extrabold tabular-nums ${
+                    scoreAfter >= 85 ? "text-[var(--clean)]" : "text-[var(--brand)]"
+                  }`}
+                >
+                  {!isOriginal && scoreBefore !== scoreAfter ? `${scoreBefore} → ${scoreAfter}` : scoreAfter}
+                </strong>
+              </div>
+              <div className="border-r border-[var(--line)] px-2.5 py-2">
+                <span className="block text-[10px] font-semibold text-[var(--muted)]">Dihapus</span>
+                <strong className="text-[13px] font-extrabold tabular-nums">{removedCount} jejak</strong>
+              </div>
+              <div className="px-2.5 py-2">
+                <span className="block text-[10px] font-semibold text-[var(--muted)]">Ukuran</span>
+                <strong className="text-[13px] font-extrabold tabular-nums">
+                  {bytesSaved > 0 ? `−${formatBytes(bytesSaved)}` : formatBytes(curVersion?.blob.size ?? selected.file.size)}
+                </strong>
+              </div>
+            </div>
+          )}
+
+          {/* Dominant 1-Click Action Dock */}
+          {canDownload && (
+            <div id="saveDock" className="flex flex-col gap-1.5">
+              <div className="flex items-stretch gap-2">
+                <button
+                  type="button"
+                  id="primaryBtn"
+                  disabled={isWorking}
+                  onClick={settingsOutdated ? onApplyChanges : onDownload}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-4 text-[13.5px] font-bold text-[var(--bg)] transition-opacity hover:opacity-88"
+                >
+                  {settingsOutdated ? (
+                    <span>Terapkan perubahan</span>
+                  ) : (
+                    <>
+                      <Download className="h-4 w-4" />
+                      <span>{downloadableCount >= 2 ? `Unduh semua (${downloadableCount} file)` : "Unduh hasil"}</span>
+                    </>
+                  )}
+                </button>
+                {canCopy && !settingsOutdated && (
+                  <button
+                    type="button"
+                    id="copyResultBtn"
+                    onClick={onCopyResult}
+                    title="Salin gambar bersih (⌘C)"
+                    aria-label="Salin gambar bersih ke clipboard"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--subtle)] px-3.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>Salin</span>
+                  </button>
+                )}
+              </div>
+              {settingsOutdated && (
+                <p className="text-[11px] font-semibold text-[var(--warn)]">
+                  Format atau kualitas berubah — terapkan sebelum mengunduh.
+                </p>
+              )}
+            </div>
+          )}
+
+          {isOriginal && (
+            <p className="text-xs text-[var(--muted)]">
+              Sedang melihat versi asli. Pilih <strong>Bersih</strong> untuk mengunduh.
+            </p>
+          )}
+
+          {/* Real Generator Brand Logos (Removed or Detected) */}
+          {!isOriginal && removedLabels.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-[var(--muted)]">Dihapus</span>
+              {removedLabels.slice(0, 4).map(lbl => (
+                <BrandChip key={lbl} label={lbl} removed />
+              ))}
+            </div>
+          )}
+
+          {isOriginal && origScan && origScan.found.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-[var(--muted)]">Terdeteksi</span>
+              {origScan.found.slice(0, 3).map(lbl => (
+                <BrandChip key={lbl} label={lbl} />
+              ))}
+            </div>
+          )}
+
+          {/* Prompt AI Extractor (1-Click Copy) */}
+          {promptText && (
+            <div id="promptCard" className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-2.5">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
+                  <FileCode2 className="h-3.5 w-3.5" />
+                  Prompt AI
+                </span>
+                <button
+                  type="button"
+                  id="copyPromptBtn"
+                  onClick={() => onCopyPrompt(promptText)}
+                  className="inline-flex h-6 items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                >
+                  <Copy className="h-3 w-3" />
+                  Salin
+                </button>
+              </div>
+              <p className="line-clamp-2 text-[11.5px] leading-relaxed text-[var(--ink)]">{promptText}</p>
+            </div>
+          )}
+
+          {/* Tool-Specific Controls */}
+          {activeTool === "clean" && (
+            <div id="settingsCard" className="flex flex-col gap-2.5 border-y border-[var(--line)] py-3">
+              {/* 1-Row Segmented Profile */}
+              <div
+                role="group"
+                aria-label="Profil pembersihan"
+                className="grid grid-cols-3 gap-0.5 rounded-[11px] bg-[var(--subtle)] p-1"
+              >
+                {(
+                  [
+                    { id: "label", label: "Label" },
+                    { id: "privacy", label: "Privasi" },
+                    { id: "deep", label: "Deep" },
+                  ] as const
+                ).map(p => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    data-clean-profile={p.id}
+                    aria-pressed={options.profile === p.id}
+                    onClick={() => onChangeProfile(p.id)}
+                    className={`h-8 rounded-lg text-xs font-bold transition-colors ${
+                      options.profile === p.id
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                        : "text-[var(--muted)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              <details id="advancedSettings" className="group">
+                <summary className="flex h-9 cursor-pointer list-none items-center justify-between text-xs font-bold">
+                  <span>Format, kualitas &amp; nama file</span>
+                  <span className="text-base text-[var(--brand)] transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <div className="mt-2.5 flex flex-col gap-3 pb-1">
+                  <div>
+                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Preset cepat</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: "lossless", label: "Lossless" },
+                          { id: "social", label: "WA / X" },
+                          { id: "max", label: "Maksimal" },
+                        ] as const
+                      ).map(pr => (
+                        <button
+                          key={pr.id}
+                          type="button"
+                          onClick={() => applyQuickPreset(pr.id)}
+                          className="h-7 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 text-[11px] font-bold hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                        >
+                          {pr.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Format output</span>
+                    <div className="grid grid-cols-4 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5">
+                      {(
+                        [
+                          { v: "same", l: "Asli" },
+                          { v: "image/jpeg", l: "JPG" },
+                          { v: "image/png", l: "PNG" },
+                          { v: "image/webp", l: "WebP" },
+                        ] as Array<{ v: ExportFormat; l: string }>
+                      ).map(f => (
+                        <button
+                          key={f.v}
+                          type="button"
+                          data-format={f.v}
+                          aria-pressed={options.format === f.v}
+                          onClick={() => onUpdateOptions({ format: f.v })}
+                          className={`h-8 rounded-lg text-xs font-bold ${
+                            options.format === f.v
+                              ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                              : "text-[var(--muted)]"
+                          }`}
+                        >
+                          {f.l}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-1 flex items-center justify-between text-[11px]">
+                      <label htmlFor="qualityRange" className="font-semibold text-[var(--muted)]">
+                        Kualitas
+                      </label>
+                      <span className="font-extrabold tabular-nums text-[var(--brand)]">{options.quality}%</span>
+                    </div>
+                    <input
+                      id="qualityRange"
+                      type="range"
+                      min={70}
+                      max={100}
+                      value={options.quality}
+                      onChange={e => onUpdateOptions({ quality: Number(e.target.value) })}
+                      className="w-full accent-[var(--brand)]"
+                    />
+                  </div>
+
+                  <div>
+                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Nama file</span>
+                    <div className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5">
+                      {(
+                        [
+                          { v: "copy", l: "-clean" },
+                          { v: "neutral", l: "Netral" },
+                          { v: "same", l: "Asli" },
+                        ] as Array<{ v: NamingMode; l: string }>
+                      ).map(n => (
+                        <button
+                          key={n.v}
+                          type="button"
+                          data-dl={n.v}
+                          aria-pressed={options.naming === n.v}
+                          onClick={() => onUpdateOptions({ naming: n.v })}
+                          className={`h-8 rounded-lg text-xs font-bold ${
+                            options.naming === n.v
+                              ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                              : "text-[var(--muted)]"
+                          }`}
+                        >
+                          {n.l}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </div>
+          )}
+
+          {activeTool === "meta" && selected.kind === "image" && (
+            <MetadataHost
+              blob={curVersion ? curVersion.blob : selected.file}
+              filename={selected.file.name}
+              lastModified={selected.file.lastModified}
+              onApplied={onMetaApplied}
+              onToast={onToast}
+            />
+          )}
+
+          {activeTool === "watermark" && selected.kind === "image" && (
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3 flex flex-col gap-2.5">
+              <p className="text-xs leading-relaxed text-[var(--muted)]">
+                {selected.watermarkNote ||
+                  "Deteksi & pulihkan piksel sparkle Gemini via reverse-alpha blending (tanpa coret manual)."}
+              </p>
+              <button
+                type="button"
+                disabled={watermarkRunning}
+                onClick={onRunWatermark}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                {watermarkRunning ? "Memindai sparkle…" : "Pindai ulang sparkle Gemini"}
+              </button>
+            </div>
+          )}
+
+          {isTouch && (
+            <button
+              type="button"
+              id="editorAddVideoBtn"
+              onClick={onAddVideo}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--subtle)] text-xs font-bold text-[var(--ink)]"
+            >
+              <Film className="h-3.5 w-3.5" />
+              Tambah video dari galeri
+            </button>
+          )}
+
+          {/* Collapsible Technical X-Ray */}
+          <details id="inspectorDisclosure" className="group border-b border-[var(--line)] pb-2.5">
+            <summary className="flex h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold">
+              <span>Rincian pemeriksaan file</span>
+              <span className="text-[11px] font-medium text-[var(--muted)]">C2PA &amp; metadata</span>
+            </summary>
+            {curInsp ? (
+              <div className="mt-2 flex flex-col gap-2.5 text-[11.5px] text-[var(--muted)]">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div className="rounded-lg bg-[var(--subtle)] p-2">
+                    <span className="block text-[10px]">Format</span>
+                    <strong className="text-[var(--ink)]">{curInsp.mime}</strong>
+                  </div>
+                  <div className="rounded-lg bg-[var(--subtle)] p-2">
+                    <span className="block text-[10px]">Resolusi</span>
+                    <strong className="text-[var(--ink)] tabular-nums">
+                      {curInsp.dimensions ? `${curInsp.dimensions.width} × ${curInsp.dimensions.height}` : "—"}
+                    </strong>
+                  </div>
+                </div>
+                <p>
+                  <strong className="text-[var(--ink)]">Content Credentials:</strong> {curInsp.credentialEvidence}
+                </p>
+                {integrity && (
+                  <p>
+                    <strong className="text-[var(--ink)]">Integritas:</strong>{" "}
+                    {integrity.bytes === "pixel-data-preserved" ? "Piksel utuh (lossless)" : "Render ulang"} ·{" "}
+                    {integrity.remaining} jejak tersisa.
+                  </p>
+                )}
+                {curInsp.traces.length > 0 && (
+                  <div className="flex flex-col gap-1 max-h-36 overflow-auto">
+                    {curInsp.traces.map((t, idx) => (
+                      <div key={idx} className="rounded-lg bg-[var(--subtle)] px-2.5 py-1.5">
+                        <strong className="block text-[var(--ink)]">{t.label}</strong>
+                        <span className="break-all">{t.detail}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-[var(--muted)]">Memeriksa…</p>
+            )}
+          </details>
+
+          {/* Bottom File Actions */}
+          <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              id="removeFileBtn"
+              onClick={() => onRemoveItem(selected.id)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--danger-soft)] px-3 text-xs font-bold text-[var(--danger)]"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Buang
+            </button>
+            <button
+              type="button"
+              id="restartBtn"
+              onClick={onRestart}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] px-3 text-xs font-bold text-[var(--muted)] hover:text-[var(--ink)]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Mulai ulang
+            </button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

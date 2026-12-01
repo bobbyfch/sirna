@@ -1,0 +1,5 @@
+# Sirna — situs publik, boleh diindeks
+User-agent: *
+Allow: /
+
+Sitemap: https://sirna.limaraya.com/sitemap.xml

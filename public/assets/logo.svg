@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sirna-bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F45E43"/>
+      <stop offset="55%" stop-color="#E8452C"/>
+      <stop offset="100%" stop-color="#C8311B"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#sirna-bg)"/>
+  <!-- Intact photo frame (left/top/bottom) -->
+  <path d="M36 17H21C17.686 17 15 19.686 15 23V41C15 44.314 17.686 47 21 47H36" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Inner horizon / clean core -->
+  <circle cx="25.5" cy="27.5" r="3.4" fill="#FFFFFF"/>
+  <!-- Dissolving trace particles (Sirna) -->
+  <rect x="40" y="15.5" width="6.5" height="6.5" rx="2" fill="#FFFFFF" fill-opacity="0.96"/>
+  <rect x="46.5" y="26" width="6" height="6" rx="1.8" fill="#FFFFFF" fill-opacity="0.78"/>
+  <rect x="40.5" y="36.5" width="5.5" height="5.5" rx="1.7" fill="#FFFFFF" fill-opacity="0.56"/>
+  <rect x="48.5" y="42.5" width="4.2" height="4.2" rx="1.3" fill="#FFFFFF" fill-opacity="0.38"/>
+</svg>
