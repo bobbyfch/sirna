@@ -1,19 +1,30 @@
 import { useState, type DragEvent } from "react";
 import {
+  Check,
+  Copy,
   Download,
+  EyeOff,
+  FileAudio,
+  FileText,
   Film,
   FolderOpen,
   Image as ImageIcon,
   Moon,
   Plus,
+  Sparkles,
   Sun,
   Trash2,
+  Type,
   UploadCloud,
 } from "lucide-react";
 import type { HistoryEntry } from "../history";
+import { cleanInvisibleText } from "../engine/textclean";
+import type { HomeMode } from "../types";
 
 interface HomeViewProps {
   dark: boolean;
+  homeMode: HomeMode;
+  onChangeHomeMode: (mode: HomeMode) => void;
   onToggleTheme: () => void;
   onPickFiles: () => void;
   onPickVideo: () => void;
@@ -29,6 +40,7 @@ interface HomeViewProps {
   onDownloadHistory: (id: number) => void;
   onDeleteHistory: (id: number) => void;
   onClearHistory: () => void;
+  onToast: (msg: string) => void;
   isTouch: boolean;
   canPickFolder: boolean;
 }
@@ -40,18 +52,65 @@ const SAMPLES = [
   { idx: 3, name: "Vila", img: "/assets/samples/bali-villa.webp", logo: "/assets/logos/firefly.png", pad: false, alt: "Vila tropis" },
 ];
 
+const HOME_MODES: Array<{
+  id: HomeMode;
+  label: string;
+  icon: typeof Sparkles;
+  title: string;
+  subtitle: string;
+  formats: string;
+  cta: string;
+}> = [
+  {
+    id: "all",
+    label: "Bersihkan",
+    icon: Sparkles,
+    title: "Taruh berkas di sini",
+    subtitle: "Hapus label AI, C2PA, GPS & metadata secara otomatis",
+    formats: "JPG · PNG · WebP · HEIC · MP4 · PDF · DOCX · MP3/WAV/M4A",
+    cta: "Pilih File",
+  },
+  {
+    id: "redact",
+    label: "Sensor",
+    icon: EyeOff,
+    title: "Sensor wajah, NIK & plat nomor",
+    subtitle: "Blur, pixelate, atau hitamkan area sensitif lalu ekspor bersih",
+    formats: "JPG · PNG · WebP · HEIC",
+    cta: "Pilih Foto",
+  },
+  {
+    id: "docs",
+    label: "Dokumen & Audio",
+    icon: FileText,
+    title: "Bersihkan PDF, Office & Audio",
+    subtitle: "Hapus nama penulis, XMP, properti perusahaan & tag ID3 lokal",
+    formats: "PDF · DOCX · XLSX · PPTX · MP3 · WAV · M4A",
+    cta: "Pilih Dokumen / Audio",
+  },
+  {
+    id: "text",
+    label: "Teks AI",
+    icon: Type,
+    title: "Hapus karakter tak terlihat",
+    subtitle: "Deteksi & bersihkan zero-width space, bidi & Unicode tag tersembunyi",
+    formats: "100% lokal di browser · 0 KB diunggah",
+    cta: "Bersihkan & Salin",
+  },
+];
+
 const FAQS = [
   {
     q: "Kenapa sosmed bisa tahu fotoku dari AI?",
-    a: "Karena di dalam file ada catatan metadata & wadah C2PA. Sirna membersihkan penanda tertanam secara lokal; platform tetap bisa mendeteksi lewat metode lain.",
+    a: "Ada 2 lapis deteksi di 2026: (1) metadata & wadah C2PA/EXIF tertanam yang bisa dihapus bersih oleh Sirna, dan (2) watermark piksel/gelombang seperti SynthID yang tertanam di sinyal media sehingga tidak dijamin hilang 100%.",
   },
   {
     q: "Apakah file asliku aman dan pernah diunggah?",
-    a: "Aman. Hasilnya adalah file baru, file asli tidak diubah, dan 0 KB data pernah keluar dari browser perangkatmu.",
+    a: "Aman. Hasilnya adalah file baru, file asli tidak diubah, dan 0 KB data pernah keluar dari browser perangkatmu — termasuk saat mengonversi HEIC atau membersihkan PDF/Office.",
   },
   {
     q: "Format apa saja yang didukung?",
-    a: "JPG, PNG, WebP, HEIC/TIFF (jika didukung browser), serta video MP4 & MOV (pembersihan metadata tanpa re-encode).",
+    a: "Foto (JPG, PNG, WebP, HEIC/HEIF iPhone universal), Video (MP4, MOV), Dokumen (PDF, DOCX, XLSX, PPTX), Audio (MP3, WAV, M4A), serta pembersih karakter Unicode tak terlihat untuk teks.",
   },
   {
     q: "History tersimpan di mana?",
@@ -61,6 +120,8 @@ const FAQS = [
 
 export function HomeView({
   dark,
+  homeMode,
+  onChangeHomeMode,
   onToggleTheme,
   onPickFiles,
   onPickVideo,
@@ -76,10 +137,16 @@ export function HomeView({
   onDownloadHistory,
   onDeleteHistory,
   onClearHistory,
+  onToast,
   isTouch,
   canPickFolder,
 }: HomeViewProps) {
   const [dragging, setDragging] = useState(false);
+  const [rawText, setRawText] = useState("");
+  const [copiedText, setCopiedText] = useState(false);
+
+  const activeCfg = HOME_MODES.find(m => m.id === homeMode) ?? HOME_MODES[0];
+  const textResult = homeMode === "text" && rawText ? cleanInvisibleText(rawText) : null;
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -91,6 +158,24 @@ export function HomeView({
     setDragging(false);
     const list = Array.from(e.dataTransfer?.files ?? []);
     if (list.length) onDropFiles(list);
+  };
+
+  const handleCleanAndCopyText = async () => {
+    if (!rawText) return;
+    const res = cleanInvisibleText(rawText);
+    setRawText(res.cleaned);
+    try {
+      await navigator.clipboard.writeText(res.cleaned);
+      setCopiedText(true);
+      setTimeout(() => setCopiedText(false), 1800);
+      onToast(
+        res.removedCount + res.normalizedSpaces > 0
+          ? `${res.removedCount + res.normalizedSpaces} karakter tersembunyi dibersihkan & disalin ✓`
+          : "Teks sudah bersih & disalin ✓",
+      );
+    } catch {
+      onToast("Teks dibersihkan ✓");
+    }
   };
 
   return (
@@ -134,14 +219,14 @@ export function HomeView({
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6 pb-12">
-        {/* Centered One-Click Hero & Drop Stage */}
-        <section id="heroSection" className="pt-8 sm:pt-12 pb-6 text-center">
-          <h1 className="mx-auto max-w-3xl text-[clamp(36px,6vw,64px)] font-extrabold leading-[1.05] tracking-[-0.045em]">
+        {/* Centered Tool-First Hero & Single Action Stage */}
+        <section id="heroSection" className="pt-8 sm:pt-11 pb-6 text-center">
+          <h1 className="mx-auto max-w-3xl text-[clamp(34px,5.6vw,60px)] font-extrabold leading-[1.05] tracking-[-0.045em]">
             Lebih sedikit jejak.<br />
             <span className="text-[var(--brand)]">Lebih banyak kendali.</span>
           </h1>
-          <p className="mx-auto mt-3.5 max-w-lg text-[15.5px] sm:text-[17px] leading-relaxed text-[var(--muted)]">
-            Periksa label AI dan metadata pada foto atau video, langsung di perangkatmu.
+          <p className="mx-auto mt-3 max-w-xl text-[15px] sm:text-[16.5px] leading-relaxed text-[var(--muted)]">
+            Bersihkan metadata, C2PA, sensor area sensitif, dokumen, audio, atau teks — langsung di perangkatmu.
           </p>
 
           {queueCount > 0 && (
@@ -158,117 +243,226 @@ export function HomeView({
             </div>
           )}
 
-          {/* Single Dropzone */}
-          <div className="mx-auto mt-7 max-w-[640px] rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_20px_50px_-36px_rgba(20,20,19,0.18)]">
+          {/* Apple HIG Segmented Tool Picker */}
+          <div className="mx-auto mt-6 max-w-[640px]">
             <div
-              id="dropZone"
-              role="button"
-              tabIndex={0}
-              aria-label="Upload foto atau video"
-              onClick={onPickFiles}
-              onKeyDown={e => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onPickFiles();
-                }
-              }}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              className={`flex flex-col items-center justify-center rounded-[16px] border-[1.5px] border-dashed px-5 py-9 sm:py-11 transition-colors select-none cursor-pointer ${
-                dragging
-                  ? "border-[var(--brand)] bg-[var(--brand-soft)]"
-                  : "border-[var(--ink)]/20 bg-[var(--bg)] hover:border-[var(--brand)] hover:bg-[var(--brand-soft)]"
-              }`}
+              id="homeModeRail"
+              role="group"
+              aria-label="Pilih alat privasi"
+              className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-[16px] border border-[var(--line)] bg-[var(--subtle)] p-1"
             >
-              <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-gradient-to-br from-[#F45E43] via-[#E8452C] to-[#C8311B] text-white shadow-[0_12px_26px_-12px_rgba(232,69,44,0.55)]">
-                <UploadCloud className="h-6 w-6" />
-              </div>
-              <h2 className="mt-4 text-[20px] font-bold tracking-[-0.03em]">Taruh berkas di sini</h2>
-              <p className="mt-1 text-[13.5px] text-[var(--muted)]">
-                Seret file, tempel{" "}
-                <kbd className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
-                  ⌘V
-                </kbd>
-                , atau pilih dari perangkat
-              </p>
-
-              <div
-                className="mt-5 flex flex-wrap items-center justify-center gap-2"
-                onClick={e => e.stopPropagation()}
-              >
-                <button
-                  type="button"
-                  id="pickLabel"
-                  onClick={onPickFiles}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--ink)] px-5 text-[13.5px] font-bold text-[var(--bg)] transition-opacity hover:opacity-88"
-                >
-                  <ImageIcon className="h-4 w-4" />
-                  <span>Pilih File</span>
-                </button>
-                {isTouch && (
+              {HOME_MODES.map(m => {
+                const Icon = m.icon;
+                const active = homeMode === m.id;
+                return (
                   <button
+                    key={m.id}
                     type="button"
-                    id="videoPickBtn"
-                    onClick={onPickVideo}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-[13px] font-bold text-[var(--ink)]"
+                    data-home-mode={m.id}
+                    aria-pressed={active}
+                    onClick={() => onChangeHomeMode(m.id)}
+                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[12.5px] font-bold transition-colors ${
+                      active
+                        ? "bg-[var(--surface)] text-[var(--brand)] shadow-xs"
+                        : "text-[var(--muted)] hover:text-[var(--ink)]"
+                    }`}
                   >
-                    <Film className="h-4 w-4" />
-                    <span>Video</span>
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{m.label}</span>
                   </button>
-                )}
-                {canPickFolder && !isTouch && (
-                  <button
-                    type="button"
-                    id="folderBtn"
-                    onClick={onPickFolder}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-[13px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
-                  >
-                    <FolderOpen className="h-4 w-4" />
-                    <span>Folder</span>
-                  </button>
-                )}
-              </div>
-
-              <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)] opacity-75">
-                JPG · PNG · WebP · HEIC · MP4 · MOV
-              </p>
+                );
+              })}
             </div>
+          </div>
+
+          {/* Contextual Single Stage Card */}
+          <div className="mx-auto mt-3.5 max-w-[640px] rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_20px_50px_-36px_rgba(20,20,19,0.18)]">
+            {homeMode === "text" ? (
+              <div id="textCleanerStage" className="flex flex-col gap-3 rounded-[16px] bg-[var(--bg)] p-4 sm:p-5 text-left">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-[17px] font-bold tracking-[-0.02em]">{activeCfg.title}</h2>
+                    <p className="text-xs text-[var(--muted)]">{activeCfg.subtitle}</p>
+                  </div>
+                  {rawText && (
+                    <button
+                      type="button"
+                      onClick={() => setRawText("")}
+                      className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
+                    >
+                      Kosongkan
+                    </button>
+                  )}
+                </div>
+
+                <textarea
+                  id="textCleanInput"
+                  rows={5}
+                  value={rawText}
+                  onChange={e => setRawText(e.target.value)}
+                  placeholder="Tempel teks dari ChatGPT, Claude, atau dokumen di sini…"
+                  aria-label="Teks untuk dibersihkan dari karakter Unicode tak terlihat"
+                  className="w-full resize-y rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 text-[13.5px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--muted)]/70"
+                />
+
+                {textResult && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs">
+                    {textResult.removedCount + textResult.normalizedSpaces > 0 ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-[var(--brand)]">
+                          {textResult.removedCount} tak terlihat
+                          {textResult.normalizedSpaces > 0 ? ` · ${textResult.normalizedSpaces} spasi khusus` : ""}
+                        </span>
+                        {textResult.findings.slice(0, 3).map(f => (
+                          <span
+                            key={f.codePoint}
+                            className="rounded-md bg-[var(--subtle)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--muted)]"
+                          >
+                            {f.codePoint} ({f.count})
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 font-bold text-[var(--clean)]">
+                        <Check className="h-3.5 w-3.5" />
+                        Tidak ditemukan karakter Unicode tersembunyi
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[var(--muted)]">{activeCfg.formats}</span>
+                  <button
+                    type="button"
+                    id="cleanTextBtn"
+                    disabled={!rawText}
+                    onClick={() => void handleCleanAndCopyText()}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[var(--ink)] px-5 text-[13px] font-bold text-[var(--bg)] hover:opacity-88"
+                  >
+                    {copiedText ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    <span>{copiedText ? "Disalin ✓" : "Bersihkan & Salin"}</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div
+                id="dropZone"
+                role="button"
+                tabIndex={0}
+                aria-label={activeCfg.title}
+                onClick={onPickFiles}
+                onKeyDown={e => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onPickFiles();
+                  }
+                }}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={`flex flex-col items-center justify-center rounded-[16px] border-[1.5px] border-dashed px-5 py-8 sm:py-10 transition-colors select-none cursor-pointer ${
+                  dragging
+                    ? "border-[var(--brand)] bg-[var(--brand-soft)]"
+                    : "border-[var(--ink)]/20 bg-[var(--bg)] hover:border-[var(--brand)] hover:bg-[var(--brand-soft)]"
+                }`}
+              >
+                <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-gradient-to-br from-[#F45E43] via-[#E8452C] to-[#C8311B] text-white shadow-[0_12px_26px_-12px_rgba(232,69,44,0.55)]">
+                  {homeMode === "redact" ? (
+                    <EyeOff className="h-6 w-6" />
+                  ) : homeMode === "docs" ? (
+                    <FileAudio className="h-6 w-6" />
+                  ) : (
+                    <UploadCloud className="h-6 w-6" />
+                  )}
+                </div>
+                <h2 className="mt-3.5 text-[20px] font-bold tracking-[-0.03em]">{activeCfg.title}</h2>
+                <p className="mt-1 text-[13.5px] text-[var(--muted)]">
+                  {activeCfg.subtitle} · tempel{" "}
+                  <kbd className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
+                    ⌘V
+                  </kbd>
+                </p>
+
+                <div
+                  className="mt-5 flex flex-wrap items-center justify-center gap-2"
+                  onClick={e => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    id="pickLabel"
+                    onClick={onPickFiles}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--ink)] px-5 text-[13.5px] font-bold text-[var(--bg)] transition-opacity hover:opacity-88"
+                  >
+                    <ImageIcon className="h-4 w-4" />
+                    <span>{activeCfg.cta}</span>
+                  </button>
+                  {isTouch && homeMode === "all" && (
+                    <button
+                      type="button"
+                      id="videoPickBtn"
+                      onClick={onPickVideo}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-[13px] font-bold text-[var(--ink)]"
+                    >
+                      <Film className="h-4 w-4" />
+                      <span>Video</span>
+                    </button>
+                  )}
+                  {canPickFolder && !isTouch && homeMode !== "redact" && (
+                    <button
+                      type="button"
+                      id="folderBtn"
+                      onClick={onPickFolder}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-[13px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+                    >
+                      <FolderOpen className="h-4 w-4" />
+                      <span>Folder</span>
+                    </button>
+                  )}
+                </div>
+
+                <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--muted)] opacity-75">
+                  {activeCfg.formats}
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Compact 4-Thumb Sample Row with Real Generator Logos */}
-          <div id="sampleRow" className="mx-auto mt-5 max-w-[640px]">
-            <p className="mb-2.5 text-xs font-semibold text-[var(--muted)]">Coba foto contoh</p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="group" aria-label="Foto contoh berlabel AI">
-              {SAMPLES.map(s => (
-                <button
-                  key={s.idx}
-                  type="button"
-                  id={s.idx === 0 ? "sampleBtn" : undefined}
-                  disabled={sampleLoading !== null}
-                  onClick={() => onTrySample(s.idx)}
-                  className="group relative aspect-[4/3] overflow-hidden rounded-[13px] border border-[var(--line)] bg-[var(--subtle)] text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)]"
-                >
-                  <img
-                    src={s.img}
-                    alt={s.alt}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                  <img
-                    src={s.logo}
-                    alt=""
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute top-2 left-2 h-5 w-5 rounded-[6px] shadow ${
-                      s.pad ? "bg-white object-contain p-[2.5px]" : "object-cover"
-                    }`}
-                  />
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2.5 pt-4 pb-1.5 text-[11.5px] font-bold text-white">
-                    {sampleLoading === s.idx ? "Memuat…" : s.name}
-                  </span>
-                </button>
-              ))}
+          {homeMode !== "text" && (
+            <div id="sampleRow" className="mx-auto mt-5 max-w-[640px]">
+              <p className="mb-2.5 text-xs font-semibold text-[var(--muted)]">Coba foto contoh</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="group" aria-label="Foto contoh berlabel AI">
+                {SAMPLES.map(s => (
+                  <button
+                    key={s.idx}
+                    type="button"
+                    id={s.idx === 0 ? "sampleBtn" : undefined}
+                    disabled={sampleLoading !== null}
+                    onClick={() => onTrySample(s.idx)}
+                    className="group relative aspect-[4/3] overflow-hidden rounded-[13px] border border-[var(--line)] bg-[var(--subtle)] text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)]"
+                  >
+                    <img
+                      src={s.img}
+                      alt={s.alt}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <img
+                      src={s.logo}
+                      alt=""
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute top-2 left-2 h-5 w-5 rounded-[6px] shadow ${
+                        s.pad ? "bg-white object-contain p-[2.5px]" : "object-cover"
+                      }`}
+                    />
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2.5 pt-4 pb-1.5 text-[11.5px] font-bold text-white">
+                      {sampleLoading === s.idx ? "Memuat…" : s.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </section>
 
         {/* Local History Tray */}

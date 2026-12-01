@@ -3,10 +3,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const text = async (path) => readFile(new URL('../' + path, import.meta.url), 'utf8');
 
-test('Sirna v2 Workbench preserves file-first, 3-tool rail, version chips and explicit apply contract', async () => {
+test('Sirna v2 Workbench preserves file-first, 4-tool rail, version chips and explicit apply contract', async () => {
   const wb = await text('src/components/Workbench.tsx');
+  const home = await text('src/components/HomeView.tsx');
   const app = await text('src/App.tsx');
   const cleaner = await text('src/engine/cleaner.ts');
+  assert.match(home, /id="homeModeRail"/);
+  assert.match(home, /id="dropZone"/);
+  assert.match(home, /id="textCleanerStage"/);
   assert.match(wb, /id="toolBar"/);
   assert.match(wb, /id="shellVersions"/);
   assert.match(wb, /id="primaryBtn"/);
@@ -15,6 +19,10 @@ test('Sirna v2 Workbench preserves file-first, 3-tool rail, version chips and ex
   assert.match(wb, /id="promptCard"/);
   assert.match(wb, /id="copyPromptBtn"/);
   assert.match(wb, /id="inspectorDisclosure"/);
+  assert.match(wb, /id="c2paXrayBox"/);
+  assert.match(wb, /id="redactPanel"/);
+  assert.match(wb, /data-target-kb=/);
+  assert.match(wb, /2 Lapis Deteksi AI 2026/);
   assert.match(wb, /Terapkan perubahan/);
   assert.match(wb, /Unduh hasil/);
   assert.match(wb, /Sedang melihat versi asli/);

@@ -63,7 +63,10 @@ export const LABEL_LOGOS: Record<string, BrandLogo> = {
   "Luma (video)": { file: "luma.png", mode: "pad" },
 };
 
-export function scanBuffer(buf: ArrayBuffer | Uint8Array, kind: "image" | "video"): ScanResult {
+export function scanBuffer(
+  buf: ArrayBuffer | Uint8Array,
+  kind: "image" | "video" | "pdf" | "audio" | "office",
+): ScanResult {
   const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   let full = "";
   try {
@@ -109,9 +112,12 @@ export function scanBuffer(buf: ArrayBuffer | Uint8Array, kind: "image" | "video
   return { found, types, interesting, hasAI: found.length > 0 };
 }
 
-export async function scanMediaBlob(blob: Blob, kind: "image" | "video"): Promise<ScanResult> {
+export async function scanMediaBlob(
+  blob: Blob,
+  kind: "image" | "video" | "pdf" | "audio" | "office",
+): Promise<ScanResult> {
   const MAX_SCAN = 12 * 1024 * 1024;
-  if (kind === "video" && blob.size > MAX_SCAN) {
+  if ((kind === "video" || kind === "audio") && blob.size > MAX_SCAN) {
     const head = new Uint8Array(await blob.slice(0, 4 * 1024 * 1024).arrayBuffer());
     const tail = new Uint8Array(await blob.slice(Math.max(0, blob.size - 4 * 1024 * 1024)).arrayBuffer());
     const merged = new Uint8Array(head.length + tail.length);

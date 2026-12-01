@@ -14,18 +14,19 @@ Taruh file. Beres. Unduh.
 
 ## Fitur Inti
 
-1. **Bersihkan (One-Click)** — memindai & menghapus label/metadata AI (C2PA / Content Credentials di JPEG/PNG/WebP/MP4, EXIF, XMP, IPTC, GPS, chunk teks PNG berisi prompt/seed) dengan profil **Label** (lossless), **Privasi**, atau **Deep**, plus preset cepat (*Lossless*, *WA / X*, *Maksimal*).
-2. **Edit Metadata** — lihat, edit in-place, dan hapus field EXIF/PNG/GPS secara lokal (`src/metaedit.ts`).
-3. **Hapus Watermark Gemini** — pemulihan piksel sparkle Gemini via reverse-alpha blending (`src/revalpha.ts`, `src/watermark.ts`, MIT) tanpa coret manual.
-4. **Ekstraktor Prompt AI & Logo Generator Asli** — menampilkan logo resmi generator yang terdeteksi (OpenAI, Midjourney, Gemini, Firefly, FLUX, Stable Diffusion, Sora, Runway, Veo, Kling, Luma, dll.) dan 1-klik **Salin prompt**.
-5. **Compare Split-Curtain, Zoom 100%, Global Paste (`⌘V`), Batch ZIP, & History Lokal** (IndexedDB perangkat, maks 20 foto).
+1. **Bersihkan (One-Click)** — memindai & menghapus label/metadata AI (C2PA / Content Credentials di JPEG/PNG/WebP/MP4, EXIF, XMP, IPTC, GPS, chunk teks PNG berisi prompt/seed) dengan profil **Label** (lossless), **Privasi**, atau **Deep**, plus **Smart Compress** target ukuran (`< 1 MB`, `< 500 KB`, `< 200 KB`) via binary search kualitas Canvas & dekoder **HEIC/HEIF** universal (*lazy-loaded*).
+2. **Sensor Privasi Instan** — mode **Sensor** (0 KB dependensi) untuk **Blur**, **Pixelate**, atau **Hitamkan** wajah, plat nomor, NIK, atau chat sensitif (dengan Undo/Reset + deteksi wajah progresif native browser jika didukung), di-render permanen tanpa metadata.
+3. **C2PA X-Ray** — mengekstrak `claim_generator`, jenis sumber (`digitalCapture` kamera asli vs `trainedAlgorithmicMedia` AI), dan riwayat aksi edit, disertai catatan jujur 2 lapis deteksi AI 2026.
+4. **Pembersih Metadata PDF, Office & Audio** — bersihkan metadata **PDF** (`Author`, `Creator`, `Producer`, `ModDate`, XMP + peringatan anotasi/lampiran via lazy `pdf-lib`), **Office** (`DOCX`/`XLSX`/`PPTX` via lazy `jszip`), dan **Audio** lossless (`MP3`, `WAV`, `M4A`).
+5. **Pembersih Teks AI (Unicode Tak Terlihat)** — deteksi & hapus karakter zero-width, bidi control, dan Unicode tag tersembunyi 100% lokal di browser.
+6. **Edit Metadata & Hapus Watermark Gemini** — edit in-place EXIF/PNG/GPS (`src/metaedit.ts`), pemulihan sparkle Gemini via reverse-alpha blending (`src/revalpha.ts`), ekstraktor prompt AI, Compare Split-Curtain, Zoom 100%, Global Paste (`⌘V`), Batch ZIP, & History Lokal.
 
 ## Struktur Proyek
 
 - `index.html` — entry shell dengan Meta SEO 2027, Open Graph, Twitter Card, PWA, dan JSON-LD (`WebApplication`).
-- `src/App.tsx` — orchestrator React 19 (antrean file, auto-clean, versi, history, shortcut keyboard `⌘S`/`⌘C`/`⌘V`).
-- `src/components/` — `HomeView.tsx`, `Workbench.tsx`, `BrandChip.tsx`, `MetadataHost.tsx`.
-- `src/engine/` — `brands.ts` (signature 2026–2027 + logo), `cleaner.ts` (PNG/JPEG/MP4/MOV cleaner), `media.ts` (export, clipboard, ZIP).
+- `src/App.tsx` — orchestrator React 19 (mode beranda, antrean file, auto-clean, versi, sensor, history, shortcut keyboard `⌘S`/`⌘C`/`⌘V`/`⌘Z`).
+- `src/components/` — `HomeView.tsx`, `Workbench.tsx`, `RedactionCanvas.tsx`, `BrandChip.tsx`, `MetadataHost.tsx`.
+- `src/engine/` — `brands.ts`, `cleaner.ts`, `media.ts`, `redact.ts`, `pdf.ts` (lazy), `audio.ts` (lazy), `office.ts` (lazy), `heic.ts` (lazy), `textclean.ts`.
 - `src/inspection.ts`, `src/jejak.ts`, `src/metaedit.ts`, `src/revalpha.ts`, `src/watermark.ts`, `src/history.ts`, `src/sample.ts` — engine biner murni 100% lokal.
 - `public/` — `assets/logo.svg` (*Dissolving Frame*), `og-image.png`, ikon PWA, `manifest.webmanifest`, `sw.js` (`sirna-v7`), `robots.txt`, `sitemap.xml`, `404.html`, `_headers`.
 

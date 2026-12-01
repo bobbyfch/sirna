@@ -2,6 +2,8 @@
 
 export type ExportFormat = "same" | "image/jpeg" | "image/png" | "image/webp";
 export type NamingMode = "copy" | "neutral" | "same";
+export type MediaKind = "image" | "video" | "pdf" | "audio" | "office";
+export type TargetSizeKB = 0 | 200 | 500 | 1024;
 
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return "0 B";
@@ -15,22 +17,59 @@ export function isVideoFile(f: File): boolean {
   return /\.(mp4|mov|m4v|webm)$/i.test(f.name || "");
 }
 
+export function isPdfFile(f: File): boolean {
+  if (f.type === "application/pdf") return true;
+  return /\.pdf$/i.test(f.name || "");
+}
+
+export function isAudioFile(f: File): boolean {
+  if (f.type?.startsWith("audio/")) return true;
+  return /\.(mp3|wav|m4a)$/i.test(f.name || "");
+}
+
+export function isOfficeFile(f: File): boolean {
+  if (/wordprocessingml|spreadsheetml|presentationml/i.test(f.type || "")) return true;
+  return /\.(docx|xlsx|pptx)$/i.test(f.name || "");
+}
+
+export function getMediaKind(f: File): MediaKind {
+  if (isVideoFile(f)) return "video";
+  if (isPdfFile(f)) return "pdf";
+  if (isAudioFile(f)) return "audio";
+  if (isOfficeFile(f)) return "office";
+  return "image";
+}
+
 export function isMediaFile(f: File): boolean {
-  if (f.type?.startsWith("image/") || f.type?.startsWith("video/")) return true;
-  return /\.(jpe?g|png|webp|avif|heic|heif|tiff?|mp4|mov|m4v|webm)$/i.test(f.name || "");
+  if (
+    f.type?.startsWith("image/") ||
+    f.type?.startsWith("video/") ||
+    f.type?.startsWith("audio/") ||
+    f.type === "application/pdf" ||
+    /wordprocessingml|spreadsheetml|presentationml/i.test(f.type || "")
+  ) {
+    return true;
+  }
+  return /\.(jpe?g|png|webp|avif|heic|heif|tiff?|mp4|mov|m4v|webm|pdf|mp3|wav|m4a|docx|xlsx|pptx)$/i.test(
+    f.name || "",
+  );
 }
 
 export function extForMime(name: string, mime: string): string {
   if (mime === "image/png") return ".png";
   if (mime === "image/webp") return ".webp";
   if (mime === "image/jpeg") return ".jpg";
+  if (mime === "application/pdf") return ".pdf";
+  if (mime === "audio/mpeg") return ".mp3";
+  if (mime === "audio/wav") return ".wav";
+  if (mime === "audio/mp4") return ".m4a";
   const dot = name.lastIndexOf(".");
   return dot !== -1 ? name.slice(dot) : ".jpg";
 }
 
 export function buildOutputName(
   originalName: string,
-  kind: "image" | "video",
+  kind: MediaKind,
   mime: string,
   naming: NamingMode,
   index: number,
@@ -38,7 +77,13 @@ export function buildOutputName(
   const base = originalName.replace(/\.[^.]+$/, "");
   const ext = extForMime(originalName, mime);
   if (naming === "neutral") {
-    return `sirna-${kind === "video" ? "video" : "foto"}-${index + 1}${ext}`;
+    const prefix =
+      kind === "video" ? "video" :
+      kind === "pdf" ? "dokumen" :
+      kind === "audio" ? "audio" :
+      kind === "office" ? "office" :
+      "foto";
+    return `sirna-${prefix}-${index + 1}${ext}`;
   }
   if (naming === "same") return `${base}${ext}`;
   return `${base}-clean${ext}`;

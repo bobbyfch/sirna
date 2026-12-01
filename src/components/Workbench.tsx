@@ -1,30 +1,44 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
   Check,
   Copy,
   Download,
+  EyeOff,
+  FileAudio,
   FileCode2,
+  FileSpreadsheet,
+  FileText,
   Film,
   History,
   Loader2,
   Moon,
   Plus,
   RotateCcw,
+  ScanFace,
+  ShieldAlert,
   SlidersHorizontal,
   Sparkles,
   Sun,
   Trash2,
+  Undo2,
   Wand2,
 } from "lucide-react";
 import type { ExportOptions, MediaItem, ToolId, VersionLabel } from "../types";
 import { optionSignature } from "../types";
-import { formatBytes, type ExportFormat, type NamingMode } from "../engine/media";
+import { formatBytes, type ExportFormat, type NamingMode, type TargetSizeKB } from "../engine/media";
 import type { CleanProfile } from "../engine/cleaner";
+import {
+  detectFacesNative,
+  hasNativeFaceDetector,
+  type RedactBox,
+  type RedactStyle,
+} from "../engine/redact";
 import { integrityOf } from "../inspection";
 import { BrandChip } from "./BrandChip";
 import { MetadataHost } from "./MetadataHost";
+import { RedactionCanvas } from "./RedactionCanvas";
 
 interface WorkbenchProps {
   items: MediaItem[];
@@ -34,6 +48,7 @@ interface WorkbenchProps {
   dark: boolean;
   isTouch: boolean;
   watermarkRunning: boolean;
+  redacting: boolean;
   onBack: () => void;
   onOpenHistory: () => void;
   onToggleTheme: () => void;
@@ -45,6 +60,7 @@ interface WorkbenchProps {
   onUpdateOptions: (patch: Partial<ExportOptions>) => void;
   onChangeProfile: (profile: CleanProfile) => void;
   onApplyChanges: () => void;
+  onApplyRedactions: (boxes: RedactBox[]) => Promise<void>;
   onDownload: () => void;
   onCopyResult: () => void;
   onCopyPrompt: (prompt: string) => void;
@@ -63,6 +79,7 @@ export function Workbench({
   dark,
   isTouch,
   watermarkRunning,
+  redacting,
   onBack,
   onOpenHistory,
   onToggleTheme,
@@ -74,6 +91,7 @@ export function Workbench({
   onUpdateOptions,
   onChangeProfile,
   onApplyChanges,
+  onApplyRedactions,
   onDownload,
   onCopyResult,
   onCopyPrompt,
@@ -86,12 +104,37 @@ export function Workbench({
   const [comparing, setComparing] = useState(false);
   const [splitPct, setSplitPct] = useState(50);
   const [zoomed, setZoomed] = useState(false);
+  const [redactStyle, setRedactStyle] = useState<RedactStyle>("blur");
+  const [redactBoxes, setRedactBoxes] = useState<RedactBox[]>([]);
+  const [faceScanning, setFaceScanning] = useState(false);
+
+  const canAutoFace = hasNativeFaceDetector();
+
+  /* Reset draft redaction boxes when switching selected file */
+  useEffect(() => {
+    setRedactBoxes([]);
+    setComparing(false);
+    setZoomed(false);
+  }, [selected.id]);
+
+  /* Undo shortcut (⌘Z / Ctrl+Z) while in Sensor mode */
+  useEffect(() => {
+    if (activeTool !== "redact" || redactBoxes.length === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        setRedactBoxes(prev => prev.slice(0, -1));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeTool, redactBoxes.length]);
 
   const curVersion =
     selected.versions.find(v => v.label === selected.currentVersion) ?? selected.versions[0];
   const isOriginal = selected.currentVersion === "Asli";
-  const isWorking = selected.status === "cleaning" || watermarkRunning;
-  const canCompare = selected.kind === "image" && !isOriginal && !!curVersion;
+  const isWorking = selected.status === "cleaning" || watermarkRunning || redacting;
+  const canCompare = selected.kind === "image" && activeTool !== "redact" && !isOriginal && !!curVersion;
   const displayUrl = curVersion ? curVersion.url : selected.origUrl;
 
   const sig = optionSignature(options);
@@ -132,11 +175,14 @@ export function Workbench({
   const curInsp = selected.currentInspection ?? beforeInsp;
   const beforeTraces = beforeInsp ? beforeInsp.traces.filter(t => t.kind !== "filename").length : 0;
   const afterTraces = curInsp ? curInsp.traces.filter(t => t.kind !== "filename").length : 0;
-  const removedCount = !isOriginal ? Math.max(0, beforeTraces - afterTraces) : 0;
+  const removedCount = !isOriginal
+    ? Math.max(selected.docMeta?.removedFields?.length ?? 0, Math.max(0, beforeTraces - afterTraces))
+    : 0;
   const bytesSaved = !isOriginal && curVersion ? Math.max(0, selected.file.size - curVersion.blob.size) : 0;
   const scoreBefore = beforeInsp?.privacyScore ?? 100;
   const scoreAfter = curInsp?.privacyScore ?? scoreBefore;
   const promptText = beforeInsp?.promptHint || origScan?.interesting[0] || "";
+  const c2paInfo = beforeInsp?.c2paSummary ?? curInsp?.c2paSummary ?? null;
   const integrity =
     !isOriginal && beforeInsp && curInsp && curVersion
       ? integrityOf(beforeInsp, curInsp, curVersion.lossless)
@@ -146,18 +192,43 @@ export function Workbench({
 
   const applyQuickPreset = (preset: "lossless" | "social" | "max") => {
     if (preset === "lossless") {
-      onUpdateOptions({ format: "same", quality: 95, naming: "copy" });
+      onUpdateOptions({ format: "same", quality: 95, naming: "copy", targetSizeKB: 0 });
       onChangeProfile("label");
       onToast("Preset Lossless dipilih ✓");
     } else if (preset === "social") {
-      onUpdateOptions({ format: "image/webp", quality: 85, naming: "neutral" });
+      onUpdateOptions({ format: "image/webp", quality: 85, naming: "neutral", targetSizeKB: 500 });
       onChangeProfile("privacy");
-      onToast("Preset WA / X Ringan dipilih ✓");
+      onToast("Preset WA / X Ringan (< 500 KB) dipilih ✓");
     } else {
-      onUpdateOptions({ format: "image/jpeg", quality: 90, naming: "neutral" });
+      onUpdateOptions({ format: "image/jpeg", quality: 90, naming: "neutral", targetSizeKB: 0 });
       onChangeProfile("deep");
       onToast("Preset Privasi Maksimal dipilih ✓");
     }
+  };
+
+  const handleAutoDetectFaces = async () => {
+    if (!canAutoFace || selected.kind !== "image") return;
+    setFaceScanning(true);
+    try {
+      const srcBlob = curVersion ? curVersion.blob : selected.file;
+      const faces = await detectFacesNative(srcBlob, redactStyle);
+      if (faces.length === 0) {
+        onToast("Tidak ada wajah terdeteksi — seret manual di atas gambar.");
+      } else {
+        setRedactBoxes(prev => [...prev, ...faces]);
+        onToast(`${faces.length} wajah ditandai untuk disensor ✓`);
+      }
+    } catch {
+      onToast("Deteksi wajah gagal — gunakan seret manual.");
+    } finally {
+      setFaceScanning(false);
+    }
+  };
+
+  const handleCommitRedactions = async () => {
+    if (!redactBoxes.length) return;
+    await onApplyRedactions(redactBoxes);
+    setRedactBoxes([]);
   };
 
   return (
@@ -184,22 +255,23 @@ export function Workbench({
           </div>
         </div>
 
-        {/* 3-Tool Segmented Rail */}
+        {/* 4-Tool Segmented Rail */}
         <div
           id="toolBar"
           role="group"
           aria-label="Ganti alat"
-          className="order-3 lg:order-2 grid w-full lg:w-auto grid-cols-3 lg:inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--subtle)] p-1"
+          className="order-3 lg:order-2 grid w-full lg:w-auto grid-cols-4 lg:inline-flex items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--subtle)] p-1"
         >
           {(
             [
-              { id: "clean", label: "Bersihkan", icon: Sparkles, videoOk: true },
-              { id: "meta", label: "Edit Metadata", icon: SlidersHorizontal, videoOk: false },
-              { id: "watermark", label: "Hapus Watermark", icon: Wand2, videoOk: false },
+              { id: "clean", label: "Bersihkan", icon: Sparkles, nonImgOk: true },
+              { id: "redact", label: "Sensor", icon: EyeOff, nonImgOk: false },
+              { id: "meta", label: "Metadata", icon: SlidersHorizontal, nonImgOk: false },
+              { id: "watermark", label: "Watermark", icon: Wand2, nonImgOk: false },
             ] as const
           ).map(t => {
             const Icon = t.icon;
-            const disabled = selected.kind === "video" && !t.videoOk;
+            const disabled = selected.kind !== "image" && !t.nonImgOk;
             const active = activeTool === t.id;
             return (
               <button
@@ -209,7 +281,7 @@ export function Workbench({
                 disabled={disabled}
                 aria-pressed={active}
                 onClick={() => onSwitchTool(t.id)}
-                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-2 sm:px-3.5 text-[11.5px] sm:text-xs font-bold transition-colors truncate ${
+                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-1.5 sm:px-3 text-[11px] sm:text-xs font-bold transition-colors truncate ${
                   active
                     ? "bg-[var(--surface)] text-[var(--brand)] shadow-xs"
                     : "text-[var(--muted)] hover:text-[var(--ink)]"
@@ -257,7 +329,7 @@ export function Workbench({
       </header>
 
       {/* Spatial Workbench Grid */}
-      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_356px] lg:overflow-hidden">
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:overflow-hidden">
         {/* Left/Center Darkroom Matte Stage */}
         <section className="darkroom-matte flex flex-col gap-3 p-3 sm:p-5 lg:h-full lg:overflow-hidden min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
@@ -287,7 +359,7 @@ export function Workbench({
                   {comparing ? "Selesai bandingkan" : "Bandingkan"}
                 </button>
               )}
-              {selected.kind === "image" && (
+              {selected.kind === "image" && activeTool !== "redact" && (
                 <button
                   type="button"
                   id="zoomToggleBtn"
@@ -321,6 +393,73 @@ export function Workbench({
                 controls
                 preload="metadata"
                 className="max-h-[min(62dvh,640px)] rounded-xl shadow-[0_20px_50px_-20px_rgba(0,0,0,0.4)]"
+              />
+            ) : selected.kind === "audio" ? (
+              <div className="w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 text-center shadow-lg">
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
+                  <FileAudio className="h-7 w-7" />
+                </div>
+                <p className="mt-3 truncate text-sm font-extrabold">{selected.file.name}</p>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  {curVersion?.note || "Pembersihan metadata audio lossless (tanpa re-encode)."}
+                </p>
+                <audio controls src={displayUrl} className="mt-4 w-full" />
+              </div>
+            ) : selected.kind === "pdf" || selected.kind === "office" ? (
+              <div className="w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 text-center shadow-lg">
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
+                  {selected.kind === "pdf" ? (
+                    <FileText className="h-7 w-7" />
+                  ) : (
+                    <FileSpreadsheet className="h-7 w-7" />
+                  )}
+                </div>
+                <p className="mt-3 truncate text-sm font-extrabold">{selected.file.name}</p>
+                {selected.docMeta?.pageCount && (
+                  <p className="mt-1 text-xs font-semibold text-[var(--muted)]">
+                    {selected.docMeta.pageCount} halaman · {formatBytes(curVersion?.blob.size ?? selected.file.size)}
+                  </p>
+                )}
+                <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
+                  {curVersion?.note || "Metadata dokumen diproses 100% lokal di browser."}
+                </p>
+                {selected.docMeta?.removedFields && selected.docMeta.removedFields.length > 0 && (
+                  <div className="mt-3 flex flex-wrap justify-center gap-1">
+                    {selected.docMeta.removedFields.map(f => (
+                      <span
+                        key={f}
+                        className="rounded-full bg-[var(--clean-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--clean)]"
+                      >
+                        − {f}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {((selected.docMeta?.annotationCount ?? 0) > 0 || selected.docMeta?.hasEmbeddedFiles) && (
+                  <div className="mt-3 rounded-xl border border-[var(--warn)]/30 bg-[var(--warn-soft)] p-2.5 text-left text-[11.5px] text-[var(--warn)]">
+                    <strong className="flex items-center gap-1 font-bold">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      Peringatan konten tersembunyi
+                    </strong>
+                    <p className="mt-0.5 leading-relaxed">
+                      {(selected.docMeta?.annotationCount ?? 0) > 0
+                        ? `Terdapat ${selected.docMeta?.annotationCount} anotasi/komentar di halaman PDF. `
+                        : ""}
+                      {selected.docMeta?.hasEmbeddedFiles
+                        ? "PDF memuat lampiran tertanam (EmbeddedFiles). "
+                        : ""}
+                      Periksa kembali sebelum dibagikan.
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : activeTool === "redact" ? (
+              <RedactionCanvas
+                imageUrl={displayUrl}
+                imageName={selected.file.name}
+                style={redactStyle}
+                boxes={redactBoxes}
+                onAddBox={box => setRedactBoxes(prev => [...prev, box])}
               />
             ) : (
               <div className="relative inline-flex max-h-full max-w-full items-center justify-center">
@@ -394,6 +533,14 @@ export function Workbench({
                         <span className="grid h-full w-full place-items-center text-[var(--muted)]">
                           <Film className="h-4 w-4" />
                         </span>
+                      ) : it.kind === "audio" ? (
+                        <span className="grid h-full w-full place-items-center text-[var(--muted)]">
+                          <FileAudio className="h-4 w-4" />
+                        </span>
+                      ) : it.kind === "pdf" || it.kind === "office" ? (
+                        <span className="grid h-full w-full place-items-center text-[var(--muted)]">
+                          <FileText className="h-4 w-4" />
+                        </span>
                       ) : (
                         <img src={thumb} alt="" className="h-full w-full object-cover" />
                       )}
@@ -437,13 +584,21 @@ export function Workbench({
             )}
 
             <div className="hidden lg:inline-flex items-center gap-2 text-[11px] font-medium text-[var(--muted)] opacity-75">
-              <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">Space</kbd> Bandingkan</span>
-              <span>·</span>
-              <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘S</kbd> Unduh</span>
-              <span>·</span>
-              <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘C</kbd> Salin</span>
-              <span>·</span>
-              <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘V</kbd> Tempel</span>
+              {activeTool === "redact" ? (
+                <>
+                  <span>Seret di atas gambar untuk sensor</span>
+                  <span>·</span>
+                  <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘Z</kbd> Undo</span>
+                </>
+              ) : (
+                <>
+                  <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘S</kbd> Unduh</span>
+                  <span>·</span>
+                  <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘C</kbd> Salin</span>
+                  <span>·</span>
+                  <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘V</kbd> Tempel</span>
+                </>
+              )}
             </div>
           </div>
         </section>
@@ -458,7 +613,7 @@ export function Workbench({
             {isWorking ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--brand)]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Memproses…
+                {selected.statusNote || "Memproses…"}
               </span>
             ) : selected.status === "error" ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--danger-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--danger)]">
@@ -557,8 +712,11 @@ export function Workbench({
               </div>
               {settingsOutdated && (
                 <p className="text-[11px] font-semibold text-[var(--warn)]">
-                  Format atau kualitas berubah — terapkan sebelum mengunduh.
+                  Format, kualitas, atau target ukuran berubah — terapkan sebelum mengunduh.
                 </p>
+              )}
+              {curVersion?.note && !settingsOutdated && (
+                <p className="text-[11px] leading-relaxed text-[var(--muted)]">{curVersion.note}</p>
               )}
             </div>
           )}
@@ -611,7 +769,7 @@ export function Workbench({
           )}
 
           {/* Tool-Specific Controls */}
-          {activeTool === "clean" && (
+          {activeTool === "clean" && selected.kind === "image" && (
             <div id="settingsCard" className="flex flex-col gap-2.5 border-y border-[var(--line)] py-3">
               {/* 1-Row Segmented Profile */}
               <div
@@ -645,7 +803,7 @@ export function Workbench({
 
               <details id="advancedSettings" className="group">
                 <summary className="flex h-9 cursor-pointer list-none items-center justify-between text-xs font-bold">
-                  <span>Format, kualitas &amp; nama file</span>
+                  <span>Format, ukuran &amp; nama file</span>
                   <span className="text-base text-[var(--brand)] transition-transform group-open:rotate-45">+</span>
                 </summary>
                 <div className="mt-2.5 flex flex-col gap-3 pb-1">
@@ -666,6 +824,42 @@ export function Workbench({
                           className="h-7 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 text-[11px] font-bold hover:border-[var(--brand)] hover:text-[var(--brand)]"
                         >
                           {pr.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Smart Compress Target Size (1-Click) */}
+                  <div>
+                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">
+                      Target ukuran (Smart Compress)
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="Target ukuran file"
+                      className="grid grid-cols-4 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5"
+                    >
+                      {(
+                        [
+                          { v: 0, l: "Asli" },
+                          { v: 1024, l: "< 1 MB" },
+                          { v: 500, l: "< 500 KB" },
+                          { v: 200, l: "< 200 KB" },
+                        ] as Array<{ v: TargetSizeKB; l: string }>
+                      ).map(t => (
+                        <button
+                          key={t.v}
+                          type="button"
+                          data-target-kb={t.v}
+                          aria-pressed={options.targetSizeKB === t.v}
+                          onClick={() => onUpdateOptions({ targetSizeKB: t.v })}
+                          className={`h-8 rounded-lg text-[11px] font-bold ${
+                            options.targetSizeKB === t.v
+                              ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                              : "text-[var(--muted)]"
+                          }`}
+                        >
+                          {t.l}
                         </button>
                       ))}
                     </div>
@@ -703,7 +897,7 @@ export function Workbench({
                   <div>
                     <div className="mb-1 flex items-center justify-between text-[11px]">
                       <label htmlFor="qualityRange" className="font-semibold text-[var(--muted)]">
-                        Kualitas
+                        Kualitas maks
                       </label>
                       <span className="font-extrabold tabular-nums text-[var(--brand)]">{options.quality}%</span>
                     </div>
@@ -750,6 +944,90 @@ export function Workbench({
             </div>
           )}
 
+          {/* Visual Redaction (Sensor Privasi) Controls */}
+          {activeTool === "redact" && selected.kind === "image" && (
+            <div id="redactPanel" className="flex flex-col gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
+              <p className="text-[11.5px] leading-relaxed text-[var(--muted)]">
+                Seret langsung di atas wajah, plat nomor, NIK, atau chat sensitif. Sensor akan di-render permanen tanpa metadata.
+              </p>
+
+              <div
+                role="group"
+                aria-label="Gaya sensor"
+                className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5"
+              >
+                {(
+                  [
+                    { id: "blur", label: "Blur" },
+                    { id: "pixelate", label: "Pixelate" },
+                    { id: "solid", label: "Hitamkan" },
+                  ] as Array<{ id: RedactStyle; label: string }>
+                ).map(st => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    data-redact-style={st.id}
+                    aria-pressed={redactStyle === st.id}
+                    onClick={() => setRedactStyle(st.id)}
+                    className={`h-8 rounded-lg text-xs font-bold ${
+                      redactStyle === st.id
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                        : "text-[var(--muted)]"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
+              {canAutoFace && (
+                <button
+                  type="button"
+                  disabled={faceScanning}
+                  onClick={() => void handleAutoDetectFaces()}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+                >
+                  <ScanFace className="h-3.5 w-3.5" />
+                  {faceScanning ? "Mendeteksi wajah…" : "Deteksi wajah otomatis (0 KB)"}
+                </button>
+              )}
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  id="redactUndoBtn"
+                  disabled={redactBoxes.length === 0}
+                  onClick={() => setRedactBoxes(prev => prev.slice(0, -1))}
+                  className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)]"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                  Undo ({redactBoxes.length})
+                </button>
+                <button
+                  type="button"
+                  id="redactResetBtn"
+                  disabled={redactBoxes.length === 0}
+                  onClick={() => setRedactBoxes([])}
+                  className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--danger)]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset
+                </button>
+              </div>
+
+              <button
+                type="button"
+                id="applyRedactBtn"
+                disabled={redactBoxes.length === 0 || redacting}
+                onClick={() => void handleCommitRedactions()}
+                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 text-xs font-bold text-white hover:opacity-92"
+              >
+                <EyeOff className="h-3.5 w-3.5" />
+                {redacting ? "Merender sensor…" : `Terapkan ${redactBoxes.length} area sensor`}
+              </button>
+            </div>
+          )}
+
           {activeTool === "meta" && selected.kind === "image" && (
             <MetadataHost
               blob={curVersion ? curVersion.blob : selected.file}
@@ -790,18 +1068,18 @@ export function Workbench({
             </button>
           )}
 
-          {/* Collapsible Technical X-Ray */}
+          {/* Collapsible Technical X-Ray (C2PA X-Ray + 2-Layer 2026 Honesty Note) */}
           <details id="inspectorDisclosure" className="group border-b border-[var(--line)] pb-2.5">
             <summary className="flex h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold">
               <span>Rincian pemeriksaan file</span>
-              <span className="text-[11px] font-medium text-[var(--muted)]">C2PA &amp; metadata</span>
+              <span className="text-[11px] font-medium text-[var(--muted)]">C2PA X-Ray &amp; metadata</span>
             </summary>
             {curInsp ? (
               <div className="mt-2 flex flex-col gap-2.5 text-[11.5px] text-[var(--muted)]">
                 <div className="grid grid-cols-2 gap-1.5">
                   <div className="rounded-lg bg-[var(--subtle)] p-2">
                     <span className="block text-[10px]">Format</span>
-                    <strong className="text-[var(--ink)]">{curInsp.mime}</strong>
+                    <strong className="text-[var(--ink)] break-all">{curInsp.mime}</strong>
                   </div>
                   <div className="rounded-lg bg-[var(--subtle)] p-2">
                     <span className="block text-[10px]">Resolusi</span>
@@ -810,9 +1088,55 @@ export function Workbench({
                     </strong>
                   </div>
                 </div>
-                <p>
-                  <strong className="text-[var(--ink)]">Content Credentials:</strong> {curInsp.credentialEvidence}
-                </p>
+
+                {/* C2PA X-Ray Claim Breakdown */}
+                <div id="c2paXrayBox" className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-2.5 flex flex-col gap-1.5">
+                  <strong className="text-[var(--ink)]">C2PA X-Ray</strong>
+                  <p>{curInsp.credentialEvidence}</p>
+                  {c2paInfo && (
+                    <div className="flex flex-col gap-1 border-t border-[var(--line)] pt-1.5">
+                      {c2paInfo.claimGenerator && (
+                        <p>
+                          <span className="font-semibold text-[var(--ink)]">Penandatangan:</span>{" "}
+                          {c2paInfo.claimGenerator}
+                        </p>
+                      )}
+                      <p>
+                        <span className="font-semibold text-[var(--ink)]">Jenis sumber:</span>{" "}
+                        <span
+                          className={
+                            c2paInfo.sourceType === "ai"
+                              ? "font-bold text-[var(--brand)]"
+                              : c2paInfo.sourceType === "camera"
+                                ? "font-bold text-[var(--clean)]"
+                                : "font-semibold text-[var(--ink)]"
+                          }
+                        >
+                          {c2paInfo.sourceLabel}
+                        </span>
+                      </p>
+                      {c2paInfo.actions.length > 0 && (
+                        <p>
+                          <span className="font-semibold text-[var(--ink)]">Aksi:</span>{" "}
+                          {c2paInfo.actions.join(" → ")}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Honest 2-Layer 2026 Detection Note */}
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--subtle)] p-2.5 text-[11px] leading-relaxed">
+                  <strong className="flex items-center gap-1 text-[var(--ink)]">
+                    <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
+                    2 Lapis Deteksi AI 2026
+                  </strong>
+                  <p className="mt-1">
+                    <strong>Lapis 1 (Metadata &amp; C2PA/EXIF):</strong> dihapus lokal oleh Sirna.{" "}
+                    <strong>Lapis 2 (Watermark piksel/audio seperti SynthID):</strong> tertanam di sinyal media sehingga tidak dijamin hilang 100%.
+                  </p>
+                </div>
+
                 {integrity && (
                   <p>
                     <strong className="text-[var(--ink)]">Integritas:</strong>{" "}
@@ -820,6 +1144,7 @@ export function Workbench({
                     {integrity.remaining} jejak tersisa.
                   </p>
                 )}
+
                 {curInsp.traces.length > 0 && (
                   <div className="flex flex-col gap-1 max-h-36 overflow-auto">
                     {curInsp.traces.map((t, idx) => (

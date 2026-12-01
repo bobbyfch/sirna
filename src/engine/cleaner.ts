@@ -1,6 +1,8 @@
-/* Sirna v2 — 100% browser-local lossless & deep metadata cleaner for images and MP4/MOV video. */
+/* Sirna v2 — 100% browser-local lossless & deep metadata cleaner for images, HEIC, and MP4/MOV video,
+   plus Smart Compress binary search for target file size. */
 import { scanMediaBlob, type ScanResult } from "./brands";
-import type { ExportFormat } from "./media";
+import { canDecodeImageNatively, decodeHeicLocally, isHeicBlob } from "./heic";
+import type { ExportFormat, TargetSizeKB } from "./media";
 
 export type CleanProfile = "label" | "privacy" | "deep";
 
@@ -14,11 +16,15 @@ export interface CleanResult {
 
 const MAX_VIDEO_CLEAN_BYTES = 180 * 1024 * 1024;
 
-function sniffImageKind(ab: ArrayBuffer): "png" | "jpeg" | "webp" | "other" {
+function sniffImageKind(ab: ArrayBuffer): "png" | "jpeg" | "webp" | "heic" | "other" {
   const b = new Uint8Array(ab);
   if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
   if (b.length >= 2 && b[0] === 0xff && b[1] === 0xd8) return "jpeg";
   if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45) return "webp";
+  if (b.length >= 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) {
+    const brand = String.fromCharCode(b[8], b[9], b[10], b[11]);
+    if (/heic|heix|hevc|hevx|mif1|msf1/i.test(brand)) return "heic";
+  }
   return "other";
 }
 
@@ -95,25 +101,87 @@ export function stripJpegMeta(ab: ArrayBuffer): Uint8Array {
   return out;
 }
 
-async function reencodeImage(blob: Blob, targetMime: string, quality: number): Promise<Blob> {
-  const bmp = await createImageBitmap(blob);
+/** Pure binary-search helper for Smart Compress (also unit-testable without DOM). */
+export async function binarySearchQuality<T extends { size: number }>(
+  encodeAtQuality: (qualityPct: number) => Promise<T>,
+  targetBytes: number,
+  maxQuality = 95,
+  minQuality = 28,
+): Promise<{ best: T; quality: number; hitTarget: boolean }> {
+  const highRes = await encodeAtQuality(maxQuality);
+  if (highRes.size <= targetBytes) {
+    return { best: highRes, quality: maxQuality, hitTarget: true };
+  }
+
+  let lo = minQuality;
+  let hi = maxQuality - 1;
+  let best: T | null = null;
+  let bestQ = minQuality;
+
+  for (let iter = 0; iter < 7 && lo <= hi; iter++) {
+    const mid = Math.floor((lo + hi) / 2);
+    const candidate = await encodeAtQuality(mid);
+    if (candidate.size <= targetBytes) {
+      best = candidate;
+      bestQ = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+
+  if (best) {
+    return { best, quality: bestQ, hitTarget: true };
+  }
+  const floorRes = await encodeAtQuality(minQuality);
+  return { best: floorRes, quality: minQuality, hitTarget: floorRes.size <= targetBytes };
+}
+
+async function encodeBitmap(bmp: ImageBitmap, targetMime: string, qualityPct: number): Promise<Blob> {
   const cv = document.createElement("canvas");
   cv.width = bmp.width;
   cv.height = bmp.height;
   const ctx = cv.getContext("2d");
   if (!ctx) {
-    bmp.close();
     throw new Error("Canvas tidak tersedia di browser ini.");
   }
   ctx.drawImage(bmp, 0, 0);
-  bmp.close();
   return new Promise<Blob>((resolve, reject) => {
     cv.toBlob(
       out => (out ? resolve(out) : reject(new Error("Gagal memproses gambar ulang."))),
       targetMime,
-      targetMime === "image/png" ? undefined : quality / 100,
+      targetMime === "image/png" ? undefined : qualityPct / 100,
     );
   });
+}
+
+async function reencodeImage(
+  blob: Blob,
+  targetMime: string,
+  quality: number,
+  targetSizeKB: TargetSizeKB = 0,
+): Promise<{ blob: Blob; mime: string; note?: string }> {
+  const bmp = await createImageBitmap(blob);
+  try {
+    if (targetSizeKB > 0) {
+      const targetBytes = targetSizeKB * 1024;
+      const compressMime = targetMime === "image/png" ? "image/jpeg" : targetMime;
+      const { best, quality: usedQ, hitTarget } = await binarySearchQuality(
+        q => encodeBitmap(bmp, compressMime, q),
+        targetBytes,
+        Math.max(40, quality),
+        28,
+      );
+      const note = hitTarget
+        ? `Smart Compress: kualitas ${usedQ}% (target < ${targetSizeKB >= 1024 ? "1 MB" : `${targetSizeKB} KB`}).`
+        : `Resolusi besar — mencapai ukuran minimum pada kualitas ${usedQ}% tanpa mengubah dimensi.`;
+      return { blob: best, mime: compressMime, note };
+    }
+    const out = await encodeBitmap(bmp, targetMime, quality);
+    return { blob: out, mime: targetMime };
+  } finally {
+    bmp.close();
+  }
 }
 
 export async function cleanImageBlob(
@@ -121,13 +189,28 @@ export async function cleanImageBlob(
   profile: CleanProfile,
   format: ExportFormat,
   quality: number,
+  targetSizeKB: TargetSizeKB = 0,
+  fileName = "",
 ): Promise<CleanResult> {
   const ab = await file.arrayBuffer();
   const kind = sniffImageKind(ab);
+  const isHeic = kind === "heic" || isHeicBlob(file, fileName);
   const nativeMime =
-    kind === "png" ? "image/png" : kind === "jpeg" ? "image/jpeg" : kind === "webp" ? "image/webp" : file.type || "image/jpeg";
+    kind === "png"
+      ? "image/png"
+      : kind === "jpeg"
+        ? "image/jpeg"
+        : kind === "webp"
+          ? "image/webp"
+          : isHeic
+            ? "image/heic"
+            : file.type || "image/jpeg";
   const wantMime = format === "same" ? nativeMime : format;
-  const mustReencode = profile === "deep" || wantMime !== nativeMime || (kind !== "png" && kind !== "jpeg");
+  const mustReencode =
+    targetSizeKB > 0 ||
+    profile === "deep" ||
+    wantMime !== nativeMime ||
+    (kind !== "png" && kind !== "jpeg");
 
   if (!mustReencode) {
     const stripped = kind === "png" ? stripPngMeta(ab, profile === "privacy") : stripJpegMeta(ab);
@@ -138,14 +221,32 @@ export async function cleanImageBlob(
     }
   }
 
+  const target =
+    wantMime === "image/heic" || wantMime === "image/heif" || wantMime === "image/tiff"
+      ? "image/jpeg"
+      : wantMime;
+
+  /* Universal HEIC/HEIF: try native decode first; lazily load heic-to WASM only when needed */
+  let sourceBlob: Blob = file;
+  let heicNote: string | undefined;
+  if (isHeic && !(await canDecodeImageNatively(file))) {
+    try {
+      const decodeFmt = target === "image/png" ? "image/png" : "image/jpeg";
+      sourceBlob = await decodeHeicLocally(file, decodeFmt, quality / 100);
+      heicNote = "HEIC didekode lokal di browser.";
+    } catch {
+      throw new Error("Gagal mendekode file HEIC/HEIF. Pastikan file tidak rusak.");
+    }
+  }
+
   try {
-    const target = wantMime === "image/heic" || wantMime === "image/heif" || wantMime === "image/tiff" ? "image/jpeg" : wantMime;
-    const outBlob = await reencodeImage(file, target, quality);
+    const { blob: outBlob, mime: finalMime, note } = await reencodeImage(sourceBlob, target, quality, targetSizeKB);
     const rescan = await scanMediaBlob(outBlob, "image");
-    return { blob: outBlob, mime: target, lossless: false, scan: rescan };
+    const combinedNote = [heicNote, note].filter(Boolean).join(" ") || undefined;
+    return { blob: outBlob, mime: finalMime, lossless: false, scan: rescan, note: combinedNote };
   } catch {
     throw new Error(
-      "Browser ini belum mendukung decode format gambar tersebut (mis. HEIC/TIFF). Ekspor dulu ke JPG atau PNG dari galeri.",
+      "Browser ini belum mendukung decode format gambar tersebut (mis. TIFF khusus). Ekspor dulu ke JPG atau PNG dari galeri.",
     );
   }
 }

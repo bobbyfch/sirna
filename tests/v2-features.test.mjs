@@ -1,0 +1,228 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PDFDocument } from 'pdf-lib';
+import JSZip from 'jszip';
+import { encodePng, chunk } from './fixtures/png-io.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const temporary = mkdtempSync(join(tmpdir(), 'sirna-v2-'));
+writeFileSync(join(temporary, 'package.json'), '{"type":"module"}');
+symlinkSync(join(root, 'node_modules'), join(temporary, 'node_modules'));
+
+const compile = spawnSync(
+  join(root, 'node_modules/.bin/tsc'),
+  [
+    'src/inspection.ts',
+    'src/jejak.ts',
+    'src/engine/audio.ts',
+    'src/engine/redact.ts',
+    'src/engine/textclean.ts',
+    'src/engine/pdf.ts',
+    'src/engine/office.ts',
+    'src/engine/cleaner.ts',
+    'src/engine/brands.ts',
+    'src/engine/heic.ts',
+    'src/engine/media.ts',
+    '--ignoreConfig',
+    '--module', 'esnext',
+    '--moduleResolution', 'bundler',
+    '--target', 'es2022',
+    '--outDir', temporary,
+    '--skipLibCheck',
+  ],
+  { cwd: root, encoding: 'utf8' },
+);
+assert.equal(compile.status, 0, 'v2 features compile failed: ' + compile.stdout + compile.stderr);
+
+function fixImports(relPath) {
+  const full = join(temporary, relPath);
+  const src = readFileSync(full, 'utf8')
+    .replaceAll('from "./jejak"', 'from "./jejak.js"')
+    .replaceAll('from "./brands"', 'from "./brands.js"')
+    .replaceAll('from "./heic"', 'from "./heic.js"')
+    .replaceAll('from "./media"', 'from "./media.js"');
+  writeFileSync(full, src);
+  return pathToFileURL(full).href;
+}
+
+const { inspectFile, parseC2paSummary } = await import(fixImports('inspection.js'));
+const { stripMp3Meta, stripWavMeta, stripM4aMeta } = await import(fixImports('engine/audio.js'));
+const { clampBox } = await import(fixImports('engine/redact.js'));
+const { cleanInvisibleText } = await import(fixImports('engine/textclean.js'));
+const { cleanPdfBlob } = await import(fixImports('engine/pdf.js'));
+const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
+fixImports('engine/brands.js');
+fixImports('engine/heic.js');
+fixImports('engine/media.js');
+const { binarySearchQuality } = await import(fixImports('engine/cleaner.js'));
+
+function png(extra = []) {
+  const raw = encodePng({ width: 1, height: 1, data: Buffer.from([1, 2, 3, 255]) });
+  return Buffer.concat([raw.subarray(0, raw.length - 12), ...extra, raw.subarray(raw.length - 12)]);
+}
+
+test('C2PA X-Ray distinguishes AI trainedAlgorithmicMedia vs Camera digitalCapture and extracts actions', async () => {
+  const aiPayload = Buffer.from(
+    '{"claim_generator":"ChatGPT/OpenAI 4o","digitalSourceType":"http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia","actions":[{"action":"c2pa.created"},{"action":"c2pa.converted"}]}',
+  );
+  const aiPng = png([chunk('caBX', aiPayload)]);
+  const aiInfo = await inspectFile(new Blob([aiPng], { type: 'image/png' }), 'ai.png');
+  assert.equal(aiInfo.credentials, 'embedded');
+  assert.ok(aiInfo.c2paSummary);
+  assert.equal(aiInfo.c2paSummary.sourceType, 'ai');
+  assert.match(aiInfo.c2paSummary.claimGenerator ?? '', /ChatGPT\/OpenAI/);
+  assert.ok(aiInfo.c2paSummary.actions.includes('Dibuat (created)'));
+  assert.ok(aiInfo.c2paSummary.actions.includes('Konversi format'));
+
+  const camPayload = Buffer.from(
+    '{"claim_generator":"Leica M11-P Firmware 2.1","digitalSourceType":"http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture","actions":[{"action":"c2pa.created"},{"action":"c2pa.cropped"}]}',
+  );
+  const camSummary = parseC2paSummary(new Uint8Array(camPayload));
+  assert.ok(camSummary);
+  assert.equal(camSummary.sourceType, 'camera');
+  assert.match(camSummary.claimGenerator ?? '', /Leica M11-P/);
+  assert.ok(camSummary.actions.includes('Dipotong (crop)'));
+});
+
+test('PDF metadata cleaner strips Author, Creator, Producer, Title, Dates locally', async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([200, 200]);
+  doc.setTitle('Rahasia Klien');
+  doc.setAuthor('Budi Santoso');
+  doc.setCreator('Microsoft Word');
+  doc.setProducer('macOS Quartz PDFContext');
+  doc.setCreationDate(new Date('2026-05-01T10:00:00Z'));
+  doc.setModificationDate(new Date('2026-05-02T12:00:00Z'));
+  const rawBytes = await doc.save();
+
+  const res = await cleanPdfBlob(new Blob([rawBytes], { type: 'application/pdf' }));
+  assert.equal(res.summary.pageCount, 1);
+  assert.ok(res.removedFields.includes('Author'));
+  assert.ok(res.removedFields.includes('Creator'));
+  assert.ok(res.removedFields.includes('Producer'));
+
+  const reloaded = await PDFDocument.load(await res.blob.arrayBuffer(), { updateMetadata: false });
+  assert.equal(reloaded.getPageCount(), 1);
+  assert.ok(!reloaded.getAuthor());
+  assert.ok(!reloaded.getCreator());
+  assert.ok(!reloaded.getProducer());
+  assert.ok(!reloaded.getTitle());
+});
+
+test('Audio cleaner losslessly strips MP3 ID3v2+ID3v1, WAV LIST/C2PA, and M4A uuid/udta with stco shift', () => {
+  /* 1. MP3 with ID3v2 header (10 + 16B) + audio payload + ID3v1 footer (128B) */
+  const id3v2 = Buffer.concat([Buffer.from('ID3'), Buffer.from([3, 0, 0, 0, 0, 0, 16]), Buffer.alloc(16, 0x41)]);
+  const frames = Buffer.from([0xff, 0xfb, 0x90, 0x00, 1, 2, 3, 4]);
+  const id3v1 = Buffer.concat([Buffer.from('TAG'), Buffer.alloc(125, 0x42)]);
+  const mp3Clean = stripMp3Meta(new Uint8Array(Buffer.concat([id3v2, frames, id3v1])));
+  assert.deepEqual(Buffer.from(mp3Clean.out), frames);
+  assert.deepEqual(mp3Clean.removed.sort(), ['ID3v1', 'ID3v2']);
+
+  /* 2. WAV with fmt, LIST, C2PA, and data */
+  function wavChunk(id, payload) {
+    const hdr = Buffer.alloc(8);
+    hdr.write(id, 0, 4, 'ascii');
+    hdr.writeUInt32LE(payload.length, 4);
+    const pad = payload.length % 2 ? Buffer.from([0]) : Buffer.alloc(0);
+    return Buffer.concat([hdr, payload, pad]);
+  }
+  const fmtC = wavChunk('fmt ', Buffer.alloc(16, 1));
+  const listC = wavChunk('LIST', Buffer.from('INFOIART\x04\x00\x00\x00Test'));
+  const c2paC = wavChunk('C2PA', Buffer.from('c2pa-manifest'));
+  const dataC = wavChunk('data', Buffer.from([9, 8, 7, 6]));
+  const body = Buffer.concat([Buffer.from('WAVE'), fmtC, listC, c2paC, dataC]);
+  const riffHdr = Buffer.alloc(8);
+  riffHdr.write('RIFF', 0, 4, 'ascii');
+  riffHdr.writeUInt32LE(body.length, 4);
+  const wavClean = stripWavMeta(new Uint8Array(Buffer.concat([riffHdr, body])));
+  assert.ok(wavClean.removed.includes('RIFF LIST/INFO'));
+  assert.ok(wavClean.removed.includes('C2PA'));
+  assert.equal(wavClean.out.length, 12 + fmtC.length + dataC.length);
+
+  /* 3. M4A with ftyp + uuid + moov(udta + trak/stco) + mdat */
+  function atom(type, payload) {
+    const hdr = Buffer.alloc(8);
+    hdr.writeUInt32BE(8 + payload.length, 0);
+    hdr.write(type, 4, 4, 'ascii');
+    return Buffer.concat([hdr, payload]);
+  }
+  const ftyp = atom('ftyp', Buffer.from('M4A \x00\x00\x00\x00M4A isom'));
+  const uuid = atom('uuid', Buffer.alloc(20, 0x55));
+  const udta = atom('udta', Buffer.from('secret-author'));
+  const stcoPayload = Buffer.alloc(12);
+  stcoPayload.writeUInt32BE(0, 0); // version/flags
+  stcoPayload.writeUInt32BE(1, 4); // count=1
+  const origMdatOffset = ftyp.length + uuid.length + (8 + udta.length + (8 + 8 + 12));
+  stcoPayload.writeUInt32BE(origMdatOffset + 8, 8);
+  const stco = atom('stco', stcoPayload);
+  const trak = atom('trak', stco);
+  const moov = atom('moov', Buffer.concat([udta, trak]));
+  const mdat = atom('mdat', Buffer.from([1, 2, 3, 4]));
+  const m4aClean = stripM4aMeta(new Uint8Array(Buffer.concat([ftyp, uuid, moov, mdat])));
+  assert.ok(m4aClean.removed.includes('C2PA/UUID'));
+  assert.ok(m4aClean.removed.includes('Atom udta'));
+  const expectedShift = uuid.length + udta.length;
+  const stcoIdx = Buffer.from(m4aClean.out).indexOf('stco');
+  assert.ok(stcoIdx > 0);
+  const patchedOffset = Buffer.from(m4aClean.out).readUInt32BE(stcoIdx + 12);
+  assert.equal(patchedOffset, origMdatOffset + 8 - expectedShift);
+});
+
+test('Office DOCX cleaner removes Author, LastModifiedBy, Company via JSZip', async () => {
+  const zip = new JSZip();
+  zip.file(
+    'docProps/core.xml',
+    '<?xml version="1.0"?><cp:coreProperties><dc:creator>Alice</dc:creator><cp:lastModifiedBy>Bob</cp:lastModifiedBy></cp:coreProperties>',
+  );
+  zip.file('docProps/app.xml', '<?xml version="1.0"?><Properties><Company>Acme Corp</Company></Properties>');
+  zip.file('word/document.xml', '<w:document>Halo</w:document>');
+  const buf = await zip.generateAsync({ type: 'uint8array' });
+
+  const res = await cleanOfficeBlob(new Blob([buf]), 'kontrak.docx');
+  assert.ok(res.removedFields.includes('Author'));
+  assert.ok(res.removedFields.includes('Editor terakhir'));
+  assert.ok(res.removedFields.includes('Perusahaan'));
+
+  const outZip = await JSZip.loadAsync(await res.blob.arrayBuffer());
+  const coreAfter = await outZip.file('docProps/core.xml').async('string');
+  const appAfter = await outZip.file('docProps/app.xml').async('string');
+  assert.doesNotMatch(coreAfter, /Alice|Bob/);
+  assert.doesNotMatch(appAfter, /Acme Corp/);
+});
+
+test('Smart Compress binary search finds highest quality under target byte budget', async () => {
+  /* Simulated encoder: size = quality * 10 KB */
+  const res = await binarySearchQuality(
+    async q => ({ size: q * 10 * 1024 }),
+    500 * 1024,
+    95,
+    28,
+  );
+  assert.equal(res.hitTarget, true);
+  assert.equal(res.quality, 50);
+  assert.equal(res.best.size, 500 * 1024);
+});
+
+test('Visual redaction clampBox normalizes reverse drag and rejects tiny accidental clicks', () => {
+  assert.equal(clampBox({ x: 0.5, y: 0.5, w: 0.002, h: 0.002 }), null);
+  const norm = clampBox({ x: 0.6, y: 0.7, w: -0.2, h: -0.3 });
+  assert.ok(norm);
+  assert.ok(Math.abs(norm.x - 0.4) < 1e-6);
+  assert.ok(Math.abs(norm.y - 0.4) < 1e-6);
+  assert.ok(Math.abs(norm.w - 0.2) < 1e-6);
+  assert.ok(Math.abs(norm.h - 0.3) < 1e-6);
+});
+
+test('Invisible Unicode text cleaner strips zero-width, tag block, and normalizes narrow NBSP', () => {
+  const dirty = 'Halo\u200B dunia\u202F2026\u200D\u{E0061}!';
+  const res = cleanInvisibleText(dirty);
+  assert.equal(res.cleaned, 'Halo dunia 2026!');
+  assert.equal(res.removedCount, 3);
+  assert.equal(res.normalizedSpaces, 1);
+  assert.ok(res.findings.some(f => f.codePoint === 'U+200B'));
+});

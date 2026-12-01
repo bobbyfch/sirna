@@ -3,14 +3,16 @@ import { HomeView } from "./components/HomeView";
 import { Workbench } from "./components/Workbench";
 import { scanMediaBlob } from "./engine/brands";
 import { cleanImageBlob, cleanVideoBlob, type CleanProfile } from "./engine/cleaner";
+import { isHeicBlob } from "./engine/heic";
 import {
   buildOutputName,
   copyImageToClipboard,
   downloadBlob,
   exportZip,
+  getMediaKind,
   isMediaFile,
-  isVideoFile,
 } from "./engine/media";
+import { applyRedactionsToBlob, type RedactBox } from "./engine/redact";
 import {
   addHistory,
   clearHistory,
@@ -22,15 +24,30 @@ import {
 } from "./history";
 import { inspectFile, type Inspection } from "./inspection";
 import * as metaedit from "./metaedit";
-import type { ExportOptions, MediaItem, ToolId, VersionLabel } from "./types";
+import type {
+  DocPreviewMeta,
+  ExportOptions,
+  HomeMode,
+  MediaItem,
+  ToolId,
+  VersionLabel,
+} from "./types";
 import { optionSignature } from "./types";
 
 let nextId = 1;
+
+const ACCEPT_ALL =
+  "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,.heic,.heif,.tif,.tiff,video/mp4,video/quicktime,video/webm,application/pdf,.pdf,audio/mpeg,audio/wav,audio/mp4,.mp3,.wav,.m4a,.docx,.xlsx,.pptx";
+const ACCEPT_IMAGES =
+  "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,.heic,.heif,.tif,.tiff";
+const ACCEPT_DOCS_AUDIO =
+  "application/pdf,.pdf,.docx,.xlsx,.pptx,audio/mpeg,audio/wav,audio/mp4,.mp3,.wav,.m4a";
 
 export function App() {
   const [dark, setDark] = useState<boolean>(() =>
     typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : false,
   );
+  const [homeMode, setHomeMode] = useState<HomeMode>("all");
   const [items, setItems] = useState<MediaItem[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [activeTool, setActiveTool] = useState<ToolId | null>(null);
@@ -39,9 +56,11 @@ export function App() {
     format: "same",
     quality: 92,
     naming: "copy",
+    targetSizeKB: 0,
   });
   const [sampleLoading, setSampleLoading] = useState<number | null>(null);
   const [watermarkRunning, setWatermarkRunning] = useState(false);
+  const [redacting, setRedacting] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyThumbs, setHistoryThumbs] = useState<Record<number, string>>({});
   const [toastMsg, setToastMsg] = useState<string>("");
@@ -61,7 +80,7 @@ export function App() {
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToastMsg(""), 2600);
+    toastTimer.current = window.setTimeout(() => setToastMsg(""), 2800);
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -110,16 +129,89 @@ export function App() {
   const cleanOneItem = useCallback(
     async (item: MediaItem, opts: ExportOptions) => {
       const sig = optionSignature(opts);
+      const statusNote =
+        item.kind === "image" && isHeicBlob(item.file, item.file.name)
+          ? "Mengonversi HEIC secara lokal…"
+          : item.kind === "pdf"
+            ? "Membersihkan metadata PDF…"
+            : item.kind === "audio"
+              ? "Membersihkan tag audio…"
+              : item.kind === "office"
+                ? "Membersihkan properti Office…"
+                : undefined;
+
       setItems(prev =>
-        prev.map(x => (x.id === item.id ? { ...x, status: "cleaning", error: undefined } : x)),
+        prev.map(x =>
+          x.id === item.id ? { ...x, status: "cleaning", statusNote, error: undefined } : x,
+        ),
       );
+
       try {
-        const res =
-          item.kind === "video"
-            ? await cleanVideoBlob(item.file)
-            : await cleanImageBlob(item.file, opts.profile, opts.format, opts.quality);
-        const url = URL.createObjectURL(res.blob);
-        const curInsp = await inspectSafe(res.blob, item.file.name);
+        let resBlob: Blob;
+        let resMime: string;
+        let resLossless = true;
+        let resNote: string | undefined;
+        let resScan = item.origScan;
+        let docMeta: DocPreviewMeta | undefined;
+
+        if (item.kind === "video") {
+          const res = await cleanVideoBlob(item.file);
+          resBlob = res.blob;
+          resMime = res.mime;
+          resLossless = res.lossless;
+          resNote = res.note;
+          resScan = res.scan;
+        } else if (item.kind === "pdf") {
+          const { cleanPdfBlob } = await import("./engine/pdf");
+          const res = await cleanPdfBlob(item.file);
+          resBlob = res.blob;
+          resMime = res.mime;
+          resLossless = res.lossless;
+          resNote = res.note;
+          resScan = await scanMediaBlob(res.blob, "pdf");
+          docMeta = {
+            pageCount: res.summary.pageCount,
+            removedFields: res.removedFields,
+            annotationCount: res.summary.annotationCount,
+            hasEmbeddedFiles: res.summary.hasEmbeddedFiles,
+          };
+        } else if (item.kind === "audio") {
+          const { cleanAudioBlob } = await import("./engine/audio");
+          const res = await cleanAudioBlob(item.file);
+          resBlob = res.blob;
+          resMime = res.mime;
+          resLossless = res.lossless;
+          resNote = res.note;
+          resScan = await scanMediaBlob(res.blob, "audio");
+          docMeta = { removedFields: res.removedTags };
+        } else if (item.kind === "office") {
+          const { cleanOfficeBlob } = await import("./engine/office");
+          const res = await cleanOfficeBlob(item.file, item.file.name);
+          resBlob = res.blob;
+          resMime = res.mime;
+          resLossless = res.lossless;
+          resNote = res.note;
+          resScan = await scanMediaBlob(res.blob, "office");
+          docMeta = { removedFields: res.removedFields };
+        } else {
+          const res = await cleanImageBlob(
+            item.file,
+            opts.profile,
+            opts.format,
+            opts.quality,
+            opts.targetSizeKB,
+            item.file.name,
+          );
+          resBlob = res.blob;
+          resMime = res.mime;
+          resLossless = res.lossless;
+          resNote = res.note;
+          resScan = res.scan;
+        }
+
+        const url = URL.createObjectURL(resBlob);
+        const curInsp = await inspectSafe(resBlob, item.file.name);
+        const finalScan = resScan ?? { found: [], types: [], interesting: [], hasAI: false };
 
         setItems(prev =>
           prev.map(x => {
@@ -129,37 +221,41 @@ export function App() {
               ...others,
               {
                 label: "Bersih" as const,
-                blob: res.blob,
+                blob: resBlob,
                 url,
-                mime: res.mime,
-                scan: res.scan,
-                lossless: res.lossless,
-                note: res.note,
+                mime: resMime,
+                scan: finalScan,
+                lossless: resLossless,
+                note: resNote,
               },
             ];
             return {
               ...x,
               status: "done",
+              statusNote: undefined,
               versions: nextVersions,
               currentVersion: "Bersih",
               currentInspection: curInsp,
               appliedSignature: sig,
+              docMeta: docMeta ?? x.docMeta,
             };
           }),
         );
 
-        if (item.kind === "image" && !res.scan.hasAI && historySupported()) {
+        if (item.kind === "image" && !finalScan.hasAI && historySupported()) {
           void addHistory({
             name: item.file.name,
             tool: "clean",
             label: "0 label AI tersisa",
-            blob: res.blob,
+            blob: resBlob,
           }).then(() => refreshHistory());
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Gagal memproses file.";
         setItems(prev =>
-          prev.map(x => (x.id === item.id ? { ...x, status: "error", error: msg } : x)),
+          prev.map(x =>
+            x.id === item.id ? { ...x, status: "error", statusNote: undefined, error: msg } : x,
+          ),
         );
       }
     },
@@ -175,7 +271,7 @@ export function App() {
 
       const created: MediaItem[] = [];
       for (const file of valid) {
-        const kind = isVideoFile(file) ? "video" : "image";
+        const kind = getMediaKind(file);
         const origUrl = URL.createObjectURL(file);
         const origScan = await scanMediaBlob(file, kind);
         const origInsp = await inspectSafe(file, file.name);
@@ -193,7 +289,15 @@ export function App() {
               label: "Asli",
               blob: file,
               url: origUrl,
-              mime: file.type || (kind === "video" ? "video/mp4" : "image/jpeg"),
+              mime:
+                file.type ||
+                (kind === "video"
+                  ? "video/mp4"
+                  : kind === "pdf"
+                    ? "application/pdf"
+                    : kind === "audio"
+                      ? "audio/mpeg"
+                      : "image/jpeg"),
               scan: origScan,
               lossless: true,
             },
@@ -205,7 +309,7 @@ export function App() {
 
       setItems(prev => [...prev, ...created]);
       setSelectedId(created[0].id);
-      setActiveTool("clean");
+      setActiveTool(homeMode === "redact" && created[0].kind === "image" ? "redact" : "clean");
 
       for (const item of created) {
         await cleanOneItem(item, options);
@@ -216,7 +320,7 @@ export function App() {
         showToast(`Beres ✓ ${created.length} file diproses`);
       }
     },
-    [cleanOneItem, inspectSafe, options, showToast],
+    [cleanOneItem, homeMode, inspectSafe, options, showToast],
   );
 
   /* Global Paste (⌘V / Ctrl+V) */
@@ -248,6 +352,13 @@ export function App() {
   }, [ingestFiles, showToast]);
 
   const selected = items.find(i => i.id === selectedId) ?? items[0] ?? null;
+
+  /* Keep activeTool valid when switching to non-image file */
+  useEffect(() => {
+    if (selected && selected.kind !== "image" && activeTool && activeTool !== "clean") {
+      setActiveTool("clean");
+    }
+  }, [activeTool, selected]);
 
   const handleTrySample = useCallback(
     async (index: number) => {
@@ -285,6 +396,62 @@ export function App() {
     showToast("Perubahan diterapkan ✓");
   }, [cleanOneItem, items, options, showToast]);
 
+  const handleApplyRedactions = useCallback(
+    async (boxes: RedactBox[]) => {
+      if (!selected || selected.kind !== "image" || !boxes.length) return;
+      setRedacting(true);
+      try {
+        const curV = selected.versions.find(v => v.label === selected.currentVersion);
+        const srcBlob = curV ? curV.blob : selected.file;
+        const targetMime =
+          options.format === "same"
+            ? curV?.mime === "image/png" || curV?.mime === "image/webp"
+              ? curV.mime
+              : "image/jpeg"
+            : options.format;
+        const { blob: outBlob, mime } = await applyRedactionsToBlob(
+          srcBlob,
+          boxes,
+          targetMime,
+          options.quality,
+        );
+        const url = URL.createObjectURL(outBlob);
+        const scan = await scanMediaBlob(outBlob, "image");
+        const insp = await inspectSafe(outBlob, selected.file.name);
+
+        setItems(prev =>
+          prev.map(x => {
+            if (x.id !== selected.id) return x;
+            const others = x.versions.filter(v => v.label !== "Sensor");
+            return {
+              ...x,
+              versions: [
+                ...others,
+                {
+                  label: "Sensor",
+                  blob: outBlob,
+                  url,
+                  mime,
+                  scan,
+                  lossless: false,
+                  note: `${boxes.length} area disensor permanen (0 metadata).`,
+                },
+              ],
+              currentVersion: "Sensor",
+              currentInspection: insp,
+            };
+          }),
+        );
+        showToast(`${boxes.length} area sensor diterapkan ✓`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Gagal menerapkan sensor.");
+      } finally {
+        setRedacting(false);
+      }
+    },
+    [inspectSafe, options.format, options.quality, selected, showToast],
+  );
+
   const handleDownload = useCallback(async () => {
     if (!selected) return;
     const ready = items
@@ -310,7 +477,7 @@ export function App() {
   }, [items, options.naming, selected, showToast]);
 
   const handleCopyResult = useCallback(async () => {
-    if (!selected || selected.currentVersion === "Asli") return;
+    if (!selected || selected.currentVersion === "Asli" || selected.kind !== "image") return;
     const v = selected.versions.find(ver => ver.label === selected.currentVersion);
     if (!v) return;
     try {
@@ -338,7 +505,8 @@ export function App() {
       if (!selected) return;
       const v = selected.versions.find(ver => ver.label === label);
       if (!v) return;
-      const insp = label === "Asli" ? selected.origInspection : await inspectSafe(v.blob, selected.file.name);
+      const insp =
+        label === "Asli" ? selected.origInspection : await inspectSafe(v.blob, selected.file.name);
       setItems(prev =>
         prev.map(x =>
           x.id === selected.id ? { ...x, currentVersion: label, currentInspection: insp } : x,
@@ -487,6 +655,9 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [activeTool, handleCopyResult, handleDownload, selected]);
 
+  const pickerAccept =
+    homeMode === "redact" ? ACCEPT_IMAGES : homeMode === "docs" ? ACCEPT_DOCS_AUDIO : ACCEPT_ALL;
+
   return (
     <>
       {activeTool && selected ? (
@@ -498,6 +669,7 @@ export function App() {
           dark={dark}
           isTouch={isTouch}
           watermarkRunning={watermarkRunning}
+          redacting={redacting}
           onBack={() => setActiveTool(null)}
           onOpenHistory={() => {
             setActiveTool(null);
@@ -514,6 +686,7 @@ export function App() {
           onUpdateOptions={patch => setOptions(prev => ({ ...prev, ...patch }))}
           onChangeProfile={p => void handleChangeProfile(p)}
           onApplyChanges={() => void handleApplyChanges()}
+          onApplyRedactions={boxes => handleApplyRedactions(boxes)}
           onDownload={() => void handleDownload()}
           onCopyResult={() => void handleCopyResult()}
           onCopyPrompt={p => void handleCopyPrompt(p)}
@@ -526,6 +699,8 @@ export function App() {
       ) : (
         <HomeView
           dark={dark}
+          homeMode={homeMode}
+          onChangeHomeMode={setHomeMode}
           onToggleTheme={toggleTheme}
           onPickFiles={() => fileInputRef.current?.click()}
           onPickVideo={() => videoInputRef.current?.click()}
@@ -558,6 +733,7 @@ export function App() {
             void refreshHistory();
             showToast("History dihapus ✓");
           }}
+          onToast={showToast}
           isTouch={isTouch}
           canPickFolder={canPickFolder}
         />
@@ -569,7 +745,7 @@ export function App() {
         id="fileInput"
         type="file"
         multiple
-        accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,.heic,.heif,.tif,.tiff,video/mp4,video/quicktime,video/webm"
+        accept={pickerAccept}
         className="sr-only"
         aria-hidden="true"
         tabIndex={-1}
