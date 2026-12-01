@@ -1,80 +1,126 @@
-# Sirna v2
+<div align="center">
 
-**Lebih sedikit jejak. Lebih banyak kendali.**  
-Suite privasi media & dokumen **100% lokal di browser** — tanpa unggah server, tanpa akun, tanpa telemetri, dan tanpa unduhan model AI.
+<img src="public/assets/logo.svg" alt="Sirna Logo" width="84" height="84" />
 
-> **Live**: [sirna.limaraya.com](https://sirna.limaraya.com/) · **0 KB data keluar dari perangkat**
+# Sirna
+
+### Lebih sedikit jejak. Lebih banyak kendali.
+
+Bersihkan label AI, lokasi GPS, metadata tersembunyi, sensor wajah/NIK, dokumen PDF & Office, audio, hingga teks — **100% langsung di browser perangkatmu**.
+
+<p>
+  <a href="https://sirna.limaraya.com/">
+    <img src="https://img.shields.io/badge/Buka_Sirna-sirna.limaraya.com-E8452C?style=for-the-badge&logo=cloudflareworkers&logoColor=white" alt="Buka Sirna" />
+  </a>
+  <img src="https://img.shields.io/badge/Privasi-100%25_Lokal_(0_KB_Diunggah)-158059?style=for-the-badge" alt="100% Lokal" />
+  <img src="https://img.shields.io/badge/Telemetri-Nol_Pelacakan-141413?style=for-the-badge" alt="Nol Pelacakan" />
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Foto_%26_Video-JPG_·_PNG_·_WebP_·_HEIC_·_MP4-2C2B28?style=flat-square" alt="Foto dan Video" />
+  <img src="https://img.shields.io/badge/Dokumen-PDF_·_DOCX_·_XLSX_·_PPTX-2C2B28?style=flat-square" alt="Dokumen" />
+  <img src="https://img.shields.io/badge/Audio-MP3_·_WAV_·_M4A-2C2B28?style=flat-square" alt="Audio" />
+  <img src="https://img.shields.io/badge/Teks-Unicode_Cleaner-2C2B28?style=flat-square" alt="Teks" />
+</p>
+
+<br />
+
+<a href="https://sirna.limaraya.com/">
+  <img src="public/assets/og-image.png" alt="Pratinjau Sirna — Bersihkan jejak digital 100% lokal" width="760" />
+</a>
+
+</div>
 
 ---
 
-## Mengapa Sirna?
+## Kenapa Sirna?
 
-File modern menyimpan jauh lebih banyak informasi daripada yang terlihat: koordinat GPS rumah di EXIF, prompt AI di chunk PNG, manifest C2PA, nama penulis & perusahaan di PDF/DOCX, hingga karakter Unicode tak terlihat di teks. Sirna membersihkan semuanya secara lokal, langsung di perangkatmu — dan secara jujur melewati pemrosesan jika file memang sudah bersih.
+Setiap kali kamu membagikan foto, dokumen, atau rekaman suara, sering kali ada informasi tersembunyi yang ikut terkirim: **koordinat GPS tempat foto diambil**, **prompt & label AI**, **nama penulis dan perusahaan di PDF/Word**, hingga **karakter tak terlihat di teks AI**.
+
+**Sirna** hadir agar kamu bisa memeriksa dan membersihkan semuanya dalam satu klik — tanpa daftar akun, tanpa menunggu unggahan, dan tanpa mengirim file ke server mana pun. Jika file memang sudah bersih, Sirna akan langsung memberi tahu tanpa memproses ulang atau menurunkan kualitasnya.
+
+---
 
 ## Fitur Utama
 
-| Alat | Kemampuan | Dependensi / Muatan |
-| --- | --- | --- |
-| **Bersihkan (1-Klik)** | Pindai & hapus EXIF, GPS, XMP, IPTC, C2PA, dan prompt AI pada **JPG, PNG, WebP, HEIC/HEIF, MP4, MOV**. File yang sudah bersih otomatis dilewati tanpa re-encode. | Pure TypeScript (0 KB) + *lazy* `heic-to` hanya saat decode HEIC non-native |
-| **Sensor Privasi** | **Blur**, **Pixelate**, atau **Hitamkan** wajah, plat nomor, NIK, atau chat sensitif langsung di atas gambar (Undo `⌘Z` / Reset + deteksi wajah progresif native `FaceDetector` jika browser mendukung). | Pure Canvas 2D (0 KB) |
-| **C2PA X-Ray** | Ekstrak `claim_generator`, bedakan kamera asli (`digitalCapture`) vs AI generatif (`trainedAlgorithmicMedia`), serta riwayat aksi edit (`c2pa.created`, `c2pa.cropped`, dll.). | Pure Binary Scanner (0 KB) |
-| **Dokumen & Audio** | Hapus metadata **PDF** (`Author`, `Creator`, `Producer`, `ModDate`, XMP + peringatan anotasi/lampiran), **Office** (`DOCX`, `XLSX`, `PPTX`), dan **Audio lossless** (`MP3` ID3/APE, `WAV` RIFF/C2PA, `M4A` atom + offset `stco`/`co64`). | *Lazy* `pdf-lib`, *lazy* `jszip`, pure Audio TS (0 KB) |
-| **Smart Compress** | Preset target ukuran 1-klik (`Asli`, `< 1 MB`, `< 500 KB`, `< 200 KB`) dengan *binary search* kualitas lokal pada Canvas. | Pure Canvas 2D (0 KB) |
-| **Teks AI (Unicode)** | Deteksi & hapus karakter tak terlihat (`U+200B`, `U+200D`, bidi controls, Unicode Tag block) serta normalisasi spasi khusus (`U+202F`, NBSP). | Pure TypeScript (0 KB) |
-| **Edit Metadata & Watermark** | Edit in-place EXIF/PNG/GPS (`src/metaedit.ts`), hapus sparkle Gemini via reverse-alpha blending (`src/revalpha.ts`), Compare Split-Curtain, Zoom 100%, Batch ZIP, & History lokal (IndexedDB, maks 20 foto). | Pure TypeScript + *lazy* `jszip` |
+### 1. Pembersih 1-Klik untuk Foto & Video
+- Menghapus **lokasi GPS**, informasi kamera, tanggal, **prompt AI**, dan wadah **Content Credentials (C2PA)** secara lokal.
+- **Dukungan HEIC/HEIF iPhone universal** — foto dari iPhone bisa langsung dibuka dan dibersihkan di Chrome, Edge, Firefox, maupun Safari.
+- **Otomatis lewati file yang sudah bersih** — jika tidak ditemukan label AI maupun metadata privasi, file aslimu tidak disentuh atau dikompres ulang.
+
+### 2. Sensor Privasi Instan
+- Tutup **wajah, plat nomor, NIK, alamat, atau potongan chat sensitif** cukup dengan menyeret area di atas gambar.
+- Pilih 3 gaya sensor: **Blur**, **Pixelate**, atau **Hitamkan** — lengkap dengan **Undo (`⌘Z`)**, **Reset**, dan tombol **Deteksi Wajah Otomatis** (bila didukung browser).
+- Hasil sensor langsung digabung permanen dan diekspor bersih tanpa metadata.
+
+### 3. C2PA X-Ray (Cek Asal-Usul File)
+- Membedakan secara jujur antara **tangkapan kamera asli** vs **konten buatan AI** atau hasil suntingan.
+- Menampilkan aplikasi penandatangan (mis. ChatGPT/OpenAI, Gemini/Imagen, Adobe Firefly, Leica, dll.) serta riwayat aksi edit yang tertanam di file.
+
+### 4. Pembersih Dokumen & Audio
+- **PDF**: hapus nama *Author*, *Creator*, *Producer*, judul, tanggal, dan metadata XMP — plus peringatan otomatis bila PDF masih memuat komentar/anotasi atau lampiran tersembunyi.
+- **Office (`DOCX`, `XLSX`, `PPTX`)**: bersihkan nama penulis, editor terakhir, nama perusahaan, dan riwayat revisi sebelum mengirim dokumen ke klien atau publik.
+- **Audio (`MP3`, `WAV`, `M4A`)**: hapus tag ID3, informasi perangkat rekam, dan wadah C2PA tanpa mengurangi kualitas suara sedikit pun.
+
+### 5. Smart Compress (Target Ukuran 1-Klik)
+- Perlu unggah foto dengan batas ukuran tertentu? Pilih langsung target **`< 1 MB`**, **`< 500 KB`**, atau **`< 200 KB`** — Sirna otomatis mencari kualitas terbaik agar file tetap tajam di bawah batas ukuran.
+
+### 6. Pembersih Teks AI (Karakter Tak Terlihat)
+- Tempel teks dari ChatGPT, Claude, atau dokumen lain untuk mendeteksi dan menghapus karakter tak terlihat (*zero-width space*, spasi khusus, dan tag Unicode tersembunyi) dalam satu klik **Bersihkan & Salin**.
+
+### 7. Alat Pendukung Lengkap
+- **Edit Metadata** foto langsung di tempat (ubah atau hapus tag tertentu saja).
+- **Hapus Sparkle Gemini** otomatis tanpa coret manual.
+- **Bandingkan Sebelum & Sesudah** (split-curtain), **Zoom 100%**, **Tempel dari Clipboard (`⌘V`)**, **Unduh Batch ZIP**, **File Contoh 1-Klik** (Foto, PDF, DOCX, Audio, & Teks), serta **History Lokal** yang hanya tersimpan di perangkatmu.
 
 ---
 
-## Kejujuran Teknis: 2 Lapis Deteksi AI (2026)
+## Cara Pakai
 
-Sirna memegang prinsip transparansi penuh terhadap batas teknis:
-
-1. **Lapis 1 — Metadata & Wadah Tersemat (C2PA, EXIF, XMP, Prompt PNG, Tag PDF/Office/Audio)**: dapat dideteksi dan dihapus tuntas 100% lokal oleh Sirna.
-2. **Lapis 2 — Watermark Sinyal / Piksel / Gelombang (seperti SynthID)**: tertanam di dalam data piksel atau frekuensi audio sehingga **tidak dapat dideteksi dari metadata dan tidak dijamin hilang 100%**. Sirna tidak pernah mengklaim menghapus watermark sinyal secara total.
-
----
-
-## Stack & Arsitektur
-
-- **Frontend**: React 19 + TypeScript (`strict: true`) + Vite 8 + Tailwind CSS v4 (`@tailwindcss/vite`)
-- **Desain**: Apple HIG *flow-first* + **Liquid Glass (WWDC 2026)** pada navigation/control chrome dengan fallback opaque (`prefers-reduced-transparency` & `prefers-contrast`) + palet **Obsidian & Sirna Vermilion** (`#FAF9F6` / `#0E0E0D` / `#E8452C`) + `Plus Jakarta Sans Variable`
-- **Code Splitting**: Bundle awal tetap ramping (~109 kB gzip); `pdf-lib`, `jszip`, `heic-to`, `audio`, `office`, `watermark`, dan `sample` dimuat dinamis (`import()`) hanya saat digunakan
-- **Hosting**: Cloudflare Workers Static Assets (`wrangler.jsonc` → `./dist`, deploy otomatis dari `main`)
-
-```text
-src/
-├── App.tsx                  # Orchestrator (antrean, skip-clean cerdas, versi, shortcut)
-├── inspection.ts            # Inspektor biner, C2PA X-Ray, verdict AI vs kamera vs bersih
-├── components/
-│   ├── HomeView.tsx         # Tool-first segmented picker, dropzone tunggal, contoh semua format
-│   ├── Workbench.tsx        # Darkroom stage, 4-tool rail, inspektor privasi & C2PA X-Ray
-│   ├── RedactionCanvas.tsx  # Overlay Pointer Events untuk Sensor Privasi
-│   ├── BrandChip.tsx        # Chip logo resmi generator AI
-│   └── MetadataHost.tsx     # Bridge editor metadata EXIF/PNG in-place
-└── engine/
-    ├── brands.ts            # Signature generator AI 2026–2027 (tanpa false-positive kamera C2PA)
-    ├── cleaner.ts           # Pembersih lossless/deep, Smart Compress, video MP4/MOV
-    ├── redact.ts            # Render Blur / Pixelate / Hitamkan + native FaceDetector
-    ├── pdf.ts               # Lazy PDF metadata scrubber + peringatan anotasi/lampiran
-    ├── office.ts            # Lazy DOCX/XLSX/PPTX metadata scrubber (JSZip)
-    ├── audio.ts             # Lossless MP3/WAV/M4A scrubber (stco/co64 safe)
-    ├── heic.ts              # Universal HEIC/HEIF decoder (native → lazy heic-to)
-    ├── textclean.ts         # Pembersih karakter Unicode tak terlihat
-    └── media.ts             # Export, clipboard, penamaan, batch ZIP
-```
+1. **Pilih alat** di beranda (*Bersihkan*, *Sensor*, *Dokumen & Audio*, atau *Teks AI*) — atau langsung taruh file apa saja.
+2. **Periksa hasilnya** — Sirna otomatis menampilkan apa saja yang ditemukan dan dibersihkan (atau memberi tahu jika file sudah bersih).
+3. **Unduh atau Salin** — file aslimu tetap aman tidak berubah; hasil bersih tersimpan sebagai file baru.
 
 ---
 
-## Pengembangan & Verifikasi
+## Format yang Didukung
+
+| Kategori | Format |
+| --- | --- |
+| **Foto** | `JPG` · `PNG` · `WebP` · `HEIC` / `HEIF` (iPhone) · `AVIF` · `TIFF` |
+| **Video** | `MP4` · `MOV` · `WebM` |
+| **Dokumen** | `PDF` · `DOCX` · `XLSX` · `PPTX` |
+| **Audio** | `MP3` · `WAV` · `M4A` |
+| **Teks** | Teks langsung (pembersih karakter Unicode tak terlihat) |
+
+---
+
+> [!NOTE]
+> **Transparansi Privasi & Batas Teknis (2 Lapis Deteksi AI)**
+> - **100% di perangkatmu**: 0 KB file diunggah ke server, tanpa akun, dan tanpa pelacakan/analitik.
+> - **Lapis 1 (Metadata & C2PA/EXIF)**: dideteksi dan dihapus tuntas oleh Sirna.
+> - **Lapis 2 (Watermark piksel/gelombang seperti SynthID)**: tertanam di dalam sinyal gambar/audio sehingga tidak dapat dideteksi dari metadata dan **tidak dijamin hilang 100%**.
+
+---
+
+<details>
+<summary><strong>Untuk Pengembang (Menjalankan & Memverifikasi Secara Lokal)</strong></summary>
+
+<br />
+
+Dibangun dengan **React 19**, **TypeScript (`strict`)**, **Vite 8**, **Tailwind CSS v4**, dan di-hosting statis di **Cloudflare Workers Static Assets** (`wrangler.jsonc`). Modul berat (`pdf-lib`, `jszip`, `heic-to`) dimuat secara *lazy* hanya ketika format terkait digunakan.
 
 ```bash
 npm install
-npm run dev              # Vite dev server (HMR)
-npm run verify           # check + tsc --noEmit (strict) + 29+ unit test + build + security guard + dist test
-npm run test:responsive  # Playwright Chromium E2E across 320px–1920px viewports
-npm run deploy:ci        # Cloudflare Workers deploy (otomatis via Workers Builds di branch main)
+npm run dev              # Jalankan server lokal
+npm run verify           # Typecheck, unit test, production build & audit aset
+npm run test:responsive  # Pengujian responsif Playwright (320px – 1920px)
 ```
+
+</details>
 
 ---
 
-© 2026 Bobby Fajar Christian · [limaraya.com](https://limaraya.com/)
+<div align="center">
+  <sub>© 2026 Bobby Fajar Christian · <a href="https://sirna.limaraya.com/">sirna.limaraya.com</a> · <a href="https://limaraya.com/">limaraya.com</a></sub>
+</div>
