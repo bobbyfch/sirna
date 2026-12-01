@@ -143,9 +143,9 @@ export function Workbench({
     items.some(
       it =>
         it.kind === "image" &&
-        it.currentVersion === "Bersih" &&
-        it.appliedSignature !== "" &&
-        it.appliedSignature !== sig,
+        ((it.currentVersion === "Bersih" && it.appliedSignature !== "" && it.appliedSignature !== sig) ||
+          (it.alreadyClean &&
+            (options.format !== "same" || options.targetSizeKB > 0 || options.profile === "deep"))),
     );
 
   const downloadableCount = items.filter(
@@ -620,20 +620,40 @@ export function Workbench({
                 <AlertTriangle className="h-3.5 w-3.5" />
                 Perlu perhatian
               </span>
+            ) : selected.alreadyClean && isOriginal ? (
+              <span
+                id="alreadyCleanBadge"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--clean)]"
+              >
+                <Check className="h-3.5 w-3.5" />
+                Sudah bersih · Tidak terdeteksi AI
+              </span>
             ) : isOriginal ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warn-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--warn)]">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold ${
+                  selected.aiVerdict === "ai-detected"
+                    ? "bg-[var(--brand-soft)] text-[var(--brand)]"
+                    : "bg-[var(--warn-soft)] text-[var(--warn)]"
+                }`}
+              >
                 <AlertTriangle className="h-3.5 w-3.5" />
-                {origScan?.hasAI ? "Versi asli · Ada label AI" : "Versi asli"}
+                {selected.aiVerdict === "ai-detected"
+                  ? "Versi asli · Terdeteksi penanda AI"
+                  : selected.aiVerdict === "camera-c2pa"
+                    ? "Versi asli · Kamera asli (C2PA)"
+                    : "Versi asli · Tidak terdeteksi AI (ada metadata)"}
               </span>
             ) : curScan?.hasAI ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warn-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--warn)]">
                 <AlertTriangle className="h-3.5 w-3.5" />
-                Masih ada penanda
+                Masih ada penanda AI
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--clean)]">
                 <Check className="h-3.5 w-3.5" />
-                Sudah bersih
+                {selected.aiVerdict === "ai-detected"
+                  ? "Penanda AI dibersihkan"
+                  : "Metadata dibersihkan · 0 label AI"}
               </span>
             )}
             <span className="text-xs font-semibold tabular-nums text-[var(--muted)]">
@@ -721,7 +741,24 @@ export function Workbench({
             </div>
           )}
 
-          {isOriginal && (
+          {isOriginal && selected.alreadyClean && !settingsOutdated && (
+            <div
+              id="alreadyCleanNotice"
+              className="rounded-xl border border-[var(--clean)]/25 bg-[var(--clean-soft)] p-3 text-[11.5px] leading-relaxed text-[var(--ink)]"
+            >
+              <strong className="block font-bold text-[var(--clean)]">
+                Tidak perlu diproses ulang
+              </strong>
+              <p className="mt-0.5 text-[var(--muted)]">
+                Tidak ditemukan penanda AI (C2PA/prompt) maupun metadata privasi tertanam di file ini.
+                {selected.kind === "image"
+                  ? " Kamu tetap bisa memakai Sensor, ubah format, atau Smart Compress jika diperlukan."
+                  : ""}
+              </p>
+            </div>
+          )}
+
+          {isOriginal && !selected.alreadyClean && (
             <p className="text-xs text-[var(--muted)]">
               Sedang melihat versi asli. Pilih <strong>Bersih</strong> untuk mengunduh.
             </p>

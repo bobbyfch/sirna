@@ -436,3 +436,49 @@ export function integrityOf(original: Inspection, result: Inspection, lossless: 
     remaining: result.traces.filter(x => x.kind !== "filename").length,
   };
 }
+
+export type DetectionVerdict = "ai-detected" | "camera-c2pa" | "metadata-only" | "clean";
+
+/**
+ * Determine clear, honest AI vs metadata verdict for a file before cleaning.
+ * Authentic camera C2PA (digitalCapture) is never misclassified as AI-generated.
+ */
+export function computeAiVerdict(
+  scan: { hasAI: boolean; found: string[]; types: string[] } | null,
+  inspection: Inspection | null,
+): DetectionVerdict {
+  const hasAiC2pa = inspection?.c2paSummary?.sourceType === "ai";
+  const hasAiHints = (inspection?.aiHints.length ?? 0) > 0;
+  if (scan?.hasAI || hasAiC2pa || hasAiHints) {
+    return "ai-detected";
+  }
+  if (inspection?.c2paSummary?.sourceType === "camera") {
+    return "camera-c2pa";
+  }
+  const nonFilenameTraces = inspection
+    ? inspection.traces.filter(t => t.kind !== "filename").length
+    : 0;
+  const hasCredentials = inspection ? inspection.credentials !== "not-seen" : false;
+  const hasMetaTypes = (scan?.types.length ?? 0) > 0;
+  if (nonFilenameTraces > 0 || hasCredentials || hasMetaTypes) {
+    return "metadata-only";
+  }
+  return "clean";
+}
+
+/**
+ * Skip unnecessary image re-processing when file is already clean and user has not
+ * requested format conversion, target size compression, deep re-encode, or HEIC decoding.
+ */
+export function shouldSkipImageCleaning(
+  verdict: DetectionVerdict,
+  isHeic: boolean,
+  opts: { profile: string; format: string; targetSizeKB: number },
+): boolean {
+  if (verdict !== "clean") return false;
+  if (isHeic) return false;
+  if (opts.profile === "deep") return false;
+  if (opts.format !== "same") return false;
+  if (opts.targetSizeKB > 0) return false;
+  return true;
+}

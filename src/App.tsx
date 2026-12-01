@@ -22,7 +22,12 @@ import {
   listHistory,
   type HistoryEntry,
 } from "./history";
-import { inspectFile, type Inspection } from "./inspection";
+import {
+  computeAiVerdict,
+  inspectFile,
+  shouldSkipImageCleaning,
+  type Inspection,
+} from "./inspection";
 import * as metaedit from "./metaedit";
 import type {
   DocPreviewMeta,
@@ -35,6 +40,19 @@ import type {
 import { optionSignature } from "./types";
 
 let nextId = 1;
+
+function revokeItemUrls(item: MediaItem): void {
+  const seen = new Set<string>();
+  for (const v of item.versions) {
+    if (v.url && !seen.has(v.url)) {
+      seen.add(v.url);
+      URL.revokeObjectURL(v.url);
+    }
+  }
+  if (item.origUrl && !seen.has(item.origUrl)) {
+    URL.revokeObjectURL(item.origUrl);
+  }
+}
 
 const ACCEPT_ALL =
   "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,.heic,.heif,.tif,.tiff,video/mp4,video/quicktime,video/webm,application/pdf,.pdf,audio/mpeg,audio/wav,audio/mp4,.mp3,.wav,.m4a,.docx,.xlsx,.pptx";
@@ -154,6 +172,7 @@ export function App() {
         let resNote: string | undefined;
         let resScan = item.origScan;
         let docMeta: DocPreviewMeta | undefined;
+        let nothingRemoved = false;
 
         if (item.kind === "video") {
           const res = await cleanVideoBlob(item.file);
@@ -162,6 +181,7 @@ export function App() {
           resLossless = res.lossless;
           resNote = res.note;
           resScan = res.scan;
+          nothingRemoved = res.blob.size === item.file.size && item.aiVerdict === "clean";
         } else if (item.kind === "pdf") {
           const { cleanPdfBlob } = await import("./engine/pdf");
           const res = await cleanPdfBlob(item.file);
@@ -176,6 +196,7 @@ export function App() {
             annotationCount: res.summary.annotationCount,
             hasEmbeddedFiles: res.summary.hasEmbeddedFiles,
           };
+          nothingRemoved = res.removedFields.length === 0;
         } else if (item.kind === "audio") {
           const { cleanAudioBlob } = await import("./engine/audio");
           const res = await cleanAudioBlob(item.file);
@@ -185,6 +206,7 @@ export function App() {
           resNote = res.note;
           resScan = await scanMediaBlob(res.blob, "audio");
           docMeta = { removedFields: res.removedTags };
+          nothingRemoved = res.removedTags.length === 0;
         } else if (item.kind === "office") {
           const { cleanOfficeBlob } = await import("./engine/office");
           const res = await cleanOfficeBlob(item.file, item.file.name);
@@ -194,6 +216,7 @@ export function App() {
           resNote = res.note;
           resScan = await scanMediaBlob(res.blob, "office");
           docMeta = { removedFields: res.removedFields };
+          nothingRemoved = res.removedFields.length === 0;
         } else {
           const res = await cleanImageBlob(
             item.file,
@@ -210,6 +233,26 @@ export function App() {
           resScan = res.scan;
         }
 
+        if (nothingRemoved) {
+          setItems(prev =>
+            prev.map(x =>
+              x.id === item.id
+                ? {
+                    ...x,
+                    status: "done",
+                    statusNote: undefined,
+                    alreadyClean: true,
+                    aiVerdict: x.aiVerdict === "ai-detected" ? x.aiVerdict : "clean",
+                    currentVersion: "Asli",
+                    appliedSignature: sig,
+                    docMeta: docMeta ?? x.docMeta,
+                  }
+                : x,
+            ),
+          );
+          return "skipped-clean" as const;
+        }
+
         const url = URL.createObjectURL(resBlob);
         const curInsp = await inspectSafe(resBlob, item.file.name);
         const finalScan = resScan ?? { found: [], types: [], interesting: [], hasAI: false };
@@ -217,6 +260,8 @@ export function App() {
         setItems(prev =>
           prev.map(x => {
             if (x.id !== item.id) return x;
+            const prevClean = x.versions.find(v => v.label === "Bersih");
+            if (prevClean && prevClean.url !== x.origUrl) URL.revokeObjectURL(prevClean.url);
             const others = x.versions.filter(v => v.label !== "Bersih");
             const nextVersions = [
               ...others,
@@ -234,6 +279,7 @@ export function App() {
               ...x,
               status: "done",
               statusNote: undefined,
+              alreadyClean: false,
               versions: nextVersions,
               currentVersion: "Bersih",
               currentInspection: curInsp,
@@ -251,6 +297,7 @@ export function App() {
             blob: resBlob,
           }).then(() => refreshHistory());
         }
+        return "cleaned" as const;
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Gagal memproses file.";
         setItems(prev =>
@@ -258,6 +305,7 @@ export function App() {
             x.id === item.id ? { ...x, status: "error", statusNote: undefined, error: msg } : x,
           ),
         );
+        return "error" as const;
       }
     },
     [inspectSafe, refreshHistory],
@@ -270,18 +318,28 @@ export function App() {
       if (skipped > 0) showToast(`${skipped} file dilewati — format tidak didukung.`);
       if (!valid.length) return;
 
+      const sig = optionSignature(options);
       const created: MediaItem[] = [];
+      const toProcess: MediaItem[] = [];
+
       for (const file of valid) {
         const kind = getMediaKind(file);
         const origUrl = URL.createObjectURL(file);
         const origScan = await scanMediaBlob(file, kind);
         const origInsp = await inspectSafe(file, file.name);
-        created.push({
+        const aiVerdict = computeAiVerdict(origScan, origInsp);
+        const skipNow =
+          kind === "image" &&
+          shouldSkipImageCleaning(aiVerdict, isHeicBlob(file, file.name), options);
+
+        const item: MediaItem = {
           id: nextId++,
           file,
           kind,
           origUrl,
-          status: "cleaning",
+          status: skipNow ? "done" : "cleaning",
+          alreadyClean: skipNow,
+          aiVerdict,
           origScan,
           origInspection: origInsp,
           currentInspection: origInsp,
@@ -304,21 +362,34 @@ export function App() {
             },
           ],
           currentVersion: "Asli",
-          appliedSignature: "",
-        });
+          appliedSignature: skipNow ? sig : "",
+        };
+        created.push(item);
+        if (!skipNow) toProcess.push(item);
       }
 
       setItems(prev => [...prev, ...created]);
       setSelectedId(created[0].id);
       setActiveTool(homeMode === "redact" && created[0].kind === "image" ? "redact" : "clean");
 
-      for (const item of created) {
-        await cleanOneItem(item, options);
+      let cleanedCount = 0;
+      let alreadyCleanCount = created.length - toProcess.length;
+      for (const item of toProcess) {
+        const outcome = await cleanOneItem(item, options);
+        if (outcome === "cleaned") cleanedCount++;
+        else if (outcome === "skipped-clean") alreadyCleanCount++;
       }
-      if (created.length === 1) {
+
+      if (cleanedCount === 0 && alreadyCleanCount > 0) {
+        showToast(
+          alreadyCleanCount === 1
+            ? "Sudah bersih ✓ Tidak terdeteksi AI atau metadata"
+            : `${alreadyCleanCount} file sudah bersih ✓ Tidak perlu diproses`,
+        );
+      } else if (created.length === 1) {
         showToast("Beres ✓ 1 file bersih");
       } else {
-        showToast(`Beres ✓ ${created.length} file diproses`);
+        showToast(`Beres ✓ ${cleanedCount} dibersihkan${alreadyCleanCount ? `, ${alreadyCleanCount} sudah bersih` : ""}`);
       }
     },
     [cleanOneItem, homeMode, inspectSafe, options, showToast],
@@ -634,6 +705,8 @@ export function App() {
   const handleRemoveItem = useCallback(
     (id: number) => {
       setItems(prev => {
+        const target = prev.find(x => x.id === id);
+        if (target) revokeItemUrls(target);
         const next = prev.filter(x => x.id !== id);
         if (!next.length) {
           setActiveTool(null);
@@ -648,7 +721,10 @@ export function App() {
   );
 
   const handleRestart = useCallback(() => {
-    setItems([]);
+    setItems(prev => {
+      prev.forEach(revokeItemUrls);
+      return [];
+    });
     setSelectedId(null);
     setActiveTool(null);
   }, []);

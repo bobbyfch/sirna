@@ -24,6 +24,8 @@ export interface DocPreviewMeta {
   hasEmbeddedFiles?: boolean;
 }
 
+export type AiVerdict = "ai-detected" | "camera-c2pa" | "metadata-only" | "clean";
+
 export interface MediaItem {
   id: number;
   file: File;
@@ -32,6 +34,8 @@ export interface MediaItem {
   status: "idle" | "cleaning" | "done" | "error";
   statusNote?: string;
   error?: string;
+  alreadyClean?: boolean;
+  aiVerdict: AiVerdict;
   origScan: ScanResult | null;
   origInspection: Inspection | null;
   currentInspection: Inspection | null;

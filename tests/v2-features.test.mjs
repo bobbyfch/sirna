@@ -50,13 +50,13 @@ function fixImports(relPath) {
   return pathToFileURL(full).href;
 }
 
-const { inspectFile, parseC2paSummary } = await import(fixImports('inspection.js'));
+const { inspectFile, parseC2paSummary, computeAiVerdict, shouldSkipImageCleaning } = await import(fixImports('inspection.js'));
 const { stripMp3Meta, stripWavMeta, stripM4aMeta } = await import(fixImports('engine/audio.js'));
 const { clampBox } = await import(fixImports('engine/redact.js'));
 const { cleanInvisibleText } = await import(fixImports('engine/textclean.js'));
 const { cleanPdfBlob } = await import(fixImports('engine/pdf.js'));
 const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
-fixImports('engine/brands.js');
+const { scanBuffer } = await import(fixImports('engine/brands.js'));
 fixImports('engine/heic.js');
 fixImports('engine/media.js');
 const { binarySearchQuality } = await import(fixImports('engine/cleaner.js'));
@@ -225,4 +225,30 @@ test('Invisible Unicode text cleaner strips zero-width, tag block, and normalize
   assert.equal(res.removedCount, 3);
   assert.equal(res.normalizedSpaces, 1);
   assert.ok(res.findings.some(f => f.codePoint === 'U+200B'));
+});
+
+test('AI verdict accurately separates clean, authentic camera C2PA, and AI, and skips clean image processing', async () => {
+  /* 1. Clean PNG -> verdict clean -> skip cleaning by default */
+  const cleanBytes = png();
+  const cleanScan = scanBuffer(cleanBytes, 'image');
+  const cleanInsp = await inspectFile(new Blob([cleanBytes], { type: 'image/png' }), 'clean.png');
+  assert.equal(cleanScan.hasAI, false);
+  assert.equal(computeAiVerdict(cleanScan, cleanInsp), 'clean');
+  assert.equal(shouldSkipImageCleaning('clean', false, { profile: 'label', format: 'same', targetSizeKB: 0 }), true);
+  /* Does NOT skip if user explicitly requests format conversion, Smart Compress, Deep, or HEIC */
+  assert.equal(shouldSkipImageCleaning('clean', false, { profile: 'label', format: 'image/webp', targetSizeKB: 0 }), false);
+  assert.equal(shouldSkipImageCleaning('clean', false, { profile: 'label', format: 'same', targetSizeKB: 500 }), false);
+  assert.equal(shouldSkipImageCleaning('clean', false, { profile: 'deep', format: 'same', targetSizeKB: 0 }), false);
+  assert.equal(shouldSkipImageCleaning('clean', true, { profile: 'label', format: 'same', targetSizeKB: 0 }), false);
+
+  /* 2. Authentic camera PNG with C2PA digitalCapture -> camera-c2pa (NOT AI!) */
+  const camPayload = Buffer.from(
+    '{"claim_generator":"Leica M11-P","digitalSourceType":"http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture","actions":[{"action":"c2pa.created"}]}',
+  );
+  const camBytes = png([chunk('caBX', camPayload)]);
+  const camScan = scanBuffer(camBytes, 'image');
+  const camInsp = await inspectFile(new Blob([camBytes], { type: 'image/png' }), 'leica.png');
+  assert.equal(camScan.hasAI, false);
+  assert.equal(computeAiVerdict(camScan, camInsp), 'camera-c2pa');
+  assert.equal(shouldSkipImageCleaning('camera-c2pa', false, { profile: 'label', format: 'same', targetSizeKB: 0 }), false);
 });

@@ -109,7 +109,10 @@ export function scanBuffer(
     }
   }
 
-  return { found, types, interesting, hasAI: found.length > 0 };
+  const aiLabels = found.filter(lbl => lbl !== "C2PA Content Credentials");
+  const hasAI = aiLabels.length > 0;
+
+  return { found, types, interesting, hasAI };
 }
 
 export async function scanMediaBlob(
