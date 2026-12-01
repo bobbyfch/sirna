@@ -314,7 +314,7 @@ async function buildSampleDocx(): Promise<File> {
   );
   zip.file(
     "word/document.xml",
-    '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="Rina Wijaya"><w:r><w:t>Dokumen contoh DOCX dari Sirna v2 — 100% lokal.</w:t></w:r></w:ins></w:p></w:body></w:document>',
+    '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="Rina Wijaya"><w:r><w:t>Dokumen contoh DOCX dari Sirna v2 (100% lokal).</w:t></w:r></w:ins></w:p></w:body></w:document>',
   );
 
   const blob = await zip.generateAsync({

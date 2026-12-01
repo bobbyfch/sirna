@@ -271,13 +271,13 @@ export function Workbench({
       const { detectFacesUniversal } = await import("../engine/autodetect");
       const { boxes, engine } = await detectFacesUniversal(srcBlob, redactStyle, redactEmoji);
       if (boxes.length === 0) {
-        onToast("Tidak ada wajah terdeteksi — seret manual di atas gambar.");
+        onToast("Tidak ada wajah terdeteksi, seret manual di atas gambar.");
       } else {
         setRedactBoxes(prev => [...prev, ...boxes]);
         onToast(`${boxes.length} wajah ditandai (${engine === "native" ? "native" : "lokal"}) · ketuk kotak untuk buka ✓`);
       }
     } catch {
-      onToast("Deteksi wajah gagal — gunakan seret manual.");
+      onToast("Deteksi wajah gagal, gunakan seret manual.");
     } finally {
       setAutoScanMode(null);
     }
@@ -331,7 +331,7 @@ export function Workbench({
       const { detectAllSensitiveAuto } = await import("../engine/autodetect");
       const { boxes, counts } = await detectAllSensitiveAuto(srcBlob, redactStyle, redactEmoji, redactStrength);
       if (boxes.length === 0) {
-        onToast("Tidak ditemukan wajah, QR, atau NIK/HP — seret manual di atas gambar.");
+        onToast("Tidak ditemukan wajah, QR, atau NIK/HP. Seret manual di atas gambar.");
       } else {
         setRedactBoxes(prev => [...prev, ...boxes]);
         setSelectedBoxId(boxes[0]?.id ?? null);
@@ -342,7 +342,7 @@ export function Workbench({
         onToast(`Otomatis menandai ${parts.join(", ")} · bisa digeser & resize ✓`);
       }
     } catch {
-      onToast("Gagal memindai otomatis — gunakan seret manual.");
+      onToast("Gagal memindai otomatis, gunakan seret manual.");
     } finally {
       setAutoScanMode(null);
     }
@@ -383,7 +383,7 @@ export function Workbench({
       if (prep.straightened) steps.push(`luruskan ${Math.abs(prep.angleDeg)}°`);
       if (anchored) steps.push("pas OCR");
       const detail = steps.length > 0 ? ` (${steps.join(" + ")})` : "";
-      onToast(`${labelMap[tpl]}${detail} siap — klik kotak untuk geser/resize jika perlu ✓`);
+      onToast(`${labelMap[tpl]}${detail} siap · klik kotak untuk geser/resize jika perlu ✓`);
     } catch {
       onToast("Gagal menyiapkan template otomatis.");
     } finally {
@@ -1004,7 +1004,7 @@ export function Workbench({
               </div>
               {settingsOutdated && (
                 <p className="text-[11px] font-semibold text-[var(--warn)]">
-                  Format, kualitas, atau target ukuran berubah — terapkan sebelum mengunduh.
+                  Format, kualitas, atau target ukuran berubah. Terapkan sebelum mengunduh.
                 </p>
               )}
               {curVersion?.note && !settingsOutdated && (
@@ -1219,11 +1219,11 @@ export function Workbench({
                   id="smartCompressSuggestBtn"
                   onClick={() => {
                     onUpdateOptions({ targetSizeKB: 500, format: "image/webp" });
-                    onToast("Target < 500 KB (WebP) dipilih — klik Terapkan perubahan ✓");
+                    onToast("Target < 500 KB (WebP) dipilih. Klik Terapkan perubahan ✓");
                   }}
                   className="inline-flex h-8 items-center justify-between gap-2 rounded-lg border border-[var(--brand)]/30 bg-[var(--brand-soft)] px-2.5 text-[11px] font-bold text-[var(--brand)] hover:opacity-90"
                 >
-                  <span>File besar ({formatBytes(selected.file.size)}) — kompres ke &lt; 500 KB?</span>
+                  <span>File besar ({formatBytes(selected.file.size)}), kompres ke &lt; 500 KB?</span>
                   <span>Pilih</span>
                 </button>
               )}
@@ -1796,7 +1796,7 @@ export function Workbench({
                   <div className="rounded-lg bg-[var(--subtle)] p-2">
                     <span className="block text-[10px]">Resolusi</span>
                     <strong className="text-[var(--ink)] tabular-nums">
-                      {curInsp.dimensions ? `${curInsp.dimensions.width} × ${curInsp.dimensions.height}` : "—"}
+                      {curInsp.dimensions ? `${curInsp.dimensions.width} × ${curInsp.dimensions.height}` : "-"}
                     </strong>
                   </div>
                 </div>

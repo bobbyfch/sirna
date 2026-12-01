@@ -118,7 +118,7 @@ const FAQS = [
   },
   {
     q: "Apakah aman untuk e-KTP, bukti transfer, dan PDF lamaran?",
-    a: "Aman. Semua proses (auto-crop, OCR NIK, watermark verifikasi, hingga gabung PDF) berjalan 100% lokal di browser perangkatmu — 0 KB file pernah keluar atau diunggah ke server mana pun.",
+    a: "Aman. Semua proses (auto-crop, OCR NIK, watermark verifikasi, hingga gabung PDF) berjalan 100% lokal di browser perangkatmu, 0 KB file pernah keluar atau diunggah ke server mana pun.",
   },
   {
     q: "Format & kebutuhan apa saja yang didukung?",
@@ -260,7 +260,7 @@ export function HomeView({
             <span className="text-[var(--brand)]">Lebih banyak kendali.</span>
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-[15px] sm:text-[16.5px] leading-relaxed text-[var(--muted)]">
-            Bersihkan metadata &amp; C2PA, sensor e-KTP/bukti transfer otomatis, gabung &amp; watermark PDF, samarkan audio, hingga hapus pelacak link — 100% di perangkatmu.
+            Bersihkan metadata &amp; C2PA, sensor e-KTP/bukti transfer otomatis, gabung &amp; watermark PDF, samarkan audio, hingga hapus pelacak link. 100% di perangkatmu.
           </p>
 
           {localStats.filesCleaned > 0 && (
@@ -677,7 +677,7 @@ export function HomeView({
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
               <h2 className="text-[19px] font-extrabold tracking-[-0.03em]">Terakhir</h2>
-              <p className="text-xs text-[var(--muted)]">Hanya di perangkat ini — tidak diunggah ke mana pun.</p>
+              <p className="text-xs text-[var(--muted)]">Hanya di perangkat ini, tidak diunggah ke mana pun.</p>
             </div>
             {history.length > 0 && (
               <button
@@ -690,7 +690,7 @@ export function HomeView({
             )}
           </div>
           {history.length === 0 ? (
-            <p className="text-[13px] text-[var(--muted)]">Belum ada — hasil bersihmu akan muncul di sini.</p>
+            <p className="text-[13px] text-[var(--muted)]">Belum ada, hasil bersihmu akan muncul di sini.</p>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
               {history.map(h => (

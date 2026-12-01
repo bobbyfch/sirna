@@ -1,5 +1,28 @@
-# Sirna — situs publik, boleh diindeks
+# Sirna: situs publik, boleh diindeks oleh mesin pencari dan AI agent
+# AI Agent index: https://sirna.limaraya.com/llms.txt
+
 User-agent: *
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Applebot
 Allow: /
 
 Sitemap: https://sirna.limaraya.com/sitemap.xml

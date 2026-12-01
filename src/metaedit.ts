@@ -258,7 +258,7 @@ function parsePngFields(b: Uint8Array): MetaField[] {
       fields.push({ id: "png:tIME:" + timeIdx, group: "Waktu", label: "Waktu pembuatan (PNG)", value: "chunk tIME tersimpan di file", editable: false, deletable: true, kind: "png-chunk", chunkType: "tIME", chunkIndex: timeIdx });
       timeIdx++;
     } else if (type === "iCCP") {
-      fields.push({ id: "png:iCCP:" + iccpIdx, group: "XMP / IPTC", label: "Profil warna (ICC)", value: "chunk iCCP — deskripsinya bisa berisi teks", editable: false, deletable: true, kind: "png-chunk", chunkType: "iCCP", chunkIndex: iccpIdx });
+      fields.push({ id: "png:iCCP:" + iccpIdx, group: "XMP / IPTC", label: "Profil warna (ICC)", value: "chunk iCCP (deskripsinya bisa berisi teks)", editable: false, deletable: true, kind: "png-chunk", chunkType: "iCCP", chunkIndex: iccpIdx });
       iccpIdx++;
     }
     if (type === "IEND") break;
@@ -286,7 +286,7 @@ function parseWebpFields(b: Uint8Array): MetaField[] {
 export async function listEditableFields(blob: Blob, name: string, lastModified: number): Promise<MetaField[]> {
   const fields: MetaField[] = [
     { id: "file:name", group: "File", label: "Nama file", value: name, editable: false, deletable: false, kind: "file" },
-    { id: "file:type", group: "File", label: "Tipe", value: blob.type || "—", editable: false, deletable: false, kind: "file" },
+    { id: "file:type", group: "File", label: "Tipe", value: blob.type || "-", editable: false, deletable: false, kind: "file" },
     { id: "file:size", group: "File", label: "Ukuran", value: formatBytesLocal(blob.size), editable: false, deletable: false, kind: "file" },
     { id: "file:mtime", group: "File", label: "Terakhir diubah", value: new Date(lastModified).toLocaleString("id-ID"), editable: false, deletable: false, kind: "file" },
   ];
@@ -645,7 +645,7 @@ function renderPanel(): void {
       const delBtn = f.deletable
         ? '<button type="button" class="meta-del" data-del="' + esc(f.id) + '" aria-label="' + (deleted ? "Urungkan hapus field " : "Hapus field ") + esc(f.label) + '" title="' + (deleted ? "Urungkan hapus" : "Hapus field") + '">' + (deleted ? "↩" : "🗑") + '</button>'
         : "";
-      return '<div class="meta-row' + (deleted ? " is-deleted" : "") + '"><label class="meta-label">' + esc(f.label) + (deleted ? ' <span class="meta-will-del">— akan dihapus</span>' : "") + '</label>' + valueHtml + delBtn + '</div>';
+      return '<div class="meta-row' + (deleted ? " is-deleted" : "") + '"><label class="meta-label">' + esc(f.label) + (deleted ? ' <span class="meta-will-del">(akan dihapus)</span>' : "") + '</label>' + valueHtml + delBtn + '</div>';
     }).join("");
     return '<div class="meta-group"><h4 class="meta-group-title">' + esc(g) + '</h4>' + rows + '</div>';
   }).join("");
@@ -653,7 +653,7 @@ function renderPanel(): void {
     ? traceRowsHtml(st.traces, st.fileTrace) +
       '<button type="button" id="metaScrub" class="erase-btn primary meta-scrub">Hapus jejak</button>' +
       '<p class="meta-note">Menghapus EXIF, GPS, IPTC, XMP, teks PNG &amp; profil ICC dari file ini. Nama file tidak diubah.</p>'
-    : '<p class="meta-clean">Tidak ada jejak di dalam file — sudah bersih.' + (st.fileTrace ? " " + esc(st.fileTrace.detail) + "." : "") + '</p>';
+    : '<p class="meta-clean">Tidak ada jejak di dalam file, sudah bersih.' + (st.fileTrace ? " " + esc(st.fileTrace.detail) + "." : "") + '</p>';
   st.container.innerHTML =
     '<div class="meta-panel">' +
     '<div class="meta-sec"><h3 class="meta-sec-title">Jejak privasi</h3>' + tracesHtml + '</div>' +
@@ -661,7 +661,7 @@ function renderPanel(): void {
     '<div class="meta-actions">' +
     '<button type="button" id="metaApply" class="erase-btn primary"' + (st.draft.size === 0 || st.saving ? " disabled" : "") + '>Terapkan perubahan</button>' +
     '<button type="button" id="metaReset" class="erase-btn"' + (st.draft.size === 0 || st.saving ? " disabled" : "") + '>Urungkan perubahan</button>' +
-    '<p class="meta-note">Perubahan baru tersimpan sebagai versi Metadata setelah diterapkan — file aslimu tidak diubah.</p>' +
+    '<p class="meta-note">Perubahan baru tersimpan sebagai versi Metadata setelah diterapkan, file aslimu tidak diubah.</p>' +
     '<p id="metaStatus" class="meta-status" role="status"></p>' +
     '</div></div>';
   syncApplyState();
@@ -702,18 +702,18 @@ export async function applyMetaDraft(): Promise<boolean> {
     const edits = [...st.draft.values()];
     const { blob, skipped } = await applyFieldEdits(st.blob, edits, st.fields);
     const done = skipped.length
-      ? "Sebagian diterapkan — dilewati (terlalu panjang, hapus saja): " + skipped.join(", ") + "."
+      ? "Sebagian diterapkan, dilewati (terlalu panjang, hapus saja): " + skipped.join(", ") + "."
       : "Metadata diubah";
     await st.hooks.onReplace(blob, done);
     // Re-render panel dari blob baru (re-scan, bukan klaim).
     await openMetaFor(st.container, { name: st.name, blob, type: blob.type || st.type, lastModified: st.lastModified }, st.hooks, true);
     setStatus(skipped.length
-      ? "Perubahan diterapkan ✓ " + skipped.length + " field dilewati — nilainya lebih panjang dari aslinya, hapus field itu saja."
+      ? "Perubahan diterapkan ✓ " + skipped.length + " field dilewati (nilainya lebih panjang dari aslinya, hapus field itu saja)."
       : "Perubahan diterapkan ✓ Dicek ulang dari file baru.");
     return true;
   } catch (e) {
     const msg = String((e as Error).message || "Gagal").replace(/\.+$/, "");
-    setStatus("Gagal menerapkan: " + msg + ". Draft kamu tetap ada — perbaiki lalu coba lagi.");
+    setStatus("Gagal menerapkan: " + msg + ". Draft kamu tetap ada, perbaiki lalu coba lagi.");
     st.hooks.onToast("Gagal menerapkan metadata: " + msg + ".");
     return false;
   } finally {

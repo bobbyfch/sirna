@@ -7,25 +7,30 @@
 <script>
 (function(){var d=false;try{var t=localStorage.getItem("sirna-theme");if(t==="dark")d=true;else if(t!=="light")d=window.matchMedia("(prefers-color-scheme: dark)").matches;}catch(e){}if(d)document.documentElement.classList.add("dark");})();
 </script>
-<title>Sirna — Pembersih Metadata, Sensor e-KTP &amp; Privasi File 100% Lokal</title>
-<meta name="description" content="Bersihkan label AI, C2PA, GPS, dan metadata; sensor e-KTP, bukti transfer &amp; chat WA otomatis dengan watermark verifikasi; gabung &amp; bersihkan PDF/Office/Audio; serta hapus pelacak link — 100% lokal di browser, 0 KB diunggah.">
-<meta name="robots" content="index, follow, max-image-preview:large">
+<title>Sirna | Pembersih Metadata, Sensor e-KTP &amp; Privasi File 100% Lokal</title>
+<meta name="description" content="Bersihkan label AI, C2PA, GPS, dan metadata; sensor e-KTP, bukti transfer &amp; chat WA otomatis dengan auto-crop dan watermark verifikasi; gabung &amp; bersihkan PDF/Office/Audio; serta hapus pelacak link. 100% lokal di browser, 0 KB diunggah.">
+<meta name="keywords" content="hapus metadata foto, hapus exif gps, hapus c2pa ai, sensor ktp online lokal, watermark ktp verifikasi, blur bukti transfer, blur chat wa, gabung pdf tanpa upload, kompres foto sscasn cpns 200kb, hapus pelacak link ig tiktok, pembersih teks ai unicode">
+<meta name="author" content="Bobby Fajar Christian">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <link rel="canonical" href="https://sirna.limaraya.com/">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="Sirna AI Agent &amp; LLM Index">
+<link rel="sitemap" type="application/xml" href="/sitemap.xml">
 <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAF9F6">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E0E0D">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://sirna.limaraya.com/">
 <meta property="og:site_name" content="Sirna">
-<meta property="og:title" content="Sirna — Bersihkan Metadata, Sensor e-KTP &amp; Privasi File (100% Lokal)">
-<meta property="og:description" content="Hapus C2PA/GPS, sensor e-KTP, bukti transfer &amp; chat WA otomatis, gabung &amp; watermark PDF, samarkan audio, hingga hapus pelacak link — 0 KB diunggah.">
+<meta property="og:title" content="Sirna | Bersihkan Metadata, Sensor e-KTP &amp; Privasi File (100% Lokal)">
+<meta property="og:description" content="Hapus C2PA/GPS, sensor e-KTP, bukti transfer &amp; chat WA otomatis, gabung &amp; watermark PDF, samarkan audio, hingga hapus pelacak link. 0 KB diunggah.">
 <meta property="og:image" content="https://sirna.limaraya.com/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sirna, alat privasi file, sensor e-KTP, dan pembersih metadata 100% lokal di browser">
 <meta property="og:locale" content="id_ID">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Sirna — Bersihkan Metadata, Sensor e-KTP &amp; Privasi File (100% Lokal)">
-<meta name="twitter:description" content="Hapus C2PA/GPS, sensor e-KTP/bukti transfer/chat WA otomatis, gabung PDF lokal, hingga hapus pelacak link — 100% di browser tanpa upload.">
+<meta name="twitter:title" content="Sirna | Bersihkan Metadata, Sensor e-KTP &amp; Privasi File (100% Lokal)">
+<meta name="twitter:description" content="Hapus C2PA/GPS, sensor e-KTP/bukti transfer/chat WA otomatis, gabung PDF lokal, hingga hapus pelacak link. 100% di browser tanpa upload.">
 <meta name="twitter:image" content="https://sirna.limaraya.com/assets/og-image.png">
 <link rel="manifest" href="/assets/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -40,15 +45,91 @@
     {
       "@type": "WebApplication",
       "name": "Sirna",
+      "alternateName": "Sirna Privacy Toolkit",
       "url": "https://sirna.limaraya.com/",
       "applicationCategory": "UtilitiesApplication",
+      "applicationSubCategory": "Privacy & Document Redaction",
       "operatingSystem": "All",
+      "browserRequirements": "Requires a modern web browser with HTML5 Canvas and WebAssembly",
       "inLanguage": "id",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "IDR" },
-      "description": "Bersihkan label AI, C2PA, GPS, dan metadata; sensor e-KTP, bukti transfer & chat WA otomatis dengan auto-crop dan watermark verifikasi; gabung & bersihkan PDF/Office/Audio; serta hapus karakter AI dan pelacak link — 100% lokal di browser.",
+      "description": "Bersihkan label AI, C2PA, GPS, dan metadata; sensor e-KTP, bukti transfer & chat WA otomatis dengan auto-crop dan watermark verifikasi; gabung & bersihkan PDF/Office/Audio; serta hapus karakter AI dan pelacak link. 100% lokal di browser, 0 KB diunggah.",
+      "featureList": [
+        "Hapus EXIF, GPS, prompt AI, dan C2PA Content Credentials lokal (JPG, PNG, WebP, HEIC iPhone, MP4, MOV)",
+        "C2PA X-Ray membedakan kamera asli vs konten AI",
+        "Auto-Crop, Auto-Straighten, dan OCR template e-KTP, Kartu Bank, Resi Paket, Bukti Transfer, dan Chat WA",
+        "Watermark Verifikasi anti-penyalahgunaan (Verifikasi, Lamar Kerja, Bank, Sewa Kos, CPNS)",
+        "Deteksi lokal otomatis Wajah, QR Code, NIK/HP/Plat (OCR), dan Blur Latar Belakang",
+        "Smart Compress 1-klik untuk SSCASN/CPNS (< 200 KB), WA/Kampus (< 500 KB), dan Portal Kerja (< 1 MB)",
+        "Bersihkan metadata & anotasi PDF, tambah Watermark PDF, Ekspor Gambar ke PDF, dan Gabung PDF lokal",
+        "Pembersih metadata & komentar Office (DOCX, XLSX, PPTX) serta Audio (MP3, WAV, M4A) + samarkan suara",
+        "Pembersih karakter Unicode AI, sensor PII teks, dan penghapus parameter pelacak link (IG, TikTok, YouTube, Shopee, X)"
+      ],
       "image": "https://sirna.limaraya.com/assets/og-image.png",
-      "author": { "@type": "Person", "name": "Bobby Fajar Christian" }
+      "screenshot": "https://sirna.limaraya.com/assets/og-image.png",
+      "author": { "@type": "Person", "name": "Bobby Fajar Christian", "url": "https://limaraya.com/" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Kenapa sosmed bisa tahu fotoku dari AI?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ada 2 lapis deteksi di 2026: (1) metadata & wadah C2PA/EXIF tertanam yang bisa dihapus bersih oleh Sirna, dan (2) watermark piksel/gelombang seperti SynthID yang tertanam di sinyal media sehingga tidak dijamin hilang 100%."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Apakah aman untuk e-KTP, bukti transfer, dan PDF lamaran?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Aman. Semua proses (auto-crop, OCR NIK, watermark verifikasi, hingga gabung PDF) berjalan 100% lokal di browser perangkatmu, 0 KB file pernah keluar atau diunggah ke server mana pun."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Format & kebutuhan apa saja yang didukung Sirna?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Foto (JPG, PNG, WebP, HEIC iPhone), Video (MP4, MOV), Dokumen (bersihkan, gabung & watermark PDF, DOCX/XLSX/PPTX), Audio (MP3, WAV, M4A + samarkan suara), serta pembersih teks AI & pelacak link IG/TikTok/YT/Shopee."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "History tersimpan di mana?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Hanya di perangkat ini (IndexedDB browser, maks 20 file). Tidak diunggah ke mana pun dan bisa dihapus kapan saja."
+          }
+        }
+      ]
+    },
+    {
+      "@type": "HowTo",
+      "name": "Cara membersihkan metadata, menyensor e-KTP, atau menggabung PDF secara lokal di Sirna",
+      "step": [
+        {
+          "@type": "HowToStep",
+          "position": 1,
+          "name": "Pilih alat atau taruh file",
+          "text": "Pilih tab Bersihkan, Sensor, Dokumen & Audio, atau Teks & Link di beranda Sirna, lalu pilih atau seret file dari perangkatmu."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 2,
+          "name": "Pindai dan rapikan otomatis di browser",
+          "text": "Sirna otomatis memindai metadata/C2PA, merapikan & meluruskan dokumen fisik, menandai area sensitif, atau menggabung PDF tanpa mengunggah file ke server."
+        },
+        {
+          "@type": "HowToStep",
+          "position": 3,
+          "name": "Unduh, ekspor PDF, salin, atau bagikan",
+          "text": "Unduh hasil bersih, ekspor ke PDF bebas metadata, salin ke clipboard, atau bagikan langsung dari perangkatmu."
+        }
+      ]
     }
   ]
 }

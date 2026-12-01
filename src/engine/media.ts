@@ -189,5 +189,5 @@ export function buildPrivacyShareText(params: {
   if (params.bytesSaved > 0) {
     parts.push(`hemat ${formatBytes(params.bytesSaved)}`);
   }
-  return `Baru saja cek & bersihkan file pakai Sirna (${parts.join(" · ")}) — 100% lokal di browser, 0 KB diunggah. Coba cek filemu di https://sirna.limaraya.com/`;
+  return `Baru saja cek & bersihkan file pakai Sirna (${parts.join(" · ")}). 100% lokal di browser, 0 KB diunggah. Coba cek filemu di https://sirna.limaraya.com/`;
 }

@@ -339,7 +339,7 @@ export function App() {
     async (rawList: File[]) => {
       const valid = rawList.filter(isMediaFile);
       const skipped = rawList.length - valid.length;
-      if (skipped > 0) showToast(`${skipped} file dilewati — format tidak didukung.`);
+      if (skipped > 0) showToast(`${skipped} file dilewati (format tidak didukung).`);
       if (!valid.length) return;
 
       const sig = optionSignature(options);
@@ -935,7 +935,7 @@ export function App() {
     if (status === "shared") showToast("File bersih dibagikan ✓");
     else if (status === "unsupported") {
       downloadBlob(v.blob, filename);
-      showToast("Share langsung tidak didukung — file diunduh ✓");
+      showToast("Share langsung tidak didukung, file diunduh ✓");
     }
   }, [items, options.naming, selected, showToast]);
 

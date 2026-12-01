@@ -174,7 +174,7 @@ async function reencodeImage(
       );
       const note = hitTarget
         ? `Smart Compress: kualitas ${usedQ}% (target < ${targetSizeKB >= 1024 ? "1 MB" : `${targetSizeKB} KB`}).`
-        : `Resolusi besar — mencapai ukuran minimum pada kualitas ${usedQ}% tanpa mengubah dimensi.`;
+        : `Resolusi besar, mencapai ukuran minimum pada kualitas ${usedQ}% tanpa mengubah dimensi.`;
       return { blob: best, mime: compressMime, note };
     }
     const out = await encodeBitmap(bmp, targetMime, quality);
