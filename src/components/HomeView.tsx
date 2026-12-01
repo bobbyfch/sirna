@@ -78,7 +78,7 @@ const HOME_MODES: Array<{
     label: "Bersihkan",
     icon: Sparkles,
     title: "Taruh berkas di sini",
-    subtitle: "Hapus label AI, C2PA, GPS & metadata secara otomatis",
+    subtitle: "Hapus label AI, C2PA, GPS, metadata & kompres otomatis (SSCASN, WA, Kerja)",
     formats: "JPG · PNG · WebP · HEIC · MP4 · PDF · DOCX · MP3/WAV/M4A",
     cta: "Pilih File",
   },
@@ -86,17 +86,17 @@ const HOME_MODES: Array<{
     id: "redact",
     label: "Sensor",
     icon: EyeOff,
-    title: "Sensor wajah, NIK & plat nomor",
-    subtitle: "Blur, pixelate, atau hitamkan area sensitif lalu ekspor bersih",
-    formats: "JPG · PNG · WebP · HEIC",
-    cta: "Pilih Foto",
+    title: "Sensor e-KTP, bukti transfer & wajah",
+    subtitle: "Auto-crop & luruskan dokumen, deteksi wajah/QR/NIK otomatis + watermark verifikasi",
+    formats: "JPG · PNG · WebP · HEIC · Bisa ekspor ke PDF bersih",
+    cta: "Pilih Foto / Screenshot",
   },
   {
     id: "docs",
     label: "Dokumen & Audio",
     icon: FileText,
-    title: "Bersihkan PDF, Office & Audio",
-    subtitle: "Hapus nama penulis, XMP, properti perusahaan & tag ID3 lokal",
+    title: "Bersihkan, gabung & watermark PDF",
+    subtitle: "Hapus penulis/anotasi PDF & Office, gabung berkas lamaran jadi 1 PDF, atau samarkan suara",
     formats: "PDF · DOCX · XLSX · PPTX · MP3 · WAV · M4A",
     cta: "Pilih Dokumen / Audio",
   },
@@ -117,16 +117,16 @@ const FAQS = [
     a: "Ada 2 lapis deteksi di 2026: (1) metadata & wadah C2PA/EXIF tertanam yang bisa dihapus bersih oleh Sirna, dan (2) watermark piksel/gelombang seperti SynthID yang tertanam di sinyal media sehingga tidak dijamin hilang 100%.",
   },
   {
-    q: "Apakah file asliku aman dan pernah diunggah?",
-    a: "Aman. Hasilnya adalah file baru, file asli tidak diubah, dan 0 KB data pernah keluar dari browser perangkatmu — termasuk saat mengonversi HEIC atau membersihkan PDF/Office.",
+    q: "Apakah aman untuk e-KTP, bukti transfer, dan PDF lamaran?",
+    a: "Aman. Semua proses (auto-crop, OCR NIK, watermark verifikasi, hingga gabung PDF) berjalan 100% lokal di browser perangkatmu — 0 KB file pernah keluar atau diunggah ke server mana pun.",
   },
   {
-    q: "Format apa saja yang didukung?",
-    a: "Foto (JPG, PNG, WebP, HEIC/HEIF iPhone universal), Video (MP4, MOV), Dokumen (PDF, DOCX, XLSX, PPTX), Audio (MP3, WAV, M4A), serta pembersih karakter Unicode tak terlihat untuk teks.",
+    q: "Format & kebutuhan apa saja yang didukung?",
+    a: "Foto (JPG, PNG, WebP, HEIC iPhone), Video (MP4, MOV), Dokumen (bersihkan, gabung & watermark PDF, DOCX/XLSX/PPTX), Audio (MP3, WAV, M4A + samarkan suara), serta pembersih teks AI & pelacak link IG/TikTok/YT/Shopee.",
   },
   {
     q: "History tersimpan di mana?",
-    a: "Hanya di perangkat ini (IndexedDB browser, maks 20 foto). Tidak diunggah ke mana pun dan bisa dihapus kapan saja.",
+    a: "Hanya di perangkat ini (IndexedDB browser, maks 20 file). Tidak diunggah ke mana pun dan bisa dihapus kapan saja.",
   },
 ];
 
@@ -260,7 +260,7 @@ export function HomeView({
             <span className="text-[var(--brand)]">Lebih banyak kendali.</span>
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-[15px] sm:text-[16.5px] leading-relaxed text-[var(--muted)]">
-            Bersihkan metadata, C2PA, sensor area sensitif, dokumen, audio, atau teks — langsung di perangkatmu.
+            Bersihkan metadata &amp; C2PA, sensor e-KTP/bukti transfer otomatis, gabung &amp; watermark PDF, samarkan audio, hingga hapus pelacak link — 100% di perangkatmu.
           </p>
 
           {localStats.filesCleaned > 0 && (

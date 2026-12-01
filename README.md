@@ -6,7 +6,7 @@
 
 ### Lebih sedikit jejak. Lebih banyak kendali.
 
-Bersihkan label AI, lokasi GPS, metadata tersembunyi, sensor wajah/NIK, dokumen PDF & Office, audio, hingga teks — **100% langsung di browser perangkatmu**.
+Alat privasi harian serba-lokal: bersihkan label AI & GPS, sensor **e-KTP / bukti transfer / chat WA** otomatis dengan **auto-crop & watermark verifikasi**, **gabung & watermark PDF**, samarkan suara, hingga hapus pelacak link — **100% langsung di browser perangkatmu**.
 
 <p>
   <a href="https://sirna.limaraya.com/">
@@ -18,9 +18,9 @@ Bersihkan label AI, lokasi GPS, metadata tersembunyi, sensor wajah/NIK, dokumen 
 
 <p>
   <img src="https://img.shields.io/badge/Foto_%26_Video-JPG_·_PNG_·_WebP_·_HEIC_·_MP4-2C2B28?style=flat-square" alt="Foto dan Video" />
-  <img src="https://img.shields.io/badge/Dokumen-PDF_·_DOCX_·_XLSX_·_PPTX-2C2B28?style=flat-square" alt="Dokumen" />
-  <img src="https://img.shields.io/badge/Audio-MP3_·_WAV_·_M4A-2C2B28?style=flat-square" alt="Audio" />
-  <img src="https://img.shields.io/badge/Teks-Unicode_Cleaner-2C2B28?style=flat-square" alt="Teks" />
+  <img src="https://img.shields.io/badge/Sensor-e--KTP_·_Transfer_·_Chat_WA-2C2B28?style=flat-square" alt="Sensor" />
+  <img src="https://img.shields.io/badge/Dokumen-PDF_(Gabung_%26_Watermark)_·_Office-2C2B28?style=flat-square" alt="Dokumen" />
+  <img src="https://img.shields.io/badge/Audio_%26_Teks-MP3/WAV/M4A_·_Link_Cleaner-2C2B28?style=flat-square" alt="Audio dan Teks" />
 </p>
 
 <br />
@@ -35,62 +35,64 @@ Bersihkan label AI, lokasi GPS, metadata tersembunyi, sensor wajah/NIK, dokumen 
 
 ## Kenapa Sirna?
 
-Setiap kali kamu membagikan foto, dokumen, atau rekaman suara, sering kali ada informasi tersembunyi yang ikut terkirim: **koordinat GPS tempat foto diambil**, **prompt & label AI**, **nama penulis dan perusahaan di PDF/Word**, hingga **karakter tak terlihat di teks AI**.
+Setiap hari kita mengirim foto e-KTP untuk verifikasi, screenshot bukti transfer, chat WA, hingga berkas PDF lamaran kerja — dan tanpa sadar sering ikut membawa **koordinat GPS**, **prompt & label AI**, **nama penulis/perusahaan**, atau **parameter pelacak akun** di link yang kita bagikan.
 
-**Sirna** hadir agar kamu bisa memeriksa dan membersihkan semuanya dalam satu klik — tanpa daftar akun, tanpa menunggu unggahan, dan tanpa mengirim file ke server mana pun. Jika file memang sudah bersih, Sirna akan langsung memberi tahu tanpa memproses ulang atau menurunkan kualitasnya.
+**Sirna** menyelesaikan semuanya dalam satu tempat, langsung di browser perangkatmu — tanpa daftar akun, tanpa menunggu unggahan, dan tanpa mengirim dokumen sepenting KTP/CV ke server pihak ketiga. Jika file memang sudah bersih, Sirna langsung memberi tahu tanpa memproses ulang atau menurunkan kualitasnya.
 
 ---
 
 ## Fitur Utama
 
-### 1. Pembersih 1-Klik untuk Foto & Video
+### 1. Pembersih 1-Klik Foto & Video + Smart Compress Portal Indonesia
 - Menghapus **lokasi GPS**, informasi kamera, tanggal, **prompt AI**, dan wadah **Content Credentials (C2PA)** secara lokal.
-- **Dukungan HEIC/HEIF iPhone universal** — foto dari iPhone bisa langsung dibuka dan dibersihkan di Chrome, Edge, Firefox, maupun Safari.
-- **Otomatis lewati file yang sudah bersih** — jika tidak ditemukan label AI maupun metadata privasi, file aslimu tidak disentuh atau dikompres ulang.
+- **Dukungan HEIC/HEIF iPhone universal** di Chrome, Edge, Firefox, maupun Safari.
+- **Otomatis lewati file yang sudah bersih** — tidak menyentuh atau mengompres ulang file yang memang bebas metadata & label AI.
+- **Smart Compress 1-Klik** dengan patokan ukuran portal populer Indonesia: **`< 200 KB` (SSCASN / CPNS)**, **`< 500 KB` (WA / Kampus)**, dan **`< 1 MB` (Portal Kerja)**, plus tombol **Simpan jadi PDF** (0 metadata).
 
-### 2. Sensor Privasi Otomatis, Template e-KTP & Tuning Presisi
-- **Template cepat Indonesia (100% bisa digeser & di-resize)**: **e-KTP Indo** (NIK, TTL/Alamat, Tanda Tangan + **Watermark Verifikasi KTP** anti-penyalahgunaan), **Kartu Bank**, dan **Resi Paket**.
-- **Deteksi otomatis 1-klik (100% lokal di browser)**: **Auto-Wajah**, **Blur Latar Belakang**, **Auto-QR**, dan **Auto-NIK / HP (OCR)**.
-- **Tuning penuh di Canvas**: klik kotak mana saja (baik hasil otomatis maupun template) untuk **geser**, **ubah ukuran dari 4 sudut**, atur **slider intensitas Blur/Pixel**, ubah gaya (**Blur**, **Pixel**, **Hitam**, **Emoji** `🙈😎⭐🔒`), atau hapus satuan (`×` / `Del`).
+### 2. Sensor Privasi Otomatis: Auto-Crop, Luruskan & Template Indonesia
+- **1-Klik Pindai Otomatis**: mendeteksi **Wajah**, **QR Code**, serta **NIK, No. HP, Email & Plat Nomor (OCR)** sekaligus secara lokal, plus **Blur Latar Belakang** otomatis.
+- **Dokumen Fisik Pintar (`e-KTP`, `Kartu Bank`, `Resi Paket`)**: otomatis menjalankan **Auto-Crop & Auto-Straighten** (memotong margin & meluruskan foto miring) lalu mengepaskan kotak sensor langsung ke baris teks hasil OCR/QR.
+- **Screenshot HP Pintar (`Bukti Transfer`, `Chat WA / DM`)**: menjaga layar penuh tanpa terpotong, lalu otomatis menyensor **Nominal/Saldo, No. Rekening & Referensi** pada bukti transfer atau **header kontak & nomor HP** di chat WA.
+- **Watermark Verifikasi Anti-Penyalahgunaan**: preset 1-klik untuk **Verifikasi**, **Lamar Kerja**, **Bank**, **Sewa Kos**, & **CPNS** dengan pilihan ketebalan **Tipis / Sedang** dan pratinjau *live*.
+- **Tuning Penuh di Canvas**: semua kotak (otomatis, template, maupun manual) bebas **digeser**, **di-resize dari 4 sudut**, diatur **intensitas Blur/Pixel**, diganti gaya (**Blur**, **Pixel**, **Hitam**, **Emoji** `🙈😎⭐🔒`), atau dihapus satuan (`×` / `Del`).
 
 ### 3. C2PA X-Ray (Cek Asal-Usul File)
 - Membedakan secara jujur antara **tangkapan kamera asli** vs **konten buatan AI** atau hasil suntingan.
-- Menampilkan aplikasi penandatangan (mis. ChatGPT/OpenAI, Gemini/Imagen, Adobe Firefly, Leica, dll.) serta riwayat aksi edit yang tertanam di file.
+- Menampilkan penandatangan (*ChatGPT/OpenAI*, *Gemini/Imagen*, *Adobe Firefly*, *Leica*, dll.) dan riwayat aksi edit tertanam.
 
-### 4. Pembersih Dokumen & Audio
-- **PDF**: hapus *Author*, *Creator*, *Producer*, judul, tanggal, XMP, serta **hapus semua komentar/anotasi PDF** dalam 1 klik.
-- **Office (`DOCX`, `XLSX`, `PPTX`)**: bersihkan nama penulis, perusahaan, revisi, **komentar dokumen**, dan anonimkan nama penulis **Track Changes**.
-- **Audio (`MP3`, `WAV`, `M4A`)**: hapus tag ID3/C2PA tanpa mengurangi kualitas suara, plus tombol opsional **Samarkan Suara (anonim)** secara lokal via Web Audio.
+### 4. Dokumen PDF, Office & Audio Lokal (Tanpa Upload ke Server)
+- **PDF**: bersihkan *Author/Creator/Producer/XMP*, **hapus semua anotasi/komentar**, **tambah Watermark Verifikasi ke seluruh halaman PDF**, dan **Gabung beberapa PDF & gambar (mis. CV + KTP + Ijazah) jadi 1 PDF bersih** 100% di browser.
+- **Office (`DOCX`, `XLSX`, `PPTX`)**: hapus penulis, perusahaan, komentar dokumen, dan anonimkan nama penulis **Track Changes**.
+- **Audio (`MP3`, `WAV`, `M4A`)**: hapus tag ID3/C2PA tanpa menurunkan kualitas suara, plus fitur **Samarkan Suara (anonim)** dengan pilihan pitch (**Berat**, **Sedang**, **Tinggi**) via Web Audio.
 
-### 5. Smart Compress (Target Ukuran 1-Klik)
-- Pilih langsung target **`< 1 MB`**, **`< 500 KB`**, atau **`< 200 KB`** (dengan saran otomatis untuk foto besar) — Sirna otomatis mencari kualitas terbaik di bawah batas ukuran.
+### 5. Pembersih Teks AI, Sensor PII & Hapus Pelacak Link
+- Hapus karakter Unicode tak terlihat (*zero-width space*, spasi khusus, tag tersembunyi) dalam 1 klik.
+- **Hapus Pelacak Link Otomatis**: bersihkan parameter pelacak (`igsh`, `si`, `utm_*`, `fbclid`, `sp_atk`, `xptdk`, `extParam`, `s`/`t`) dari link Instagram, TikTok, YouTube, Shopee, Tokopedia, dan X tanpa merusak tautan aslinya.
+- **Auto-Sensor Teks Sensitif**: tutupi **NIK, No. HP, Email, NPWP, Plat Nomor, Kartu & API Key** sebelum menempelkan teks ke AI atau media sosial.
 
-### 6. Pembersih & Sensor Teks AI
-- Hapus karakter Unicode tak terlihat (*zero-width space*, spasi khusus, tag tersembunyi) sekaligus **Auto-Sensor NIK, No. HP, Email, NPWP, Kartu & API Key** sebelum ditempel ke ChatGPT/Claude atau dibagikan.
-
-### 7. Alat Pendukung & Bagikan Langsung
+### 6. Bagikan Langsung & Alat Pendukung
 - **Bagikan File Bersih Langsung** ke WhatsApp, Instagram, X, Telegram, atau AirDrop (Web Share API) + **Bagikan Ringkasan Privasi Anonim** (0% data pribadi).
-- **Edit Metadata** in-place, **Hapus Sparkle Gemini**, **Bandingkan Sebelum & Sesudah**, **Zoom 100%**, **Batch ZIP**, **File Contoh 1-Klik** (Foto, PDF, DOCX, Audio, & Teks), **Statistik Privasi Lokal**, & **History Lokal**.
+- **Edit Metadata**, **Hapus Sparkle Gemini**, **Bandingkan Sebelum & Sesudah**, **Zoom 100%**, **Batch ZIP**, **File Contoh 1-Klik**, **Statistik Privasi Lokal**, & **History Lokal**.
 
 ---
 
 ## Cara Pakai
 
-1. **Pilih alat** di beranda (*Bersihkan*, *Sensor*, *Dokumen & Audio*, atau *Teks AI*) — atau langsung taruh file apa saja.
-2. **Periksa hasilnya** — Sirna otomatis menampilkan apa saja yang ditemukan dan dibersihkan (atau memberi tahu jika file sudah bersih).
-3. **Unduh, Salin, atau Bagikan** — file aslimu tetap aman tidak berubah; hasil bersih tersimpan sebagai file baru.
+1. **Pilih alat** di beranda (*Bersihkan*, *Sensor*, *Dokumen & Audio*, atau *Teks & Link*) — atau langsung taruh file apa saja.
+2. **Biarkan Sirna bekerja otomatis** — file dipindai, dirapikan, dan disensor secara lokal; kamu tetap bebas menggeser atau menyetel detailnya.
+3. **Unduh, Ekspor PDF, Salin, atau Bagikan** — file aslimu tetap aman tidak berubah.
 
 ---
 
 ## Format yang Didukung
 
-| Kategori | Format |
+| Kategori | Format & Kemampuan |
 | --- | --- |
-| **Foto** | `JPG` · `PNG` · `WebP` · `HEIC` / `HEIF` (iPhone) · `AVIF` · `TIFF` |
+| **Foto** | `JPG` · `PNG` · `WebP` · `HEIC` / `HEIF` (iPhone) · `AVIF` · `TIFF` → bisa ekspor ke `PDF` bersih |
 | **Video** | `MP4` · `MOV` · `WebM` |
-| **Dokumen** | `PDF` · `DOCX` · `XLSX` · `PPTX` |
-| **Audio** | `MP3` · `WAV` · `M4A` |
-| **Teks** | Teks langsung (Unicode Cleaner + Auto-Sensor PII) |
+| **Dokumen** | `PDF` (bersihkan, gabung & watermark) · `DOCX` · `XLSX` · `PPTX` |
+| **Audio** | `MP3` · `WAV` · `M4A` (lossless clean + samarkan suara) |
+| **Teks & Link** | Pembersih Unicode AI · Auto-Sensor PII · Pembersih Pelacak URL |
 
 ---
 
