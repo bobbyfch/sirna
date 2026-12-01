@@ -64,6 +64,7 @@ import {
 import { detectOriginSummary } from "../engine/brands";
 import { redactSensitiveText } from "../engine/textclean";
 import { integrityOf } from "../inspection";
+import { LangToggle, useI18n } from "../i18n";
 import { BrandChip, BrandLogoMark, OriginCard } from "./BrandChip";
 import { MetadataHost } from "./MetadataHost";
 import { RedactionCanvas } from "./RedactionCanvas";
@@ -162,6 +163,7 @@ export function Workbench({
   onRestart,
   onToast,
 }: WorkbenchProps) {
+  const { isEn, t } = useI18n();
   const [comparing, setComparing] = useState(false);
   const [splitPct, setSplitPct] = useState(50);
   const [zoomed, setZoomed] = useState(false);
@@ -493,23 +495,23 @@ export function Workbench({
         >
           {(
             [
-              { id: "clean", label: "Bersihkan", icon: Sparkles, nonImgOk: true },
-              { id: "redact", label: "Sensor", icon: EyeOff, nonImgOk: false },
+              { id: "clean", label: t("Bersihkan", "Clean"), icon: Sparkles, nonImgOk: true },
+              { id: "redact", label: t("Sensor", "Redact"), icon: EyeOff, nonImgOk: false },
               { id: "meta", label: "Metadata", icon: SlidersHorizontal, nonImgOk: false },
               { id: "watermark", label: "Watermark", icon: Wand2, nonImgOk: false },
             ] as const
-          ).map(t => {
-            const Icon = t.icon;
-            const disabled = selected.kind !== "image" && !t.nonImgOk;
-            const active = activeTool === t.id;
+          ).map(tool => {
+            const Icon = tool.icon;
+            const disabled = selected.kind !== "image" && !tool.nonImgOk;
+            const active = activeTool === tool.id;
             return (
               <button
-                key={t.id}
+                key={tool.id}
                 type="button"
-                data-tool-switch={t.id}
+                data-tool-switch={tool.id}
                 disabled={disabled}
                 aria-pressed={active}
-                onClick={() => onSwitchTool(t.id)}
+                onClick={() => onSwitchTool(tool.id)}
                 className={`relative inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-1.5 sm:px-3 text-[11px] sm:text-xs font-bold transition-colors truncate ${
                   active ? "text-[var(--brand)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
                 }`}
@@ -523,30 +525,31 @@ export function Workbench({
                   />
                 )}
                 <Icon className="relative z-10 hidden sm:inline h-3.5 w-3.5 shrink-0" />
-                <span className="relative z-10 truncate">{t.label}</span>
+                <span className="relative z-10 truncate">{tool.label}</span>
               </button>
             );
           })}
         </div>
 
-        <nav className="order-2 lg:order-3 flex items-center gap-1.5 shrink-0" aria-label="Aksi editor">
+        <nav className="order-2 lg:order-3 flex items-center gap-1 sm:gap-1.5 shrink-0" aria-label={t("Aksi editor", "Editor actions")}>
+          <LangToggle compact />
           <button
             type="button"
             id="editorHistoryBtn"
             onClick={onOpenHistory}
-            aria-label="Lihat hasil terakhir"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 sm:px-3 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+            aria-label={t("Lihat hasil terakhir", "View recent files")}
+            className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-3 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
           >
             <History className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Terakhir</span>
+            <span className="hidden sm:inline">{t("Terakhir", "Recent")}</span>
           </button>
           <button
             type="button"
             id="editorThemeBtn"
             onClick={onToggleTheme}
-            aria-label={dark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
+            aria-label={dark ? t("Ganti ke mode terang", "Switch to light mode") : t("Ganti ke mode gelap", "Switch to dark mode")}
             aria-pressed={dark}
-            className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]"
+            className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]"
           >
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -554,8 +557,8 @@ export function Workbench({
             type="button"
             id="editorAddBtn"
             onClick={onAddFiles}
-            aria-label="Tambah file"
-            className="inline-flex h-9 items-center gap-1 rounded-full bg-[var(--ink)] px-3 text-xs font-bold text-[var(--bg)] hover:opacity-88"
+            aria-label={t("Tambah file", "Add files")}
+            className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full bg-[var(--ink)] px-2.5 sm:px-3 text-xs font-bold text-[var(--bg)] hover:opacity-88"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>File</span>
@@ -573,7 +576,7 @@ export function Workbench({
                 {selected.file.name}
               </strong>
               {items.length > 1 && (
-                <span className="shrink-0 text-xs font-semibold text-[var(--muted)]">
+                <span className="telemetry-mono shrink-0 text-xs font-semibold text-[var(--muted)]">
                   {selectedIndex + 1} / {items.length}
                 </span>
               )}
@@ -591,7 +594,7 @@ export function Workbench({
                       : "glass-pill text-[var(--ink)]"
                   }`}
                 >
-                  {comparing ? "Selesai bandingkan" : "Bandingkan"}
+                  {comparing ? t("Selesai bandingkan", "Done comparing") : t("Bandingkan", "Compare")}
                 </button>
               )}
               {selected.kind === "image" && activeTool !== "redact" && (
@@ -1092,7 +1095,7 @@ export function Workbench({
                 className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--clean)]"
               >
                 <Check className="h-3.5 w-3.5" />
-                Sudah bersih · Aman dibagikan
+                {t("Sudah bersih · Aman dibagikan", "Already clean · Safe to share")}
               </span>
             ) : isOriginal ? (
               <span
@@ -1105,28 +1108,28 @@ export function Workbench({
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {selected.aiVerdict === "ai-detected"
                   ? originSummary?.kind === "ai"
-                    ? `Versi asli · Dari ${originSummary.displayName}`
-                    : "Versi asli · Terdeteksi jejak AI"
+                    ? t(`Versi asli · Dari ${originSummary.displayName}`, `Original · From ${originSummary.displayName}`)
+                    : t("Versi asli · Terdeteksi jejak AI", "Original · AI trace detected")
                   : selected.aiVerdict === "camera-c2pa"
-                    ? "Versi asli · Foto kamera asli (C2PA)"
-                    : "Versi asli · Ada info kamera & metadata"}
+                    ? t("Versi asli · Foto kamera asli (C2PA)", "Original · Verified camera photo (C2PA)")
+                    : t("Versi asli · Ada info kamera & metadata", "Original · Camera info & metadata found")}
               </span>
             ) : curScan?.hasAI ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warn-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--warn)]">
                 <AlertTriangle className="h-3.5 w-3.5" />
-                Masih ada penanda AI
+                {t("Masih ada penanda AI", "AI markers remain")}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--clean)]">
                 <Check className="h-3.5 w-3.5" />
                 {selected.aiVerdict === "ai-detected"
                   ? originSummary?.kind === "ai"
-                    ? `Jejak ${originSummary.displayName} dibersihkan`
-                    : "Jejak AI dibersihkan"
-                  : "Aman dibagikan · 0 jejak tersisa"}
+                    ? t(`Jejak ${originSummary.displayName} dibersihkan`, `${originSummary.displayName} traces removed`)
+                    : t("Jejak AI dibersihkan", "AI traces removed")
+                  : t("Aman dibagikan · 0 jejak tersisa", "Safe to share · 0 traces left")}
               </span>
             )}
-            <span className="text-xs font-semibold tabular-nums text-[var(--muted)]">
+            <span className="telemetry-mono text-xs font-semibold text-[var(--muted)]">
               {formatBytes(curVersion ? curVersion.blob.size : selected.file.size)}
             </span>
           </div>
@@ -1144,9 +1147,11 @@ export function Workbench({
               className="grid grid-cols-3 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--bg)]"
             >
               <div className="border-r border-[var(--line)] px-2.5 py-2">
-                <span className="block text-[10px] font-semibold text-[var(--muted)]">Skor Privasi</span>
+                <span className="block text-[10px] font-semibold text-[var(--muted)]">
+                  {t("Skor Privasi", "Privacy Score")}
+                </span>
                 <strong
-                  className={`text-[13px] font-extrabold tabular-nums ${
+                  className={`telemetry-mono text-[13px] font-extrabold ${
                     scoreAfter >= 85 ? "text-[var(--clean)]" : "text-[var(--brand)]"
                   }`}
                 >
@@ -1154,12 +1159,18 @@ export function Workbench({
                 </strong>
               </div>
               <div className="border-r border-[var(--line)] px-2.5 py-2">
-                <span className="block text-[10px] font-semibold text-[var(--muted)]">Jejak Dihapus</span>
-                <strong className="text-[13px] font-extrabold tabular-nums">{removedCount} jejak</strong>
+                <span className="block text-[10px] font-semibold text-[var(--muted)]">
+                  {t("Jejak Dihapus", "Traces Removed")}
+                </span>
+                <strong className="telemetry-mono text-[13px] font-extrabold">
+                  {removedCount} {t("jejak", "traces")}
+                </strong>
               </div>
               <div className="px-2.5 py-2">
-                <span className="block text-[10px] font-semibold text-[var(--muted)]">Ukuran File</span>
-                <strong className="text-[13px] font-extrabold tabular-nums">
+                <span className="block text-[10px] font-semibold text-[var(--muted)]">
+                  {t("Ukuran File", "File Size")}
+                </span>
+                <strong className="telemetry-mono text-[13px] font-extrabold">
                   {bytesSaved > 0 ? `−${formatBytes(bytesSaved)}` : formatBytes(curVersion?.blob.size ?? selected.file.size)}
                 </strong>
               </div>
@@ -1181,12 +1192,16 @@ export function Workbench({
                 {settingsOutdated ? (
                   <>
                     <Sparkle weight="duotone" className="h-[18px] w-[18px] shrink-0" />
-                    <span>Terapkan perubahan</span>
+                    <span>{t("Terapkan perubahan", "Apply changes")}</span>
                   </>
                 ) : (
                   <>
                     <DownloadSimple weight="duotone" className="h-[18px] w-[18px] shrink-0" />
-                    <span>{downloadableCount >= 2 ? `Unduh semua (${downloadableCount} file)` : "Unduh hasil"}</span>
+                    <span>
+                      {downloadableCount >= 2
+                        ? t(`Unduh semua (${downloadableCount} file)`, `Download all (${downloadableCount} files)`)
+                        : t("Unduh hasil", "Download clean file")}
+                    </span>
                   </>
                 )}
               </button>
@@ -1198,12 +1213,12 @@ export function Workbench({
                       type="button"
                       id="shareFileBtn"
                       onClick={onShareFile}
-                      title="Bagikan file bersih langsung ke WhatsApp, IG, X, atau AirDrop"
-                      aria-label="Bagikan file bersih"
+                      title={t("Bagikan file bersih langsung ke WhatsApp, IG, X, atau AirDrop", "Share clean file directly to WhatsApp, IG, X, or AirDrop")}
+                      aria-label={t("Bagikan file bersih", "Share clean file")}
                       className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
                     >
                       <ShareNetwork weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
-                      <span>Bagikan</span>
+                      <span>{t("Bagikan", "Share")}</span>
                     </button>
                   )}
                   {canCopy && (
@@ -1211,12 +1226,12 @@ export function Workbench({
                       type="button"
                       id="copyResultBtn"
                       onClick={onCopyResult}
-                      title="Salin gambar bersih (⌘C)"
-                      aria-label="Salin gambar bersih ke clipboard"
+                      title={t("Salin gambar bersih (⌘C)", "Copy clean image (⌘C)")}
+                      aria-label={t("Salin gambar bersih ke clipboard", "Copy clean image to clipboard")}
                       className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
                     >
                       <CopySimple weight="duotone" className="h-4 w-4 shrink-0 text-[var(--ink)]" />
-                      <span>Salin</span>
+                      <span>{t("Salin", "Copy")}</span>
                     </button>
                   )}
                   {selected.kind === "image" && (
@@ -1427,7 +1442,7 @@ export function Workbench({
                   {(
                     [
                       { id: "label", label: "Label" },
-                      { id: "privacy", label: "Privasi" },
+                      { id: "privacy", label: t("Privasi", "Privacy") },
                       { id: "deep", label: "Deep" },
                     ] as const
                   ).map(p => (
@@ -1457,10 +1472,19 @@ export function Workbench({
                 </div>
                 <p className="px-0.5 text-[11px] leading-snug text-[var(--muted)]">
                   {options.profile === "label"
-                    ? "Hapus label AI & C2PA saja, piksel foto asli 100% utuh."
+                    ? t(
+                        "Hapus label AI & C2PA saja, piksel foto asli 100% utuh.",
+                        "Strip AI labels & C2PA only, keeping original pixels 100% untouched.",
+                      )
                     : options.profile === "privacy"
-                      ? "Hapus lokasi GPS, info kamera & label AI tanpa mengurangi ketajaman."
-                      : "Simpan ulang piksel dari nol agar benar-benar bersih dari semua jejak tersembunyi."}
+                      ? t(
+                          "Hapus lokasi GPS, info kamera & label AI tanpa mengurangi ketajaman.",
+                          "Remove GPS location, camera info & AI labels with zero quality loss.",
+                        )
+                      : t(
+                          "Simpan ulang piksel dari nol agar benar-benar bersih dari semua jejak tersembunyi.",
+                          "Re-encode pixels from scratch to wipe every hidden container trace.",
+                        )}
                 </p>
               </div>
 
@@ -2110,16 +2134,19 @@ export function Workbench({
                 <BrandLogoMark logo={{ file: "gemini.png", mode: "pad" }} size="lg" />
                 <div className="min-w-0">
                   <strong className="block text-[12.5px] font-extrabold text-[var(--ink)]">
-                    Hapus Bintang Google Gemini
+                    {t("Hapus Bintang Google Gemini", "Remove Google Gemini Sparkle")}
                   </strong>
                   <span className="block text-[11px] text-[var(--muted)]">
-                    Pulihkan warna asli di pojok gambar secara otomatis
+                    {t("Pulihkan warna asli di pojok gambar secara otomatis", "Restore original corner pixels automatically")}
                   </span>
                 </div>
               </div>
               <p className="text-[11.5px] leading-relaxed text-[var(--muted)]">
                 {selected.watermarkNote ||
-                  "Sirna mendeteksi ikon bintang kecil di sudut foto buatan Google Gemini dan memulihkan piksel aslinya tanpa perlu coret manual."}
+                  t(
+                    "Sirna mendeteksi ikon bintang kecil di sudut foto buatan Google Gemini dan memulihkan piksel aslinya tanpa perlu coret manual.",
+                    "Sirna detects the corner sparkle on Google Gemini images and mathematically restores the original background pixels with no manual painting.",
+                  )}
               </p>
               <button
                 type="button"
@@ -2128,7 +2155,9 @@ export function Workbench({
                 className="btn-action-tile inline-flex h-9 items-center justify-center gap-1.5 rounded-xl text-xs font-bold"
               >
                 <Wand2 className="h-3.5 w-3.5 text-[var(--brand)]" />
-                {watermarkRunning ? "Memindai ikon Gemini…" : "Pindai & hapus bintang Gemini"}
+                {watermarkRunning
+                  ? t("Memindai ikon Gemini…", "Scanning Gemini sparkle…")
+                  : t("Pindai & hapus bintang Gemini", "Scan & remove Gemini sparkle")}
               </button>
             </div>
           )}
@@ -2141,15 +2170,17 @@ export function Workbench({
               className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--subtle)] text-xs font-bold text-[var(--ink)]"
             >
               <Film className="h-3.5 w-3.5" />
-              Tambah video dari galeri
+              {t("Tambah video dari galeri", "Add video from gallery")}
             </button>
           )}
 
           {/* Collapsible Technical X-Ray (C2PA X-Ray + 2-Layer 2026 Honesty Note) */}
           <details id="inspectorDisclosure" className="group border-b border-[var(--line)] pb-2.5">
             <summary className="flex h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold">
-              <span>Rincian teknis file</span>
-              <span className="text-[11px] font-medium text-[var(--muted)]">Asal C2PA &amp; metadata</span>
+              <span>{t("Rincian teknis file", "Technical file details")}</span>
+              <span className="text-[11px] font-medium text-[var(--muted)]">
+                {t("Asal C2PA & metadata", "C2PA origin & metadata")}
+              </span>
             </summary>
             {curInsp ? (
               <div className="mt-2 flex flex-col gap-2.5 text-[11.5px] text-[var(--muted)]">

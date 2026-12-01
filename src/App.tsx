@@ -3,6 +3,7 @@ import { MotionConfig } from "motion/react";
 import { Toaster, toast } from "sonner";
 import { HomeView } from "./components/HomeView";
 import { Workbench } from "./components/Workbench";
+import { I18nProvider } from "./i18n";
 import { scanMediaBlob } from "./engine/brands";
 import { celebratePrivacyWin } from "./engine/celebrate";
 import { cleanImageBlob, cleanVideoBlob, type CleanProfile } from "./engine/cleaner";
@@ -1296,6 +1297,7 @@ export function App() {
     homeMode === "redact" ? ACCEPT_IMAGES : homeMode === "docs" ? ACCEPT_DOCS_AUDIO : ACCEPT_ALL;
 
   return (
+    <I18nProvider>
     <MotionConfig reducedMotion="user">
       {activeTool && selected ? (
         <Workbench
@@ -1458,5 +1460,6 @@ export function App() {
         }}
       />
     </MotionConfig>
+    </I18nProvider>
   );
 }

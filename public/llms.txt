@@ -15,7 +15,8 @@
 
 ## Primary Links
 
-- Web App: https://sirna.limaraya.com/
+- Web App (Indonesian / Default): https://sirna.limaraya.com/
+- Web App (English / Global): https://sirna.limaraya.com/?lang=en
 - Full AI Reference: https://sirna.limaraya.com/llms-full.txt
 - Source Code (GitHub): https://github.com/bobbyfch/sirna
 - Author: Bobby Fajar Christian (https://limaraya.com/)

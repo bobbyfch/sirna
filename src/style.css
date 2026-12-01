@@ -9,13 +9,14 @@
 }
 
 :root {
-  --bg: #FAF9F6;
+  /* Limaraya Stealth (Limaraya Vermilion × Nothing OS Monochrome Ceramic) */
+  --bg: #F4F4F6;
   --surface: #FFFFFF;
-  --subtle: #F2EFE9;
-  --matte: #EFECE4;
-  --ink: #141413;
-  --muted: #63605A;
-  --line: #E6E2D9;
+  --subtle: #ECECF0;
+  --matte: #E8E8ED;
+  --ink: #0B0B0D;
+  --muted: #62626B;
+  --line: #E2E2E8;
   --brand: #E8452C;
   --brand-soft: #FEF0ED;
   --clean: #158059;
@@ -25,38 +26,39 @@
   --danger: #DC2626;
   --danger-soft: #FEF2F2;
   /* Liquid Glass WWDC 2026 semantic tokens */
-  --glass: rgba(252, 251, 248, 0.72);
-  --glass-elevated: rgba(255, 255, 255, 0.78);
-  --glass-border: rgba(20, 20, 19, 0.10);
-  --glass-specular: rgba(255, 255, 255, 0.92);
-  --glass-shadow: 0 10px 30px -16px rgba(20, 20, 19, 0.22), 0 1px 2px rgba(20, 20, 19, 0.06);
+  --glass: rgba(247, 247, 249, 0.74);
+  --glass-elevated: rgba(255, 255, 255, 0.80);
+  --glass-border: rgba(11, 11, 13, 0.10);
+  --glass-specular: rgba(255, 255, 255, 0.94);
+  --glass-shadow: 0 10px 30px -16px rgba(11, 11, 13, 0.20), 0 1px 2px rgba(11, 11, 13, 0.06);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-tactile: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: light;
 }
 
 html.dark {
-  --bg: #0E0E0D;
-  --surface: #171716;
-  --subtle: #22211F;
-  --matte: #090908;
-  --ink: #F7F5F0;
-  --muted: #9F9B93;
-  --line: #2C2B28;
-  --brand: #FF6347;
-  --brand-soft: rgba(255, 99, 71, .14);
+  /* True OLED Obsidian + Limaraya Signal Vermilion */
+  --bg: #08080A;
+  --surface: #121215;
+  --subtle: #1B1B20;
+  --matte: #050506;
+  --ink: #F5F5F7;
+  --muted: #9898A4;
+  --line: #25252C;
+  --brand: #FF5B40;
+  --brand-soft: rgba(255, 91, 64, 0.14);
   --clean: #34D399;
-  --clean-soft: rgba(52, 211, 153, .14);
+  --clean-soft: rgba(52, 211, 153, 0.14);
   --warn: #FB923C;
-  --warn-soft: rgba(251, 146, 60, .14);
+  --warn-soft: rgba(251, 146, 60, 0.14);
   --danger: #F87171;
-  --danger-soft: rgba(248, 113, 113, .14);
+  --danger-soft: rgba(248, 113, 113, 0.14);
   /* Liquid Glass WWDC 2026 dark tokens */
-  --glass: rgba(24, 24, 22, 0.72);
-  --glass-elevated: rgba(34, 33, 30, 0.78);
-  --glass-border: rgba(247, 245, 240, 0.14);
-  --glass-specular: rgba(255, 255, 255, 0.22);
-  --glass-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.72), 0 1px 2px rgba(0, 0, 0, 0.45);
+  --glass: rgba(18, 18, 21, 0.74);
+  --glass-elevated: rgba(27, 27, 32, 0.80);
+  --glass-border: rgba(245, 245, 247, 0.12);
+  --glass-specular: rgba(255, 255, 255, 0.20);
+  --glass-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.78), 0 1px 2px rgba(0, 0, 0, 0.50);
   color-scheme: dark;
 }
 
@@ -100,8 +102,29 @@ html.dark {
 
 .darkroom-matte {
   background-color: var(--matte);
-  background-image: radial-gradient(color-mix(in srgb, var(--ink) 10%, transparent) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 12%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.dot-matrix-surface {
+  background-color: var(--surface);
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 8%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.telemetry-mono {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+@keyframes localPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.48; transform: scale(0.84); }
+}
+
+.local-pulse {
+  animation: localPulse 2.4s ease-in-out infinite;
 }
 
 /* Liquid Glass (WWDC 2026) — purposeful navigation & floating control chrome only (no glass-on-glass) */
@@ -263,7 +286,7 @@ html.dark .btn-save-primary {
 .erase-btn.primary { background: var(--ink); color: var(--bg); border-color: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
-  body, button, .scan-beam-bar, .motion-view, .motion-media, .motion-toast, details[open] > *:not(summary) {
+  body, button, .scan-beam-bar, .local-pulse, .motion-view, .motion-media, .motion-toast, details[open] > *:not(summary) {
     animation: none !important;
     transition: none !important;
   }

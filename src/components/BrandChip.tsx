@@ -1,5 +1,6 @@
 import { CheckCircle, WarningCircle } from "@phosphor-icons/react";
 import { LABEL_LOGOS, type BrandLogo, type OriginSummary } from "../engine/brands";
+import { useI18n } from "../i18n";
 
 interface BrandLogoMarkProps {
   logo: BrandLogo;
@@ -143,6 +144,13 @@ interface OriginCardProps {
 }
 
 export function OriginCard({ origin, removed }: OriginCardProps) {
+  const { isEn, t } = useI18n();
+  const headline = isEn
+    ? origin.kind === "camera"
+      ? `Shot with ${origin.displayName}`
+      : `Made with ${origin.displayName}`
+    : origin.headline;
+
   return (
     <div
       id="originCard"
@@ -153,7 +161,7 @@ export function OriginCard({ origin, removed }: OriginCardProps) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <strong className="truncate text-[12.5px] font-extrabold tracking-tight text-[var(--ink)]">
-              {origin.headline}
+              {headline}
             </strong>
             <span
               className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
@@ -167,18 +175,18 @@ export function OriginCard({ origin, removed }: OriginCardProps) {
               {removed ? (
                 <>
                   <CheckCircle weight="duotone" className="h-3 w-3" />
-                  Dihapus
+                  {t("Dihapus", "Removed")}
                 </>
               ) : (
                 <>
                   <WarningCircle weight="duotone" className="h-3 w-3" />
-                  Terdeteksi
+                  {t("Terdeteksi", "Detected")}
                 </>
               )}
             </span>
           </div>
           {origin.subtitle && (
-            <p className="truncate text-[11px] font-medium text-[var(--muted)]">
+            <p className="telemetry-mono truncate text-[10.5px] font-medium text-[var(--muted)]">
               {origin.subtitle}
             </p>
           )}
@@ -188,7 +196,7 @@ export function OriginCard({ origin, removed }: OriginCardProps) {
       {origin.techTraces.length > 0 && (
         <div className="flex flex-wrap items-center gap-1 border-t border-[var(--line)] pt-2">
           <span className="mr-0.5 text-[10px] font-semibold text-[var(--muted)]">
-            {removed ? "Jejak dihapus" : "Penanda"}
+            {removed ? t("Jejak dihapus", "Traces removed") : t("Penanda", "Markers")}
           </span>
           {origin.techTraces.slice(0, 4).map(lbl => (
             <BrandChip key={lbl} label={lbl} removed={removed} />

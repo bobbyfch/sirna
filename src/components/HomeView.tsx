@@ -29,6 +29,7 @@ import type { HistoryEntry } from "../history";
 import { formatBytes } from "../engine/media";
 import type { LocalPrivacyStats } from "../engine/stats";
 import { cleanInvisibleText, redactSensitiveText, stripTrackingUrls } from "../engine/textclean";
+import { LangToggle, useI18n } from "../i18n";
 import type { HomeMode } from "../types";
 
 interface HomeViewProps {
@@ -71,66 +72,99 @@ const SAMPLES = [
 const HOME_MODES: Array<{
   id: HomeMode;
   label: string;
+  labelEn: string;
   icon: typeof Sparkle;
   title: string;
+  titleEn: string;
   subtitle: string;
+  subtitleEn: string;
   formats: string;
+  formatsEn: string;
   cta: string;
+  ctaEn: string;
 }> = [
   {
     id: "all",
     label: "Bersihkan",
+    labelEn: "Clean",
     icon: Sparkle,
     title: "Taruh berkas di sini",
+    titleEn: "Drop files here",
     subtitle: "Hapus label AI, C2PA, GPS, metadata & kompres otomatis (SSCASN, WA, Kerja)",
+    subtitleEn: "Strip AI labels, C2PA, GPS & metadata or smart-compress under any size limit",
     formats: "JPG · PNG · WebP · HEIC · MP4 · PDF · DOCX · MP3/WAV/M4A",
+    formatsEn: "JPG · PNG · WebP · HEIC · MP4 · PDF · DOCX · MP3/WAV/M4A",
     cta: "Pilih File",
+    ctaEn: "Choose Files",
   },
   {
     id: "redact",
     label: "Sensor",
+    labelEn: "Redact",
     icon: EyeSlash,
     title: "Sensor e-KTP, bukti transfer & wajah",
+    titleEn: "Redact ID cards, receipts & faces",
     subtitle: "Auto-crop & luruskan dokumen, deteksi wajah/QR/NIK otomatis + watermark verifikasi",
+    subtitleEn: "Auto-crop & straighten documents, auto-detect faces/QR/PII + verification watermark",
     formats: "JPG · PNG · WebP · HEIC · Bisa ekspor ke PDF bersih",
+    formatsEn: "JPG · PNG · WebP · HEIC · Export directly to clean PDF",
     cta: "Pilih Foto / Screenshot",
+    ctaEn: "Choose Photo / Screenshot",
   },
   {
     id: "docs",
     label: "Dokumen & Audio",
+    labelEn: "Docs & Audio",
     icon: FilePdf,
     title: "Bersihkan, gabung & watermark PDF",
+    titleEn: "Clean, merge, sign & watermark PDF",
     subtitle: "Hapus penulis/anotasi PDF & Office, gabung berkas lamaran jadi 1 PDF, atau samarkan suara",
+    subtitleEn: "Strip author & annotations from PDF/Office, merge/split/sign PDFs, or disguise voice",
     formats: "PDF · DOCX · XLSX · PPTX · MP3 · WAV · M4A",
+    formatsEn: "PDF · DOCX · XLSX · PPTX · MP3 · WAV · M4A",
     cta: "Pilih Dokumen / Audio",
+    ctaEn: "Choose Document / Audio",
   },
   {
     id: "text",
     label: "Teks & Link",
+    labelEn: "Text & Links",
     icon: TextAa,
     title: "Bersihkan teks AI & link pelacak",
+    titleEn: "Clean AI text & tracking links",
     subtitle: "Hapus karakter tak terlihat, sensor NIK/HP/plat & buang parameter pelacak IG/TikTok/YT/Shopee",
+    subtitleEn: "Remove invisible Unicode watermarks, mask PII & strip UTM/igsh/fbclid trackers",
     formats: "100% lokal di browser · 0 KB diunggah",
+    formatsEn: "100% browser-local · 0 KB uploaded",
     cta: "Bersihkan & Salin",
+    ctaEn: "Clean & Copy",
   },
 ];
 
 const FAQS = [
   {
     q: "Kenapa sosmed bisa tahu fotoku dari AI?",
+    qEn: "How do social platforms detect AI-generated images?",
     a: "Ada 2 lapis deteksi di 2026: (1) metadata & wadah C2PA/EXIF tertanam yang bisa dihapus bersih oleh Sirna, dan (2) watermark piksel/gelombang seperti SynthID yang tertanam di sinyal media sehingga tidak dijamin hilang 100%.",
+    aEn: "There are 2 detection layers in 2026: (1) embedded metadata & C2PA/EXIF containers which Sirna removes cleanly, and (2) pixel/audio watermarks like SynthID baked into the signal itself, which no metadata stripper can guarantee 100% removal of.",
   },
   {
     q: "Apakah aman untuk e-KTP, bukti transfer, dan PDF lamaran?",
+    qEn: "Is it safe for ID cards, bank receipts, and private PDFs?",
     a: "Aman. Semua proses (auto-crop, OCR NIK, watermark verifikasi, hingga gabung PDF) berjalan 100% lokal di browser perangkatmu, 0 KB file pernah keluar atau diunggah ke server mana pun.",
+    aEn: "Yes. Every operation (auto-crop, OCR PII redaction, verification watermarks, PDF merge/sign) runs 100% locally in your browser. 0 KB of your files ever leave your device.",
   },
   {
     q: "Format & kebutuhan apa saja yang didukung?",
+    qEn: "Which formats and privacy workflows are supported?",
     a: "Foto (JPG, PNG, WebP, HEIC iPhone), Video (MP4, MOV), Dokumen (bersihkan, gabung & watermark PDF, DOCX/XLSX/PPTX), Audio (MP3, WAV, M4A + samarkan suara), serta pembersih teks AI & pelacak link IG/TikTok/YT/Shopee.",
+    aEn: "Photos (JPG, PNG, WebP, iPhone HEIC), Videos (MP4, MOV), Documents (clean, merge, split, e-sign & watermark PDF; DOCX/XLSX/PPTX), Audio (MP3, WAV, M4A + voice anonymizer), plus AI text & URL tracker cleaner.",
   },
   {
     q: "History tersimpan di mana?",
+    qEn: "Where is my recent history stored?",
     a: "Hanya di perangkat ini (IndexedDB browser, maks 20 file). Tidak diunggah ke mana pun dan bisa dihapus kapan saja.",
+    aEn: "Only on this device (browser IndexedDB, up to 20 files). Never synced or uploaded anywhere, and clearable anytime.",
   },
 ];
 
@@ -177,6 +211,7 @@ export function HomeView({
   isTouch,
   canPickFolder,
 }: HomeViewProps) {
+  const { isEn, t } = useI18n();
   const [dragging, setDragging] = useState(false);
   const [rawText, setRawText] = useState("");
   const [copiedText, setCopiedText] = useState(false);
@@ -204,24 +239,32 @@ export function HomeView({
     setRawText(url.cleaned);
     const invTotal = inv.removedCount + inv.normalizedSpaces;
     const parts: string[] = [];
-    if (invTotal > 0) parts.push(`${invTotal} karakter tersembunyi`);
-    if (url.paramsRemoved > 0) parts.push(`${url.paramsRemoved} pelacak link`);
+    if (invTotal > 0) parts.push(t(`${invTotal} karakter tersembunyi`, `${invTotal} hidden chars`));
+    if (url.paramsRemoved > 0) parts.push(t(`${url.paramsRemoved} pelacak link`, `${url.paramsRemoved} link trackers`));
     try {
       await navigator.clipboard.writeText(url.cleaned);
       setCopiedText(true);
       setTimeout(() => setCopiedText(false), 1800);
-      onToast(parts.length > 0 ? `${parts.join(" & ")} dibersihkan & disalin ✓` : "Teks & link sudah bersih & disalin ✓");
+      onToast(
+        parts.length > 0
+          ? t(`${parts.join(" & ")} dibersihkan & disalin ✓`, `${parts.join(" & ")} cleaned & copied ✓`)
+          : t("Teks & link sudah bersih & disalin ✓", "Text & links already clean & copied ✓"),
+      );
     } catch {
-      onToast(parts.length > 0 ? `${parts.join(" & ")} dibersihkan ✓` : "Teks sudah bersih ✓");
+      onToast(
+        parts.length > 0
+          ? t(`${parts.join(" & ")} dibersihkan ✓`, `${parts.join(" & ")} cleaned ✓`)
+          : t("Teks sudah bersih ✓", "Text is clean ✓"),
+      );
     }
   };
 
   return (
     <div className="motion-view min-h-dvh flex flex-col">
-      {/* Calm Hairline Header */}
+      {/* Limaraya Stealth Header (Liquid Glass + Nothing Telemetry Pill + ID/EN) */}
       <header className="sticky top-0 z-40 border-b border-[var(--line)] glass-chrome pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
+          <div className="flex items-center gap-2 min-w-0">
             <img
               src="/assets/logo.svg"
               alt=""
@@ -230,16 +273,20 @@ export function HomeView({
               className="h-7 w-7 rounded-[8px] shrink-0 shadow-[0_6px_14px_-6px_rgba(232,69,44,0.55)]"
             />
             <span className="text-[16px] font-extrabold tracking-[-0.04em]">Sirna</span>
-            <span className="hidden sm:inline text-xs font-medium text-[var(--muted)]">100% lokal</span>
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-0.5 telemetry-mono text-[10px] font-bold text-[var(--muted)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--clean)] local-pulse" aria-hidden="true" />
+              {t("0 KB · LOKAL", "0 KB · LOCAL")}
+            </span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <LangToggle compact />
             <button
               type="button"
               id="themeBtn"
               onClick={onToggleTheme}
-              aria-label={dark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
+              aria-label={dark ? t("Ganti ke mode terang", "Switch to light mode") : t("Ganti ke mode gelap", "Switch to dark mode")}
               aria-pressed={dark}
-              className="grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--brand)]"
+              className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--brand)]"
             >
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -247,10 +294,10 @@ export function HomeView({
               type="button"
               id="topAddBtn"
               onClick={onPickFiles}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--ink)] px-4 text-[13px] font-bold text-[var(--bg)] transition-opacity hover:opacity-88"
+              className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full bg-[var(--ink)] px-3 sm:px-4 text-[12.5px] sm:text-[13px] font-bold text-[var(--bg)] transition-opacity hover:opacity-88"
             >
               <Plus className="h-4 w-4" />
-              <span>File</span>
+              <span>{t("File", "File")}</span>
             </button>
           </div>
         </div>
@@ -260,11 +307,14 @@ export function HomeView({
         {/* Centered Tool-First Hero & Single Action Stage */}
         <section id="heroSection" className="pt-8 sm:pt-11 pb-6 text-center">
           <h1 className="mx-auto max-w-3xl text-[clamp(34px,5.6vw,60px)] font-extrabold leading-[1.05] tracking-[-0.045em]">
-            Lebih sedikit jejak.<br />
-            <span className="text-[var(--brand)]">Lebih banyak kendali.</span>
+            {t("Lebih sedikit jejak.", "Leave less trace.")}<br />
+            <span className="text-[var(--brand)]">{t("Lebih banyak kendali.", "Keep full control.")}</span>
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-[15px] sm:text-[16.5px] leading-relaxed text-[var(--muted)]">
-            Bersihkan metadata &amp; C2PA, sensor e-KTP/bukti transfer otomatis, gabung &amp; watermark PDF, samarkan audio, hingga hapus pelacak link. 100% di perangkatmu.
+            {t(
+              "Bersihkan metadata & C2PA, sensor e-KTP/bukti transfer otomatis, gabung & watermark PDF, samarkan audio, hingga hapus pelacak link. 100% di perangkatmu.",
+              "Strip AI labels, C2PA & GPS metadata, auto-redact IDs & faces, merge/sign/watermark PDFs, anonymize audio, and clean tracking links. 100% on your device.",
+            )}
           </p>
 
           {localStats.filesCleaned > 0 && (
@@ -273,25 +323,28 @@ export function HomeView({
               className="mt-3.5 inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-full glass-pill px-3.5 py-1.5 text-[11.5px] font-semibold text-[var(--muted)]"
             >
               <span>
-                <strong className="font-extrabold text-[var(--ink)] tabular-nums">{localStats.filesCleaned}</strong> file dibersihkan
+                <strong className="telemetry-mono font-extrabold text-[var(--ink)]">{localStats.filesCleaned}</strong>{" "}
+                {t("file dibersihkan", "files cleaned")}
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                <strong className="font-extrabold text-[var(--clean)] tabular-nums">{localStats.tracesRemoved}</strong> jejak dihapus
+                <strong className="telemetry-mono font-extrabold text-[var(--clean)]">{localStats.tracesRemoved}</strong>{" "}
+                {t("jejak dihapus", "traces removed")}
               </span>
               {localStats.bytesSaved > 0 && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span>
-                    hemat <strong className="font-extrabold text-[var(--ink)] tabular-nums">{formatBytes(localStats.bytesSaved)}</strong>
+                    {t("hemat", "saved")}{" "}
+                    <strong className="telemetry-mono font-extrabold text-[var(--ink)]">{formatBytes(localStats.bytesSaved)}</strong>
                   </span>
                 </>
               )}
               <button
                 type="button"
                 onClick={onResetStats}
-                aria-label="Reset statistik lokal"
-                title="Reset statistik lokal di perangkat ini"
+                aria-label={t("Reset statistik lokal", "Reset local stats")}
+                title={t("Reset statistik lokal di perangkat ini", "Reset local stats on this device")}
                 className="ml-0.5 text-[10.5px] font-bold text-[var(--muted)] underline decoration-[var(--line)] hover:text-[var(--danger)]"
               >
                 Reset
@@ -301,14 +354,14 @@ export function HomeView({
 
           {queueCount > 0 && (
             <div className="mt-4 inline-flex items-center gap-2.5 rounded-full border border-[var(--brand)]/30 bg-[var(--brand-soft)] py-1.5 pl-4 pr-2 text-xs font-semibold">
-              <span>{queueCount} file di antrean</span>
+              <span>{t(`${queueCount} file di antrean`, `${queueCount} files in queue`)}</span>
               <button
                 type="button"
                 id="resumeBtn"
                 onClick={onResumeEditor}
                 className="rounded-full bg-[var(--brand)] px-3 py-1 text-xs font-bold text-white"
               >
-                Buka editor
+                {t("Buka editor", "Open editor")}
               </button>
             </div>
           )}
@@ -318,7 +371,7 @@ export function HomeView({
             <div
               id="homeModeRail"
               role="group"
-              aria-label="Pilih alat privasi"
+              aria-label={t("Pilih alat privasi", "Choose privacy tool")}
               className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-[18px] glass-pill p-1"
             >
               {HOME_MODES.map(m => {
@@ -344,7 +397,7 @@ export function HomeView({
                       />
                     )}
                     <Icon weight="duotone" className="relative z-10 h-4 w-4 shrink-0" />
-                    <span className="relative z-10 truncate">{m.label}</span>
+                    <span className="relative z-10 truncate">{isEn ? m.labelEn : m.label}</span>
                   </button>
                 );
               })}
@@ -352,13 +405,13 @@ export function HomeView({
           </div>
 
           {/* Contextual Single Stage Card */}
-          <div className="mx-auto mt-3.5 max-w-[640px] rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_20px_50px_-36px_rgba(20,20,19,0.18)]">
+          <div className="mx-auto mt-3.5 max-w-[640px] rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_20px_50px_-36px_rgba(11,11,13,0.18)]">
             {homeMode === "text" ? (
               <div id="textCleanerStage" className="flex flex-col gap-3 rounded-[16px] bg-[var(--bg)] p-4 sm:p-5 text-left">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h2 className="text-[17px] font-bold tracking-[-0.02em]">{activeCfg.title}</h2>
-                    <p className="text-xs text-[var(--muted)]">{activeCfg.subtitle}</p>
+                    <h2 className="text-[17px] font-bold tracking-[-0.02em]">{isEn ? activeCfg.titleEn : activeCfg.title}</h2>
+                    <p className="text-xs text-[var(--muted)]">{isEn ? activeCfg.subtitleEn : activeCfg.subtitle}</p>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -367,7 +420,7 @@ export function HomeView({
                       onClick={() => setRawText(SAMPLE_DIRTY_TEXT)}
                       className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--brand)] hover:border-[var(--brand)]"
                     >
-                      Coba teks contoh
+                      {t("Coba teks contoh", "Try sample text")}
                     </button>
                     {rawText && (
                       <button
@@ -375,7 +428,7 @@ export function HomeView({
                         onClick={() => setRawText("")}
                         className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
                       >
-                        Kosongkan
+                        {t("Kosongkan", "Clear")}
                       </button>
                     )}
                   </div>
@@ -386,8 +439,14 @@ export function HomeView({
                   rows={5}
                   value={rawText}
                   onChange={e => setRawText(e.target.value)}
-                  placeholder="Tempel teks AI atau link IG, TikTok, YouTube, Shopee di sini…"
-                  aria-label="Teks atau link untuk dibersihkan dari karakter tak terlihat dan parameter pelacak"
+                  placeholder={t(
+                    "Tempel teks AI atau link IG, TikTok, YouTube, Shopee di sini…",
+                    "Paste AI text or Instagram, TikTok, YouTube, X, Amazon links here…",
+                  )}
+                  aria-label={t(
+                    "Teks atau link untuk dibersihkan dari karakter tak terlihat dan parameter pelacak",
+                    "Text or links to strip hidden Unicode watermarks and tracking parameters",
+                  )}
                   className="w-full resize-y rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 text-[13.5px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--muted)]/70"
                 />
 
@@ -418,14 +477,19 @@ export function HomeView({
                     ) : (
                       <span className="inline-flex items-center gap-1 font-bold text-[var(--clean)]">
                         <Check className="h-3.5 w-3.5" />
-                        Teks &amp; link bersih (0 karakter tersembunyi, 0 pelacak)
+                        {t(
+                          "Teks & link bersih (0 karakter tersembunyi, 0 pelacak)",
+                          "Text & links are clean (0 hidden chars, 0 trackers)",
+                        )}
                       </span>
                     )}
                   </div>
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-[var(--muted)]">{activeCfg.formats}</span>
+                  <span className="telemetry-mono text-[10.5px] font-semibold text-[var(--muted)]">
+                    {isEn ? activeCfg.formatsEn : activeCfg.formats}
+                  </span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
@@ -437,14 +501,20 @@ export function HomeView({
                         setRawText(pii.redacted);
                         onToast(
                           pii.totalMasked > 0
-                            ? `${pii.totalMasked} data pribadi (${pii.categories.map(c => c.label).join(", ")}) disensor ✓`
-                            : "Tidak ditemukan NIK, HP, email, atau token sensitif.",
+                            ? t(
+                                `${pii.totalMasked} data pribadi (${pii.categories.map(c => c.label).join(", ")}) disensor ✓`,
+                                `${pii.totalMasked} sensitive items masked ✓`,
+                              )
+                            : t(
+                                "Tidak ditemukan NIK, HP, email, atau token sensitif.",
+                                "No ID numbers, phones, emails, or secret tokens found.",
+                              ),
                         );
                       }}
                       className="btn-action-tile inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-4 text-[12.5px] font-bold"
                     >
                       <EyeSlash weight="duotone" className="h-4 w-4 text-[var(--brand)]" />
-                      <span>Sensor NIK / HP</span>
+                      <span>{t("Sensor NIK / HP", "Mask PII")}</span>
                     </button>
                     <button
                       type="button"
@@ -454,7 +524,7 @@ export function HomeView({
                       className="btn-save-primary inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-5 text-[13px] font-extrabold"
                     >
                       {copiedText ? <Check className="h-4 w-4" /> : <CopySimple weight="duotone" className="h-4 w-4" />}
-                      <span>{copiedText ? "Disalin ✓" : "Bersihkan & Salin"}</span>
+                      <span>{copiedText ? t("Disalin ✓", "Copied ✓") : t("Bersihkan & Salin", "Clean & Copy")}</span>
                     </button>
                   </div>
                 </div>
@@ -464,7 +534,7 @@ export function HomeView({
                 id="dropZone"
                 role="button"
                 tabIndex={0}
-                aria-label={activeCfg.title}
+                aria-label={isEn ? activeCfg.titleEn : activeCfg.title}
                 onClick={onPickFiles}
                 onKeyDown={e => {
                   if (e.key === "Enter" || e.key === " ") {
@@ -475,10 +545,10 @@ export function HomeView({
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                className={`flex flex-col items-center justify-center rounded-[16px] border-[1.5px] border-dashed px-5 py-8 sm:py-10 transition-colors select-none cursor-pointer ${
+                className={`dot-matrix-surface flex flex-col items-center justify-center rounded-[16px] border-[1.5px] border-dashed px-5 py-8 sm:py-10 transition-colors select-none cursor-pointer ${
                   dragging
                     ? "border-[var(--brand)] bg-[var(--brand-soft)]"
-                    : "border-[var(--ink)]/20 bg-[var(--bg)] hover:border-[var(--brand)] hover:bg-[var(--brand-soft)]"
+                    : "border-[var(--ink)]/20 hover:border-[var(--brand)]"
                 }`}
               >
                 <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-gradient-to-br from-[#F45E43] via-[#E8452C] to-[#C8311B] text-white shadow-[0_12px_26px_-12px_rgba(232,69,44,0.55)]">
@@ -490,12 +560,14 @@ export function HomeView({
                     <UploadCloud className="h-6 w-6" />
                   )}
                 </div>
-                <h2 className="mt-3.5 text-[20px] font-bold tracking-[-0.03em]">{activeCfg.title}</h2>
+                <h2 className="mt-3.5 text-[20px] font-bold tracking-[-0.03em]">
+                  {isEn ? activeCfg.titleEn : activeCfg.title}
+                </h2>
                 <p className="mt-1 text-[13.5px] text-[var(--muted)]">
-                  {activeCfg.subtitle}{" "}
+                  {isEn ? activeCfg.subtitleEn : activeCfg.subtitle}{" "}
                   <span className="whitespace-nowrap">
-                    · tempel{" "}
-                    <kbd className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
+                    · {t("tempel", "paste")}{" "}
+                    <kbd className="telemetry-mono rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
                       ⌘V
                     </kbd>
                   </span>
@@ -689,8 +761,10 @@ export function HomeView({
         <section id="historySection" className="mt-10">
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
-              <h2 className="text-[19px] font-extrabold tracking-[-0.03em]">Terakhir</h2>
-              <p className="text-xs text-[var(--muted)]">Hanya di perangkat ini, tidak diunggah ke mana pun.</p>
+              <h2 className="text-[19px] font-extrabold tracking-[-0.03em]">{t("Terakhir", "Recent")}</h2>
+              <p className="text-xs text-[var(--muted)]">
+                {t("Hanya di perangkat ini, tidak diunggah ke mana pun.", "Stored locally on this device only, never uploaded.")}
+              </p>
             </div>
             {history.length > 0 && (
               <button
@@ -698,12 +772,14 @@ export function HomeView({
                 onClick={onClearHistory}
                 className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--danger)]"
               >
-                Hapus semua
+                {t("Hapus semua", "Clear all")}
               </button>
             )}
           </div>
           {history.length === 0 ? (
-            <p className="text-[13px] text-[var(--muted)]">Belum ada, hasil bersihmu akan muncul di sini.</p>
+            <p className="text-[13px] text-[var(--muted)]">
+              {t("Belum ada, hasil bersihmu akan muncul di sini.", "Nothing yet. Your cleaned files will appear here.")}
+            </p>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
               {history.map(h => (
@@ -729,7 +805,7 @@ export function HomeView({
                       <button
                         type="button"
                         onClick={() => onDownloadHistory(h.id)}
-                        aria-label={`Unduh ${h.name}`}
+                        aria-label={`${t("Unduh", "Download")} ${h.name}`}
                         className="grid h-7 w-7 place-items-center rounded-lg border border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]"
                       >
                         <Download className="h-3.5 w-3.5" />
@@ -737,7 +813,7 @@ export function HomeView({
                       <button
                         type="button"
                         onClick={() => onDeleteHistory(h.id)}
-                        aria-label={`Hapus ${h.name}`}
+                        aria-label={`${t("Hapus", "Delete")} ${h.name}`}
                         className="grid h-7 w-7 place-items-center rounded-lg border border-[var(--line)] text-[var(--danger)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -752,7 +828,9 @@ export function HomeView({
 
         {/* Compact 2-Column FAQ */}
         <section id="faqSection" className="mt-12">
-          <h2 className="mb-3 text-[19px] font-extrabold tracking-[-0.03em]">Sering ditanya</h2>
+          <h2 className="mb-3 text-[19px] font-extrabold tracking-[-0.03em]">
+            {t("Sering ditanya", "Frequently asked")}
+          </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {FAQS.map(f => (
               <details
@@ -760,10 +838,10 @@ export function HomeView({
                 className="group rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-4"
               >
                 <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 py-3 text-[13.5px] font-bold">
-                  <span>{f.q}</span>
+                  <span>{isEn ? f.qEn : f.q}</span>
                   <span className="text-base font-bold text-[var(--brand)] transition-transform group-open:rotate-45">+</span>
                 </summary>
-                <p className="pb-4 text-[13px] leading-relaxed text-[var(--muted)]">{f.a}</p>
+                <p className="pb-4 text-[13px] leading-relaxed text-[var(--muted)]">{isEn ? f.aEn : f.a}</p>
               </details>
             ))}
           </div>
