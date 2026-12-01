@@ -1,4 +1,5 @@
 import { useState, type DragEvent } from "react";
+import { motion } from "motion/react";
 import {
   Check,
   Download,
@@ -330,14 +331,20 @@ export function HomeView({
                     data-home-mode={m.id}
                     aria-pressed={active}
                     onClick={() => onChangeHomeMode(m.id)}
-                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[13px] px-2.5 text-[12.5px] font-bold transition-colors ${
-                      active
-                        ? "glass-pill-active text-[var(--brand)]"
-                        : "text-[var(--muted)] hover:text-[var(--ink)]"
+                    className={`relative inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[13px] px-2.5 text-[12.5px] font-bold transition-colors ${
+                      active ? "text-[var(--brand)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
                     }`}
                   >
-                    <Icon weight="duotone" className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{m.label}</span>
+                    {active && (
+                      <motion.span
+                        layoutId="homeModePill"
+                        transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                        className="glass-pill-active absolute inset-0 rounded-[13px]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon weight="duotone" className="relative z-10 h-4 w-4 shrink-0" />
+                    <span className="relative z-10 truncate">{m.label}</span>
                   </button>
                 );
               })}

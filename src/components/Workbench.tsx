@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -503,14 +504,20 @@ export function Workbench({
                 disabled={disabled}
                 aria-pressed={active}
                 onClick={() => onSwitchTool(t.id)}
-                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-1.5 sm:px-3 text-[11px] sm:text-xs font-bold transition-colors truncate ${
-                  active
-                    ? "glass-pill-active text-[var(--brand)]"
-                    : "text-[var(--muted)] hover:text-[var(--ink)]"
+                className={`relative inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-1.5 sm:px-3 text-[11px] sm:text-xs font-bold transition-colors truncate ${
+                  active ? "text-[var(--brand)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
                 }`}
               >
-                <Icon className="hidden sm:inline h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">{t.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId="workbenchToolPill"
+                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                    className="glass-pill-active absolute inset-0 rounded-full"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon className="relative z-10 hidden sm:inline h-3.5 w-3.5 shrink-0" />
+                <span className="relative z-10 truncate">{t.label}</span>
               </button>
             );
           })}
@@ -738,13 +745,19 @@ export function Workbench({
                           data-pdf-tab={tab.id}
                           aria-pressed={pdfTab === tab.id}
                           onClick={() => setPdfTab(tab.id)}
-                          className={`h-7 rounded-lg text-[11px] font-bold transition-colors ${
-                            pdfTab === tab.id
-                              ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                              : "text-[var(--muted)] hover:text-[var(--ink)]"
+                          className={`relative h-7 rounded-lg text-[11px] font-bold transition-colors ${
+                            pdfTab === tab.id ? "text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
                           }`}
                         >
-                          {tab.label}
+                          {pdfTab === tab.id && (
+                            <motion.span
+                              layoutId="pdfTabPill"
+                              transition={{ type: "spring", stiffness: 480, damping: 34 }}
+                              className="absolute inset-0 rounded-lg bg-[var(--surface)] shadow-xs"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="relative z-10">{tab.label}</span>
                         </button>
                       ))}
                     </div>
@@ -1836,38 +1849,44 @@ export function Workbench({
               </div>
 
               {/* Expandable Background / Pas Foto Strip (Blur · PNG Transparan · Merah · Biru) */}
-              {bgPickerOpen && (
-                <div
-                  id="bgModeStrip"
-                  role="group"
-                  aria-label="Mode latar belakang & pas foto"
-                  className="grid grid-cols-4 gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-1.5"
-                >
-                  {(
-                    [
-                      { id: "blur", label: "Blur", dot: "bg-neutral-400" },
-                      { id: "transparent", label: "Hapus PNG", dot: "bg-[repeating-conic-gradient(#ccc_0%_25%,#fff_0%_50%)] bg-[length:6px_6px]" },
-                      { id: "red", label: "Merah", dot: "bg-[#C8102E]" },
-                      { id: "blue", label: "Biru", dot: "bg-[#0057B8]" },
-                    ] as const
-                  ).map(bg => (
-                    <button
-                      key={bg.id}
-                      type="button"
-                      data-bg-mode={bg.id}
-                      disabled={redacting || autoScanMode !== null}
-                      onClick={() => {
-                        setBgPickerOpen(false);
-                        void onProcessBackground(bg.id);
-                      }}
-                      className="inline-flex h-7 items-center justify-center gap-1 rounded-md border border-[var(--line)] bg-[var(--bg)] px-1 text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                    >
-                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full border border-black/15 ${bg.dot}`} />
-                      <span className="truncate">{bg.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              <AnimatePresence initial={false}>
+                {bgPickerOpen && (
+                  <motion.div
+                    id="bgModeStrip"
+                    role="group"
+                    aria-label="Mode latar belakang & pas foto"
+                    initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                    transition={{ type: "spring", stiffness: 460, damping: 32 }}
+                    className="grid grid-cols-4 gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-1.5"
+                  >
+                    {(
+                      [
+                        { id: "blur", label: "Blur", dot: "bg-neutral-400" },
+                        { id: "transparent", label: "Hapus PNG", dot: "bg-[repeating-conic-gradient(#ccc_0%_25%,#fff_0%_50%)] bg-[length:6px_6px]" },
+                        { id: "red", label: "Merah", dot: "bg-[#C8102E]" },
+                        { id: "blue", label: "Biru", dot: "bg-[#0057B8]" },
+                      ] as const
+                    ).map(bg => (
+                      <button
+                        key={bg.id}
+                        type="button"
+                        data-bg-mode={bg.id}
+                        disabled={redacting || autoScanMode !== null}
+                        onClick={() => {
+                          setBgPickerOpen(false);
+                          void onProcessBackground(bg.id);
+                        }}
+                        className="inline-flex h-7 items-center justify-center gap-1 rounded-md border border-[var(--line)] bg-[var(--bg)] px-1 text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      >
+                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full border border-black/15 ${bg.dot}`} />
+                        <span className="truncate">{bg.label}</span>
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               {/* 1-Click Local Image-to-Text OCR Copy */}
               <button

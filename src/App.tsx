@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MotionConfig } from "motion/react";
 import { Toaster, toast } from "sonner";
 import { HomeView } from "./components/HomeView";
 import { Workbench } from "./components/Workbench";
 import { scanMediaBlob } from "./engine/brands";
+import { celebratePrivacyWin } from "./engine/celebrate";
 import { cleanImageBlob, cleanVideoBlob, type CleanProfile } from "./engine/cleaner";
 import { isHeicBlob } from "./engine/heic";
 import {
@@ -413,8 +415,10 @@ export function App() {
         );
       } else if (created.length === 1) {
         showToast("Beres ✓ 1 file bersih");
+        if (cleanedCount > 0) void celebratePrivacyWin();
       } else {
         showToast(`Beres ✓ ${cleanedCount} dibersihkan${alreadyCleanCount ? `, ${alreadyCleanCount} sudah bersih` : ""}`);
+        if (cleanedCount > 0) void celebratePrivacyWin();
       }
     },
     [cleanOneItem, homeMode, inspectSafe, options, showToast],
@@ -581,6 +585,7 @@ export function App() {
           }),
         );
         showToast(`${noteParts.join(" + ")} diterapkan ✓`);
+        void celebratePrivacyWin();
       } catch (err) {
         showToast(err instanceof Error ? err.message : "Gagal menerapkan sensor.");
       } finally {
@@ -866,6 +871,7 @@ export function App() {
       const { mergeFilesToCleanPdf } = await import("./engine/pdf");
       const res = await mergeFilesToCleanPdf(mergeable);
       downloadBlob(res.blob, `sirna-gabungan-${res.pageCount}hal.pdf`);
+      void celebratePrivacyWin();
       showToast(`${mergeable.length} file digabung jadi 1 PDF bersih (${res.pageCount} halaman) ✓`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal menggabungkan PDF.");
@@ -1290,7 +1296,7 @@ export function App() {
     homeMode === "redact" ? ACCEPT_IMAGES : homeMode === "docs" ? ACCEPT_DOCS_AUDIO : ACCEPT_ALL;
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       {activeTool && selected ? (
         <Workbench
           items={items}
@@ -1437,10 +1443,9 @@ export function App() {
         }}
       />
 
-      {/* Apple-style Spring Toast Stack (Sonner) */}
+      {/* Apple-style Spring Toast Stack (Sonner — bottom-right never overlaps Versi or Bandingkan) */}
       <Toaster
-        position="top-center"
-        offset={62}
+        position="bottom-right"
         theme={dark ? "dark" : "light"}
         richColors
         toastOptions={{
@@ -1452,6 +1457,6 @@ export function App() {
           },
         }}
       />
-    </>
+    </MotionConfig>
   );
 }
