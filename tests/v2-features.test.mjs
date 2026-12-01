@@ -61,7 +61,7 @@ const { cleanInvisibleText, redactSensitiveText, stripTrackingUrls } = await imp
 const { isSensitiveOcrToken, isSensitiveOcrLine } = await import(fixImports('engine/autodetect.js'));
 const { cleanPdfBlob, addWatermarkToPdfBlob, mergeFilesToCleanPdf, parsePageRanges, extractPdfPages, rotatePdfPages, signPdfBlob } = await import(fixImports('engine/pdf.js'));
 const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
-const { scanBuffer } = await import(fixImports('engine/brands.js'));
+const { scanBuffer, detectOriginSummary } = await import(fixImports('engine/brands.js'));
 fixImports('engine/heic.js');
 const { buildPrivacyShareText } = await import(fixImports('engine/media.js'));
 const { binarySearchQuality } = await import(fixImports('engine/cleaner.js'));
@@ -417,5 +417,32 @@ test('Local PDF split/extract, rotate 90deg, and transparent PNG e-sign produce 
   assert.equal(signedDoc.getPageCount(), 2);
   assert.equal(signedDoc.getAuthor(), undefined);
 });
+
+test('Origin summary humanizes Seedream/OpenAI with logos, clean model hint, and filters binary CBOR noise from Prompt AI', () => {
+  const seedreamCbor = new TextEncoder().encode(
+    'c2pa\x00softwareAgent\uFFFDdnameqBytePlus_ModelArkgversione1.0.0jparameters\x00seedream-5-0-proflog_idxATMABungwSDMmt2dBx8AAAA',
+  );
+  const scanSeedream = scanBuffer(seedreamCbor, 'image');
+  assert.ok(scanSeedream.found.includes('Seedream / ByteDance'));
+  assert.equal(scanSeedream.modelHint, 'seedream-5-0-pro');
+  assert.equal(scanSeedream.interesting.length, 0, 'Binary CBOR noise must not leak into Prompt AI');
+
+  const originSeedream = detectOriginSummary(scanSeedream, null, [...scanSeedream.found, 'IPTC']);
+  assert.ok(originSeedream);
+  assert.equal(originSeedream.headline, 'Dibuat dengan Seedream');
+  assert.equal(originSeedream.logo.svgId, 'seedream');
+  assert.ok(originSeedream.subtitle?.includes('ByteDance'));
+  assert.ok(originSeedream.subtitle?.includes('seedream-5-0-pro'));
+  assert.ok(!originSeedream.techTraces.includes('Seedream / ByteDance'));
+
+  const openaiBuf = new TextEncoder().encode('c2pa claim_generator ChatGPT / OpenAI gpt-image-1');
+  const scanOpenAi = scanBuffer(openaiBuf, 'image');
+  const originOpenAi = detectOriginSummary(scanOpenAi, null, scanOpenAi.found);
+  assert.ok(originOpenAi);
+  assert.equal(originOpenAi.headline, 'Dibuat dengan OpenAI');
+  assert.equal(originOpenAi.logo.file, 'openai.png');
+  assert.ok(originOpenAi.subtitle?.includes('gpt-image-1'));
+});
+
 
 

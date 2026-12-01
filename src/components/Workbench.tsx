@@ -61,9 +61,10 @@ import {
   type RedactStyle,
   type RedactTemplateId,
 } from "../engine/redact";
+import { detectOriginSummary } from "../engine/brands";
 import { redactSensitiveText } from "../engine/textclean";
 import { integrityOf } from "../inspection";
-import { BrandChip } from "./BrandChip";
+import { BrandChip, OriginCard } from "./BrandChip";
 import { MetadataHost } from "./MetadataHost";
 import { RedactionCanvas } from "./RedactionCanvas";
 import { SignaturePad } from "./SignaturePad";
@@ -269,6 +270,11 @@ export function Workbench({
   const scoreAfter = curInsp?.privacyScore ?? scoreBefore;
   const promptText = beforeInsp?.promptHint || origScan?.interesting[0] || "";
   const c2paInfo = beforeInsp?.c2paSummary ?? curInsp?.c2paSummary ?? null;
+  const originSummary = detectOriginSummary(
+    origScan,
+    beforeInsp,
+    isOriginal ? [...(origScan?.found ?? []), ...(origScan?.types ?? [])] : removedLabels,
+  );
   const integrity =
     !isOriginal && beforeInsp && curInsp && curVersion
       ? integrityOf(beforeInsp, curInsp, curVersion.lossless)
@@ -1357,23 +1363,29 @@ export function Workbench({
             </p>
           )}
 
-          {/* Real Generator Brand Logos (Removed or Detected — Clean mode) */}
-          {activeTool === "clean" && !isOriginal && removedLabels.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-[var(--muted)]">Dihapus</span>
-              {removedLabels.slice(0, 4).map(lbl => (
-                <BrandChip key={lbl} label={lbl} removed />
-              ))}
-            </div>
-          )}
+          {/* Human-Readable Creator / AI Origin Card + Brand Logos (Clean mode) */}
+          {activeTool === "clean" && originSummary && (!isOriginal ? removedLabels.length > 0 : true) ? (
+            <OriginCard origin={originSummary} removed={!isOriginal} />
+          ) : (
+            <>
+              {activeTool === "clean" && !isOriginal && removedLabels.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[var(--muted)]">Dihapus</span>
+                  {removedLabels.slice(0, 4).map(lbl => (
+                    <BrandChip key={lbl} label={lbl} removed />
+                  ))}
+                </div>
+              )}
 
-          {activeTool === "clean" && isOriginal && origScan && origScan.found.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-[var(--muted)]">Terdeteksi</span>
-              {origScan.found.slice(0, 3).map(lbl => (
-                <BrandChip key={lbl} label={lbl} />
-              ))}
-            </div>
+              {activeTool === "clean" && isOriginal && origScan && origScan.found.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[var(--muted)]">Terdeteksi</span>
+                  {origScan.found.slice(0, 3).map(lbl => (
+                    <BrandChip key={lbl} label={lbl} />
+                  ))}
+                </div>
+              )}
+            </>
           )}
 
           {/* Prompt AI Extractor (1-Click Copy — Clean mode) */}

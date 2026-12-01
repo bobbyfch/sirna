@@ -1,9 +1,21 @@
-/* Sirna v2 — 2026–2027 AI generator signature scanner & real brand logo registry.
+/* Sirna v2 — 2026–2027 AI generator signature scanner, brand registry & human-readable origin summary.
    100% browser-local, zero external requests. */
 
+import type { Inspection } from "../inspection";
+
 export interface BrandLogo {
-  file: string;
+  file?: string;
+  svgId?: "seedream" | "grok" | "recraft" | "bing" | "pika" | "hailuo" | "c2pa" | "camera";
   mode: "pad" | "cover";
+}
+
+export interface BrandMeta {
+  label: string;
+  displayName: string;
+  maker: string;
+  verb: string;
+  logo: BrandLogo;
+  isGenerator: boolean;
 }
 
 export interface ScanResult {
@@ -11,6 +23,18 @@ export interface ScanResult {
   types: string[];
   interesting: string[];
   hasAI: boolean;
+  modelHint?: string | null;
+}
+
+export interface OriginSummary {
+  brandKey: string;
+  displayName: string;
+  maker: string;
+  headline: string;
+  subtitle: string | null;
+  logo: BrandLogo;
+  kind: "ai" | "camera";
+  techTraces: string[];
 }
 
 interface Signature {
@@ -31,7 +55,7 @@ const SIGNATURES: Signature[] = [
   { keys: ["black forest labs", "flux.", "flux1", "flux-"], label: "FLUX" },
   { keys: ["grok", "xai aurora", "aurora"], label: "Grok / Aurora" },
   { keys: ["recraft"], label: "Recraft" },
-  { keys: ["seedream", "doubao", "jimeng", "bytedance"], label: "Seedream / ByteDance" },
+  { keys: ["seedream", "doubao", "jimeng", "bytedance", "byteplus", "modelark"], label: "Seedream / ByteDance" },
   { keys: ["bing image creator", "microsoft designer", "image creator"], label: "Bing Image Creator" },
   { keys: ["sora"], label: "Sora (video)", videoOnly: true },
   { keys: ["runway", "gen-3", "gen-4"], label: "Runway (video)", videoOnly: true },
@@ -56,12 +80,220 @@ export const LABEL_LOGOS: Record<string, BrandLogo> = {
   "Leonardo AI": { file: "leonardo.png", mode: "cover" },
   "Ideogram": { file: "ideogram.png", mode: "cover" },
   "FLUX": { file: "flux.png", mode: "pad" },
+  "Grok / Aurora": { svgId: "grok", mode: "pad" },
+  "Recraft": { svgId: "recraft", mode: "pad" },
+  "Seedream / ByteDance": { svgId: "seedream", mode: "pad" },
+  "Bing Image Creator": { svgId: "bing", mode: "pad" },
   "Sora (video)": { file: "sora.png", mode: "cover" },
   "Runway (video)": { file: "runway.png", mode: "pad" },
   "Veo (video)": { file: "veo.png", mode: "pad" },
   "Kling (video)": { file: "kling.png", mode: "cover" },
   "Luma (video)": { file: "luma.png", mode: "pad" },
+  "Pika (video)": { svgId: "pika", mode: "pad" },
+  "Hailuo / MiniMax (video)": { svgId: "hailuo", mode: "pad" },
+  "C2PA Content Credentials": { svgId: "c2pa", mode: "pad" },
 };
+
+export const BRAND_REGISTRY: Record<string, BrandMeta> = {
+  "OpenAI / ChatGPT": {
+    label: "OpenAI / ChatGPT",
+    displayName: "OpenAI",
+    maker: "ChatGPT / GPT Image",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["OpenAI / ChatGPT"],
+    isGenerator: true,
+  },
+  "Midjourney": {
+    label: "Midjourney",
+    displayName: "Midjourney",
+    maker: "Midjourney AI",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["Midjourney"],
+    isGenerator: true,
+  },
+  "Stable Diffusion / ComfyUI": {
+    label: "Stable Diffusion / ComfyUI",
+    displayName: "Stable Diffusion",
+    maker: "Stability AI / ComfyUI",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["Stable Diffusion / ComfyUI"],
+    isGenerator: true,
+  },
+  "Adobe Firefly": {
+    label: "Adobe Firefly",
+    displayName: "Adobe Firefly",
+    maker: "Adobe Creative Cloud",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["Adobe Firefly"],
+    isGenerator: true,
+  },
+  "Gemini / Imagen": {
+    label: "Gemini / Imagen",
+    displayName: "Google Gemini",
+    maker: "Google Imagen / DeepMind",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["Gemini / Imagen"],
+    isGenerator: true,
+  },
+  "Meta AI": {
+    label: "Meta AI",
+    displayName: "Meta AI",
+    maker: "Meta Platforms",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["Meta AI"],
+    isGenerator: true,
+  },
+  "Leonardo AI": {
+    label: "Leonardo AI",
+    displayName: "Leonardo AI",
+    maker: "Canva / Leonardo",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["Leonardo AI"],
+    isGenerator: true,
+  },
+  "Ideogram": {
+    label: "Ideogram",
+    displayName: "Ideogram",
+    maker: "Ideogram AI",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["Ideogram"],
+    isGenerator: true,
+  },
+  "FLUX": {
+    label: "FLUX",
+    displayName: "FLUX",
+    maker: "Black Forest Labs",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["FLUX"],
+    isGenerator: true,
+  },
+  "Grok / Aurora": {
+    label: "Grok / Aurora",
+    displayName: "Grok",
+    maker: "xAI Aurora",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["Grok / Aurora"],
+    isGenerator: true,
+  },
+  "Recraft": {
+    label: "Recraft",
+    displayName: "Recraft",
+    maker: "Recraft AI",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["Recraft"],
+    isGenerator: true,
+  },
+  "Seedream / ByteDance": {
+    label: "Seedream / ByteDance",
+    displayName: "Seedream",
+    maker: "ByteDance · BytePlus",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["Seedream / ByteDance"],
+    isGenerator: true,
+  },
+  "Bing Image Creator": {
+    label: "Bing Image Creator",
+    displayName: "Microsoft Designer",
+    maker: "Bing Image Creator",
+    verb: "Dibuat dengan",
+    logo: LABEL_LOGOS["Bing Image Creator"],
+    isGenerator: true,
+  },
+  "Sora (video)": {
+    label: "Sora (video)",
+    displayName: "OpenAI Sora",
+    maker: "OpenAI Video AI",
+    verb: "Video dibuat dengan",
+    logo: LABEL_LOGOS["Sora (video)"],
+    isGenerator: true,
+  },
+  "Runway (video)": {
+    label: "Runway (video)",
+    displayName: "Runway",
+    maker: "Runway Gen",
+    verb: "Video dibuat dengan",
+    logo: LABEL_LOGOS["Runway (video)"],
+    isGenerator: true,
+  },
+  "Veo (video)": {
+    label: "Veo (video)",
+    displayName: "Google Veo",
+    maker: "Google DeepMind",
+    verb: "Video dibuat dengan",
+    logo: LABEL_LOGOS["Veo (video)"],
+    isGenerator: true,
+  },
+  "Kling (video)": {
+    label: "Kling (video)",
+    displayName: "Kling AI",
+    maker: "Kuaishou",
+    verb: "Video dibuat dengan",
+    logo: LABEL_LOGOS["Kling (video)"],
+    isGenerator: true,
+  },
+  "Luma (video)": {
+    label: "Luma (video)",
+    displayName: "Luma Dream Machine",
+    maker: "Luma AI",
+    verb: "Video dibuat dengan",
+    logo: LABEL_LOGOS["Luma (video)"],
+    isGenerator: true,
+  },
+  "Pika (video)": {
+    label: "Pika (video)",
+    displayName: "Pika",
+    maker: "Pika Labs",
+    verb: "Video dibuat dengan",
+    logo: LABEL_LOGOS["Pika (video)"],
+    isGenerator: true,
+  },
+  "Hailuo / MiniMax (video)": {
+    label: "Hailuo / MiniMax (video)",
+    displayName: "Hailuo AI",
+    maker: "MiniMax",
+    verb: "Video dibuat dengan",
+    logo: LABEL_LOGOS["Hailuo / MiniMax (video)"],
+    isGenerator: true,
+  },
+};
+
+/* Cleanly extract human-readable AI model identifier (e.g. seedream-5-0-pro, gpt-image-1, imagen-4, flux-1.1-pro) */
+function extractModelHint(sample: string): string | null {
+  const patterns = [
+    /\b(seedream-[0-9]+(?:[.-][0-9]+)*(?:-(?:pro|lite|turbo|fast|ultra|mini|max))?)/i,
+    /\b(gpt-image-[0-9]+(?:[.-][0-9a-z]+)?|dall-e-[0-9])/i,
+    /\b(imagen[- ][0-9]+(?:\.[0-9]+)?(?:-(?:ultra|fast|pro))?)/i,
+    /\b(flux[.-][0-9]+(?:\.[0-9]+)?(?:-(?:pro|dev|schnell|ultra|max))?)/i,
+    /\b(firefly[- ](?:image[- ])?[0-9]+(?:\.[0-9]+)?)/i,
+    /\b(midjourney[- ]v?[0-9]+(?:\.[0-9]+)?)/i,
+    /\b(ideogram[- ]v?[0-9]+(?:\.[0-9]+)?)/i,
+    /\b(recraft[- ]v?[0-9]+(?:\.[0-9]+)?)/i,
+    /\b(veo[- ][0-9]+(?:\.[0-9]+)?|sora[- ][0-9]+(?:\.[0-9]+)?|kling[- ][0-9]+(?:\.[0-9]+)?)/i,
+  ];
+  for (const re of patterns) {
+    const m = sample.match(re);
+    if (m?.[1]) {
+      const cleaned = m[1].replace(/[-_.]+$/, "");
+      if (cleaned.length >= 4 && cleaned.length <= 32) return cleaned;
+    }
+  }
+  return null;
+}
+
+/* Reject raw binary CBOR/JUMBF noise so Prompt AI box only displays genuine human-readable prompts. */
+function isReadablePromptCandidate(text: string): boolean {
+  if (text.length < 14) return false;
+  if (/[\uFFFD\x00-\x08\x0B\x0C\x0E-\x1F]/.test(text)) return false;
+  if (/softwareAgent|BytePlus|ModelArk|c2pa\.|jumbf|log_id|claim_generator|digitalSourceType|dnameq|gversion/i.test(text)) {
+    return false;
+  }
+  /* Must contain at least 3 word-like tokens separated by spaces */
+  const words = text.trim().split(/\s+/);
+  if (words.length < 3) return false;
+  /* Reject single giant base64/CBOR glued tokens */
+  if (words.some(w => w.length > 42 && !/^https?:\/\//i.test(w))) return false;
+  return true;
+}
 
 export function scanBuffer(
   buf: ArrayBuffer | Uint8Array,
@@ -96,23 +328,94 @@ export function scanBuffer(
   if (hay.includes("c2pa") || hay.includes("jumbf")) types.push("C2PA");
   if (hay.includes("icc_profile") || hay.includes("icc profile")) types.push("ICC");
 
+  const sample = full.slice(0, 4 * 1024 * 1024);
+  const modelHint = extractModelHint(sample);
+
   const interesting: string[] = [];
   const seen = new Set<string>();
-  const sample = full.slice(0, 4 * 1024 * 1024);
-  const re = /(prompt|negative prompt|parameters|software|generator|workflow|seed|sampler|steps|cfg scale)[^\n\r]{0,120}/gi;
+  const re = /(?:prompt|negative prompt|parameters|steps:\s*\d+|cfg scale:\s*\d+)[^\n\r]{4,160}/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(sample)) !== null && interesting.length < 3) {
     const s = m[0].trim().replace(/\s+/g, " ");
-    if (s.length > 8 && !seen.has(s)) {
+    if (isReadablePromptCandidate(s) && !seen.has(s)) {
       seen.add(s);
-      interesting.push(s.slice(0, 140));
+      interesting.push(s.slice(0, 180));
     }
   }
 
   const aiLabels = found.filter(lbl => lbl !== "C2PA Content Credentials");
   const hasAI = aiLabels.length > 0;
 
-  return { found, types, interesting, hasAI };
+  return { found, types, interesting, hasAI, modelHint };
+}
+
+/* Build a human-centric provenance summary ("Dibuat dengan OpenAI", "Dibuat dengan Seedream", etc.) */
+export function detectOriginSummary(
+  scan: ScanResult | null | undefined,
+  inspection: Inspection | null | undefined,
+  allRemovedOrFound: string[],
+): OriginSummary | null {
+  const found = scan?.found ?? [];
+  const primaryKey = found.find(lbl => BRAND_REGISTRY[lbl]?.isGenerator);
+
+  if (primaryKey) {
+    const meta = BRAND_REGISTRY[primaryKey];
+    const parts: string[] = [meta.maker];
+    if (scan?.modelHint && !meta.maker.toLowerCase().includes(scan.modelHint.toLowerCase())) {
+      parts.push(scan.modelHint);
+    } else if (
+      inspection?.c2paSummary?.claimGenerator &&
+      !inspection.c2paSummary.claimGenerator.toLowerCase().includes(meta.displayName.toLowerCase()) &&
+      inspection.c2paSummary.claimGenerator.length <= 40
+    ) {
+      parts.push(inspection.c2paSummary.claimGenerator);
+    }
+    const techTraces = allRemovedOrFound.filter(lbl => lbl !== primaryKey);
+    return {
+      brandKey: primaryKey,
+      displayName: meta.displayName,
+      maker: meta.maker,
+      headline: `${meta.verb} ${meta.displayName}`,
+      subtitle: parts.join(" · "),
+      logo: meta.logo,
+      kind: "ai",
+      techTraces,
+    };
+  }
+
+  /* Verified camera C2PA origin */
+  if (inspection?.c2paSummary?.sourceType === "camera") {
+    const gen = inspection.c2paSummary.claimGenerator || "Kamera terverifikasi C2PA";
+    const techTraces = allRemovedOrFound.filter(lbl => lbl !== "C2PA Content Credentials");
+    return {
+      brandKey: "Camera C2PA",
+      displayName: gen,
+      maker: "Foto kamera asli (C2PA)",
+      headline: `Diambil dengan ${gen}`,
+      subtitle: "Kredensial kamera asli (C2PA)",
+      logo: { svgId: "camera", mode: "pad" },
+      kind: "camera",
+      techTraces,
+    };
+  }
+
+  /* Generic AI C2PA without known brand name */
+  if (inspection?.c2paSummary?.sourceType === "ai") {
+    const gen = inspection.c2paSummary.claimGenerator;
+    const techTraces = allRemovedOrFound.filter(lbl => lbl !== "Penanda resmi konten AI");
+    return {
+      brandKey: "AI C2PA",
+      displayName: gen || "Generator AI",
+      maker: "Penanda C2PA Content Credentials",
+      headline: gen ? `Dibuat dengan ${gen}` : "Dibuat dengan AI",
+      subtitle: "Teridentifikasi via C2PA Content Credentials",
+      logo: { svgId: "c2pa", mode: "pad" },
+      kind: "ai",
+      techTraces,
+    };
+  }
+
+  return null;
 }
 
 export async function scanMediaBlob(
