@@ -1,26 +1,21 @@
 # Sirna
 
 > Sirna (https://sirna.limaraya.com/) is a 100% browser-local privacy toolkit for photos, videos, documents (PDF & Office), audio, text, and links. Zero files are uploaded (0 KB server upload), no login is required, and zero telemetry or analytics are collected.
+> Full bilingual technical reference: https://sirna.limaraya.com/llms-full.txt
 
 ## Core Capabilities
 
-- **Photo & Video Privacy Cleaner (`Bersihkan`)**: Scans and removes EXIF, GPS location, camera metadata, AI generation prompts, and C2PA Content Credentials locally in the browser. Supports universal iPhone HEIC/HEIF decoding, lossless metadata stripping, Gemini sparkle watermark removal (reverse-alpha blending), and 1-click Smart Compress presets tailored to Indonesian portals (`< 200 KB` SSCASN/CPNS, `< 500 KB` WhatsApp/Kampus, `< 1 MB` Portal Kerja). Automatically skips re-processing files that are already clean.
-- **Automatic Visual Redaction & Verification Watermark (`Sensor`)**: 1-click local auto-detection for faces (MediaPipe BlazeFace), QR codes (jsQR), sensitive Indonesian text/PII via OCR (NIK, phone numbers, email, license plates via self-hosted Tesseract.js), and background blur (MediaPipe SelfieSegmenter). Includes pure-Canvas **Auto-Crop & Auto-Straighten** for physical document photos (`e-KTP`, `Kartu Bank`, `Resi Paket`) plus full-frame OCR presets for phone screenshots (`Bukti Transfer`, `Chat WA / DM`). Includes anti-misuse diagonal **Verification Watermark** presets (`Verifikasi`, `Lamar Kerja`, `Bank`, `Sewa Kos`, `CPNS`) with adjustable opacity and full interactive box tuning (move, resize 4 corners, intensity slider, Blur/Pixel/Solid/Emoji styles).
-- **C2PA X-Ray**: Inspects embedded Content Credentials and honestly distinguishes authentic camera `digitalCapture` from AI-generated `trainedAlgorithmicMedia`, showing claim generators and edit history.
-- **Local Document & Audio Tools (`Dokumen & Audio`)**:
-  - **PDF**: Strips Author, Creator, Producer, Title, Dates, XMP metadata, and optionally strips all annotations/comments. Supports **local PDF Merging** (combining multiple PDFs and/or images such as CV + KTP + Ijazah into 1 clean metadata-free PDF), **Image-to-Clean-PDF** export, and **PDF Verification Watermarking** across all pages.
-  - **Office (`DOCX`, `XLSX`, `PPTX`)**: Removes Author, Company, revisions, document comments, and anonymizes Track Changes authors locally.
-  - **Audio (`MP3`, `WAV`, `M4A`)**: Losslessly strips ID3/LIST/C2PA/QuickTime metadata tags and offers local Web Audio voice pitch anonymization (`Berat`, `Sedang`, `Tinggi`).
-- **AI Text & Link Tracker Cleaner (`Teks & Link`)**: Strips invisible Unicode characters (zero-width spaces, bidi controls, Unicode tag steganography), auto-masks Indonesian PII (NIK, phone, email, NPWP, license plates, card numbers, API keys), and strips URL tracking parameters (`utm_*`, `igsh`, `si`, `fbclid`, `sp_atk`, `xptdk`, `extParam`, X `s`/`t`, TikTok trackers) while preserving functional query parameters.
-
-## Privacy & Security Architecture
-
-- **100% Client-Side Execution**: All processing runs locally via HTML5 Canvas, Web Audio, and self-hosted lazy-loaded WebAssembly modules (`pdf-lib`, `jszip`, `heic-to`, `@mediapipe/tasks-vision`, `tesseract.js`, `jsqr`).
-- **Zero External CDNs**: Strict Content-Security-Policy (`default-src 'self'`).
-- **Honest 2-Layer AI Detection Disclosure**: Layer 1 (metadata, EXIF, XMP, C2PA containers) is removed locally by Sirna; Layer 2 (pixel/waveform watermarks such as SynthID) is embedded in the media signal and is not guaranteed to be 100% removable.
+- **Photo & Video Privacy Cleaner (`Bersihkan`)**: Strips EXIF, GPS, AI prompts, and C2PA Content Credentials locally. Supports universal iPhone HEIC/HEIF, C2PA X-Ray (camera vs AI), Gemini sparkle removal, Smart Compress presets (`< 200 KB` SSCASN/CPNS, `< 500 KB` WA/Kampus, `< 1 MB` Portal Kerja), and 1-click Save Image as Clean PDF. Automatically skips already-clean files.
+- **Automatic Visual Redaction, Pas Foto & OCR (`Sensor`)**: 1-click local auto-detection for faces, QR codes, and sensitive Indonesian PII (NIK, phone, email, license plates). Includes pure-Canvas **Auto-Crop & Auto-Straighten** for physical documents (`e-KTP`, `Kartu Bank`, `Resi Paket`), full-frame presets for phone screenshots (`Bukti Transfer`, `Chat WA / DM`), diagonal **Verification Watermark** presets (`Verifikasi`, `Lamar Kerja`, `Bank`, `Sewa Kos`, `CPNS`), **Background Removal (PNG)** & **Pas Foto Merah/Biru**, and 1-click **Local Image-to-Text OCR**.
+- **Local Document & Audio Suite (`Dokumen & Audio`)**:
+  - **PDF**: Strip metadata & annotations, **Merge PDFs & images**, **PDF Verification Watermark**, **Local E-Sign PDF** (draw signature locally), and **Split/Extract & Rotate PDF** pages with 0 KB upload.
+  - **Office (`DOCX`, `XLSX`, `PPTX`)**: Strip Author, Company, comments, and Track Changes authors locally.
+  - **Audio (`MP3`, `WAV`, `M4A`)**: Losslessly strip tags/C2PA + local Web Audio voice pitch anonymization.
+- **AI Text & Link Tracker Cleaner (`Teks & Link`)**: Strip invisible Unicode AI watermarks, auto-mask Indonesian PII (NIK, phone, email, NPWP, license plates, API keys), and clean URL tracking parameters (`utm_*`, `igsh`, `si`, `fbclid`, `sp_atk`, `xptdk`, `extParam`, X `s`/`t`).
 
 ## Primary Links
 
 - Web App: https://sirna.limaraya.com/
+- Full AI Reference: https://sirna.limaraya.com/llms-full.txt
 - Source Code (GitHub): https://github.com/bobbyfch/sirna
 - Author: Bobby Fajar Christian (https://limaraya.com/)

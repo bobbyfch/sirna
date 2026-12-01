@@ -49,21 +49,23 @@ Setiap hari kita mengirim foto e-KTP untuk verifikasi, screenshot bukti transfer
 - **Otomatis lewati file yang sudah bersih** — tidak menyentuh atau mengompres ulang file yang memang bebas metadata & label AI.
 - **Smart Compress 1-Klik** dengan patokan ukuran portal populer Indonesia: **`< 200 KB` (SSCASN / CPNS)**, **`< 500 KB` (WA / Kampus)**, dan **`< 1 MB` (Portal Kerja)**, plus tombol **Simpan jadi PDF** (0 metadata).
 
-### 2. Sensor Privasi Otomatis: Auto-Crop, Luruskan & Template Indonesia
-- **1-Klik Pindai Otomatis**: mendeteksi **Wajah**, **QR Code**, serta **NIK, No. HP, Email & Plat Nomor (OCR)** sekaligus secara lokal, plus **Blur Latar Belakang** otomatis.
-- **Dokumen Fisik Pintar (`e-KTP`, `Kartu Bank`, `Resi Paket`)**: otomatis menjalankan **Auto-Crop & Auto-Straighten** (memotong margin & meluruskan foto miring) lalu mengepaskan kotak sensor langsung ke baris teks hasil OCR/QR.
-- **Screenshot HP Pintar (`Bukti Transfer`, `Chat WA / DM`)**: menjaga layar penuh tanpa terpotong, lalu otomatis menyensor **Nominal/Saldo, No. Rekening & Referensi** pada bukti transfer atau **header kontak & nomor HP** di chat WA.
-- **Watermark Verifikasi Anti-Penyalahgunaan**: preset 1-klik untuk **Verifikasi**, **Lamar Kerja**, **Bank**, **Sewa Kos**, & **CPNS** dengan pilihan ketebalan **Tipis / Sedang** dan pratinjau *live*.
-- **Tuning Penuh di Canvas**: semua kotak (otomatis, template, maupun manual) bebas **digeser**, **di-resize dari 4 sudut**, diatur **intensitas Blur/Pixel**, diganti gaya (**Blur**, **Pixel**, **Hitam**, **Emoji** `🙈😎⭐🔒`), atau dihapus satuan (`×` / `Del`).
+### 2. Sensor Privasi Otomatis: Auto-Crop, Pas Foto & OCR Lokal
+- **1-Klik Pindai Otomatis**: mendeteksi **Wajah**, **QR Code**, serta **NIK, No. HP, Email & Plat Nomor (OCR)** sekaligus secara lokal.
+- **Hapus Background & Pas Foto Merah/Biru**: pisahkan subjek secara lokal untuk **Blur Latar**, **Hapus Latar (PNG Transparan)**, **Pas Foto Merah (`#C8102E`)**, atau **Pas Foto Biru (`#0057B8`)** dengan tepi halus.
+- **Salin Teks dari Gambar (OCR Lokal)**: ekstrak teks langsung dari foto/dokumen tanpa upload, lengkap dengan tombol **Sensor PII** pada hasil teks.
+- **Dokumen Fisik Pintar (`e-KTP`, `Kartu Bank`, `Resi Paket`)**: otomatis menjalankan **Auto-Crop & Auto-Straighten** lalu mengepaskan kotak sensor langsung ke baris teks hasil OCR/QR.
+- **Screenshot HP Pintar (`Bukti Transfer`, `Chat WA / DM`)**: menjaga layar penuh tanpa terpotong, lalu otomatis menyensor **Nominal/Saldo, No. Rekening & Referensi** atau **header kontak & nomor HP**.
+- **Watermark Verifikasi Anti-Penyalahgunaan**: preset 1-klik (**Verifikasi**, **Lamar Kerja**, **Bank**, **Sewa Kos**, **CPNS**) dengan pilihan ketebalan **Tipis / Sedang** dan pratinjau *live*.
+- **Tuning Penuh di Canvas**: semua kotak bebas **digeser**, **di-resize dari 4 sudut**, diatur **intensitas Blur/Pixel**, diganti gaya (**Blur**, **Pixel**, **Hitam**, **Emoji** `🙈😎⭐🔒`), atau dihapus satuan (`×` / `Del`).
 
 ### 3. C2PA X-Ray (Cek Asal-Usul File)
 - Membedakan secara jujur antara **tangkapan kamera asli** vs **konten buatan AI** atau hasil suntingan.
 - Menampilkan penandatangan (*ChatGPT/OpenAI*, *Gemini/Imagen*, *Adobe Firefly*, *Leica*, dll.) dan riwayat aksi edit tertanam.
 
-### 4. Dokumen PDF, Office & Audio Lokal (Tanpa Upload ke Server)
-- **PDF**: bersihkan *Author/Creator/Producer/XMP*, **hapus semua anotasi/komentar**, **tambah Watermark Verifikasi ke seluruh halaman PDF**, dan **Gabung beberapa PDF & gambar (mis. CV + KTP + Ijazah) jadi 1 PDF bersih** 100% di browser.
+### 4. Alat PDF, Office & Audio Lokal (Tanpa Upload ke Server)
+- **PDF Lengkap 100% Lokal**: bersihkan *Author/Creator/Producer/XMP* & **hapus anotasi/komentar**, **Gabung PDF & gambar** (CV + KTP + Ijazah), **Pisah / Ambil halaman** (`1-3, 5`), **Putar halaman `90°`/`180°`**, **Watermark Verifikasi PDF**, hingga **Tanda Tangan PDF Lokal** (gambar tanda tangan langsung di kanvas tanpa upload).
 - **Office (`DOCX`, `XLSX`, `PPTX`)**: hapus penulis, perusahaan, komentar dokumen, dan anonimkan nama penulis **Track Changes**.
-- **Audio (`MP3`, `WAV`, `M4A`)**: hapus tag ID3/C2PA tanpa menurunkan kualitas suara, plus fitur **Samarkan Suara (anonim)** dengan pilihan pitch (**Berat**, **Sedang**, **Tinggi**) via Web Audio.
+- **Audio (`MP3`, `WAV`, `M4A`)**: hapus tag ID3/C2PA tanpa menurunkan kualitas suara, plus **Samarkan Suara (anonim)** dengan pilihan pitch (**Berat**, **Sedang**, **Tinggi**) via Web Audio.
 
 ### 5. Pembersih Teks AI, Sensor PII & Hapus Pelacak Link
 - Hapus karakter Unicode tak terlihat (*zero-width space*, spasi khusus, tag tersembunyi) dalam 1 klik.

@@ -59,7 +59,7 @@ const { clampBox, buildRedactTemplate, isPhysicalDocumentTemplate } = await impo
 const { detectDocumentBounds } = await import(fixImports('engine/docscan.js'));
 const { cleanInvisibleText, redactSensitiveText, stripTrackingUrls } = await import(fixImports('engine/textclean.js'));
 const { isSensitiveOcrToken, isSensitiveOcrLine } = await import(fixImports('engine/autodetect.js'));
-const { cleanPdfBlob, addWatermarkToPdfBlob, mergeFilesToCleanPdf } = await import(fixImports('engine/pdf.js'));
+const { cleanPdfBlob, addWatermarkToPdfBlob, mergeFilesToCleanPdf, parsePageRanges, extractPdfPages, rotatePdfPages, signPdfBlob } = await import(fixImports('engine/pdf.js'));
 const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
 const { scanBuffer } = await import(fixImports('engine/brands.js'));
 fixImports('engine/heic.js');
@@ -388,4 +388,34 @@ test('Local PDF merge and verification watermarking produce clean zero-metadata 
   assert.equal(reloadedWm.getPageCount(), 2);
   assert.equal(reloadedWm.getAuthor(), undefined);
 });
+
+test('Local PDF split/extract, rotate 90deg, and transparent PNG e-sign produce valid zero-metadata PDFs', async () => {
+  assert.deepEqual(parsePageRanges('1-2, 4', 5), [0, 1, 3]);
+  assert.throws(() => parsePageRanges('1-9', 4));
+
+  const src = await PDFDocument.create();
+  src.addPage([400, 600]);
+  src.addPage([400, 600]);
+  src.addPage([400, 600]);
+  src.setAuthor('Rahasia');
+  const srcBlob = new Blob([await src.save()], { type: 'application/pdf' });
+
+  const split = await extractPdfPages(srcBlob, '1, 3');
+  assert.equal(split.pageCount, 2);
+  const splitDoc = await PDFDocument.load(await split.blob.arrayBuffer(), { updateMetadata: false });
+  assert.equal(splitDoc.getPageCount(), 2);
+  assert.equal(splitDoc.getAuthor(), undefined);
+
+  const rot = await rotatePdfPages(split.blob, 90);
+  const rotDoc = await PDFDocument.load(await rot.blob.arrayBuffer(), { updateMetadata: false });
+  assert.equal(rotDoc.getPages()[0].getRotation().angle, 90);
+
+  const sigPng = new Blob([png()], { type: 'image/png' });
+  const signed = await signPdfBlob(rot.blob, sigPng, { pageTarget: 'last', corner: 'bottom-right' });
+  assert.equal(signed.signedPage, 2);
+  const signedDoc = await PDFDocument.load(await signed.blob.arrayBuffer(), { updateMetadata: false });
+  assert.equal(signedDoc.getPageCount(), 2);
+  assert.equal(signedDoc.getAuthor(), undefined);
+});
+
 

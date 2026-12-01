@@ -589,57 +589,74 @@ export function App() {
     [inspectSafe, options.format, options.quality, selected, showToast],
   );
 
-  const handleBlurBackground = useCallback(async () => {
-    if (!selected || selected.kind !== "image") return;
-    setRedacting(true);
-    try {
-      const curV = selected.versions.find(v => v.label === selected.currentVersion);
-      const srcBlob = curV ? curV.blob : selected.file;
-      const targetMime =
-        options.format === "same"
-          ? curV?.mime === "image/png" || curV?.mime === "image/webp"
-            ? curV.mime
-            : "image/jpeg"
-          : options.format;
-      const { blurBackgroundAuto } = await import("./engine/autodetect");
-      const { blob: outBlob, mime } = await blurBackgroundAuto(srcBlob, targetMime, options.quality);
-      const url = URL.createObjectURL(outBlob);
-      const scan = await scanMediaBlob(outBlob, "image");
-      const insp = await inspectSafe(outBlob, selected.file.name);
+  const handleProcessBackground = useCallback(
+    async (mode: "blur" | "transparent" | "red" | "blue" = "blur") => {
+      if (!selected || selected.kind !== "image") return;
+      setRedacting(true);
+      try {
+        const curV = selected.versions.find(v => v.label === selected.currentVersion);
+        const srcBlob = curV ? curV.blob : selected.file;
+        const targetMime =
+          mode === "transparent"
+            ? "image/png"
+            : options.format === "same"
+              ? curV?.mime === "image/png" || curV?.mime === "image/webp"
+                ? curV.mime
+                : "image/jpeg"
+              : options.format;
+        const { processBackgroundAuto } = await import("./engine/autodetect");
+        const { blob: outBlob, mime } = await processBackgroundAuto(srcBlob, mode, targetMime, options.quality);
+        const url = URL.createObjectURL(outBlob);
+        const scan = await scanMediaBlob(outBlob, "image");
+        const insp = await inspectSafe(outBlob, selected.file.name);
+        const labelMap = {
+          blur: "Latar belakang diblur otomatis lokal (0 metadata).",
+          transparent: "Latar belakang dihapus menjadi PNG transparan lokal (0 metadata).",
+          red: "Latar belakang diganti merah pas foto lokal (0 metadata).",
+          blue: "Latar belakang diganti biru pas foto lokal (0 metadata).",
+        } as const;
+        const toastMap = {
+          blur: "Latar belakang diblur otomatis ✓",
+          transparent: "Background dihapus (PNG transparan) ✓",
+          red: "Pas foto latar merah siap ✓",
+          blue: "Pas foto latar biru siap ✓",
+        } as const;
 
-      setItems(prev =>
-        prev.map(x => {
-          if (x.id !== selected.id) return x;
-          const prevSensor = x.versions.find(v => v.label === "Sensor");
-          if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
-          const others = x.versions.filter(v => v.label !== "Sensor");
-          return {
-            ...x,
-            alreadyClean: false,
-            versions: [
-              ...others,
-              {
-                label: "Sensor",
-                blob: outBlob,
-                url,
-                mime,
-                scan,
-                lossless: false,
-                note: "Latar belakang diblur otomatis lokal (0 metadata).",
-              },
-            ],
-            currentVersion: "Sensor",
-            currentInspection: insp,
-          };
-        }),
-      );
-      showToast("Latar belakang diblur otomatis ✓");
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal memblur latar belakang.");
-    } finally {
-      setRedacting(false);
-    }
-  }, [inspectSafe, options.format, options.quality, selected, showToast]);
+        setItems(prev =>
+          prev.map(x => {
+            if (x.id !== selected.id) return x;
+            const prevSensor = x.versions.find(v => v.label === "Sensor");
+            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
+            const others = x.versions.filter(v => v.label !== "Sensor");
+            return {
+              ...x,
+              alreadyClean: false,
+              versions: [
+                ...others,
+                {
+                  label: "Sensor",
+                  blob: outBlob,
+                  url,
+                  mime,
+                  scan,
+                  lossless: false,
+                  note: labelMap[mode],
+                },
+              ],
+              currentVersion: "Sensor",
+              currentInspection: insp,
+            };
+          }),
+        );
+        showToast(toastMap[mode]);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Gagal memproses latar belakang.");
+      } finally {
+        setRedacting(false);
+      }
+    },
+    [inspectSafe, options.format, options.quality, selected, showToast],
+  );
 
   const handleAutoCropStraighten = useCallback(
     async (silent = false) => {
@@ -855,6 +872,151 @@ export function App() {
       setRedacting(false);
     }
   }, [items, showToast]);
+
+  const handleExtractPdfPages = useCallback(
+    async (pageSpec: string) => {
+      if (!selected || selected.kind !== "pdf") return;
+      setRedacting(true);
+      try {
+        const curV = selected.versions.find(v => v.label === selected.currentVersion);
+        const srcBlob = curV ? curV.blob : selected.file;
+        const { extractPdfPages } = await import("./engine/pdf");
+        const res = await extractPdfPages(srcBlob, pageSpec);
+        const url = URL.createObjectURL(res.blob);
+        const scan = await scanMediaBlob(res.blob, "pdf");
+        const insp = await inspectSafe(res.blob, selected.file.name);
+        setItems(prev =>
+          prev.map(x => {
+            if (x.id !== selected.id) return x;
+            const prevSensor = x.versions.find(v => v.label === "Sensor");
+            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
+            const others = x.versions.filter(v => v.label !== "Sensor");
+            return {
+              ...x,
+              alreadyClean: false,
+              docMeta: x.docMeta ? { ...x.docMeta, pageCount: res.pageCount } : undefined,
+              versions: [
+                ...others,
+                {
+                  label: "Sensor",
+                  blob: res.blob,
+                  url,
+                  mime: res.mime,
+                  scan,
+                  lossless: true,
+                  note: res.note,
+                },
+              ],
+              currentVersion: "Sensor",
+              currentInspection: insp,
+            };
+          }),
+        );
+        showToast(`${res.pageCount} halaman PDF diekstrak ✓`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Gagal memisahkan halaman PDF.");
+      } finally {
+        setRedacting(false);
+      }
+    },
+    [inspectSafe, selected, showToast],
+  );
+
+  const handleRotatePdf = useCallback(
+    async (angleDeg: 90 | 180 | 270 = 90) => {
+      if (!selected || selected.kind !== "pdf") return;
+      setRedacting(true);
+      try {
+        const curV = selected.versions.find(v => v.label === selected.currentVersion);
+        const srcBlob = curV ? curV.blob : selected.file;
+        const { rotatePdfPages } = await import("./engine/pdf");
+        const res = await rotatePdfPages(srcBlob, angleDeg);
+        const url = URL.createObjectURL(res.blob);
+        const scan = await scanMediaBlob(res.blob, "pdf");
+        const insp = await inspectSafe(res.blob, selected.file.name);
+        setItems(prev =>
+          prev.map(x => {
+            if (x.id !== selected.id) return x;
+            const prevSensor = x.versions.find(v => v.label === "Sensor");
+            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
+            const others = x.versions.filter(v => v.label !== "Sensor");
+            return {
+              ...x,
+              alreadyClean: false,
+              versions: [
+                ...others,
+                {
+                  label: "Sensor",
+                  blob: res.blob,
+                  url,
+                  mime: res.mime,
+                  scan,
+                  lossless: true,
+                  note: res.note,
+                },
+              ],
+              currentVersion: "Sensor",
+              currentInspection: insp,
+            };
+          }),
+        );
+        showToast(`PDF diputar ${angleDeg}° ✓`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Gagal memutar halaman PDF.");
+      } finally {
+        setRedacting(false);
+      }
+    },
+    [inspectSafe, selected, showToast],
+  );
+
+  const handleSignPdf = useCallback(
+    async (sigPngBlob: Blob, pageTarget: "last" | "first", corner: "bottom-right" | "bottom-center" | "bottom-left") => {
+      if (!selected || selected.kind !== "pdf") return;
+      setRedacting(true);
+      try {
+        const curV = selected.versions.find(v => v.label === selected.currentVersion);
+        const srcBlob = curV ? curV.blob : selected.file;
+        const { signPdfBlob } = await import("./engine/pdf");
+        const res = await signPdfBlob(srcBlob, sigPngBlob, { pageTarget, corner });
+        const url = URL.createObjectURL(res.blob);
+        const scan = await scanMediaBlob(res.blob, "pdf");
+        const insp = await inspectSafe(res.blob, selected.file.name);
+        setItems(prev =>
+          prev.map(x => {
+            if (x.id !== selected.id) return x;
+            const prevSensor = x.versions.find(v => v.label === "Sensor");
+            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
+            const others = x.versions.filter(v => v.label !== "Sensor");
+            return {
+              ...x,
+              alreadyClean: false,
+              versions: [
+                ...others,
+                {
+                  label: "Sensor",
+                  blob: res.blob,
+                  url,
+                  mime: res.mime,
+                  scan,
+                  lossless: false,
+                  note: res.note,
+                },
+              ],
+              currentVersion: "Sensor",
+              currentInspection: insp,
+            };
+          }),
+        );
+        showToast(`Tanda tangan ditempel di halaman ${res.signedPage} ✓`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Gagal menandatangani PDF.");
+      } finally {
+        setRedacting(false);
+      }
+    },
+    [inspectSafe, selected, showToast],
+  );
 
   const handleAnonymizeVoice = useCallback(async (semitones = -3.2) => {
     if (!selected || selected.kind !== "audio") return;
@@ -1156,9 +1318,12 @@ export function App() {
           onApplyChanges={() => void handleApplyChanges()}
           onApplyRedactions={(boxes, wm, op) => handleApplyRedactions(boxes, wm, op)}
           onAutoCropStraighten={silent => handleAutoCropStraighten(silent)}
-          onBlurBackground={() => handleBlurBackground()}
+          onProcessBackground={mode => handleProcessBackground(mode)}
           onStripPdfAnnotations={() => handleStripPdfAnnotations()}
           onWatermarkPdf={(txt, op) => handleWatermarkPdf(txt, op)}
+          onExtractPdfPages={spec => handleExtractPdfPages(spec)}
+          onRotatePdf={ang => handleRotatePdf(ang)}
+          onSignPdf={(png, pt, cr) => handleSignPdf(png, pt, cr)}
           onExportImageAsPdf={() => handleExportImageAsPdf()}
           onMergeQueueToPdf={() => handleMergeQueueToPdf()}
           onAnonymizeVoice={st => handleAnonymizeVoice(st)}

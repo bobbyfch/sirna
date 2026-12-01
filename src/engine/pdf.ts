@@ -288,3 +288,138 @@ export async function mergeFilesToCleanPdf(
   };
 }
 
+/**
+ * Parse human page range specs like "1-3, 5" into sorted unique 0-based page indices.
+ * Throws a clear Indonesian error if syntax or range is invalid.
+ */
+export function parsePageRanges(spec: string, totalPages: number): number[] {
+  const clean = spec.trim();
+  if (!clean) throw new Error("Masukkan nomor halaman, mis. 1-3 atau 1, 3, 5.");
+  const indices = new Set<number>();
+  for (const rawPart of clean.split(",")) {
+    const part = rawPart.trim();
+    if (!part) continue;
+    const rangeMatch = part.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (rangeMatch) {
+      const a = Number(rangeMatch[1]);
+      const b = Number(rangeMatch[2]);
+      const start = Math.min(a, b);
+      const end = Math.max(a, b);
+      if (start < 1 || end > totalPages) {
+        throw new Error(`Rentang ${part} di luar jumlah halaman PDF (1 sampai ${totalPages}).`);
+      }
+      for (let p = start; p <= end; p++) indices.add(p - 1);
+    } else if (/^\d+$/.test(part)) {
+      const p = Number(part);
+      if (p < 1 || p > totalPages) {
+        throw new Error(`Halaman ${p} di luar jumlah halaman PDF (1 sampai ${totalPages}).`);
+      }
+      indices.add(p - 1);
+    } else {
+      throw new Error(`Format halaman "${part}" tidak dikenali. Gunakan angka atau rentang seperti 1-3, 5.`);
+    }
+  }
+  const out = Array.from(indices).sort((a, b) => a - b);
+  if (out.length === 0) throw new Error("Pilih minimal 1 halaman PDF.");
+  return out;
+}
+
+/** Extract selected pages into a brand-new zero-metadata PDF locally. */
+export async function extractPdfPages(
+  file: Blob,
+  pageSpec: string,
+): Promise<{ blob: Blob; mime: string; pageCount: number; note: string }> {
+  if (file.size > MAX_PDF_BYTES) {
+    throw new Error("File PDF terlalu besar untuk diproses di memori browser (maks ~80 MB).");
+  }
+  const { PDFDocument, PDFName, PDFDict } = await import("pdf-lib");
+  const src = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: false, updateMetadata: false });
+  const indices = parsePageRanges(pageSpec, src.getPageCount());
+  const outDoc = await PDFDocument.create();
+  const copied = await outDoc.copyPages(src, indices);
+  for (const p of copied) outDoc.addPage(p);
+  wipePdfMetadata(outDoc, PDFName, PDFDict);
+  const bytes = await outDoc.save({ useObjectStreams: true });
+  return {
+    blob: new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" }),
+    mime: "application/pdf",
+    pageCount: indices.length,
+    note: `${indices.length} halaman terpilih (${pageSpec.trim()}) diekstrak ke PDF bersih (0 metadata).`,
+  };
+}
+
+/** Rotate all pages in a PDF by 90, 180, or 270 degrees clockwise locally (0 metadata). */
+export async function rotatePdfPages(
+  file: Blob,
+  angleDeg: 90 | 180 | 270 = 90,
+): Promise<{ blob: Blob; mime: string; pageCount: number; note: string }> {
+  if (file.size > MAX_PDF_BYTES) {
+    throw new Error("File PDF terlalu besar untuk diproses di memori browser (maks ~80 MB).");
+  }
+  const { PDFDocument, PDFName, PDFDict, degrees } = await import("pdf-lib");
+  const doc = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: false, updateMetadata: false });
+  const pages = doc.getPages();
+  for (const page of pages) {
+    const cur = page.getRotation().angle;
+    page.setRotation(degrees((cur + angleDeg) % 360));
+  }
+  wipePdfMetadata(doc, PDFName, PDFDict);
+  const bytes = await doc.save({ useObjectStreams: true });
+  return {
+    blob: new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" }),
+    mime: "application/pdf",
+    pageCount: pages.length,
+    note: `${pages.length} halaman PDF diputar ${angleDeg}° secara lokal (0 metadata).`,
+  };
+}
+
+export type PdfSignatureCorner = "bottom-right" | "bottom-center" | "bottom-left";
+
+/** Stamp a transparent PNG handwritten signature onto a PDF page locally (0 metadata). */
+export async function signPdfBlob(
+  file: Blob,
+  signaturePngBlob: Blob,
+  opts: { pageTarget?: "last" | "first"; corner?: PdfSignatureCorner; widthRatio?: number } = {},
+): Promise<{ blob: Blob; mime: string; pageCount: number; signedPage: number; note: string }> {
+  if (file.size > MAX_PDF_BYTES) {
+    throw new Error("File PDF terlalu besar untuk diproses di memori browser (maks ~80 MB).");
+  }
+  const { PDFDocument, PDFName, PDFDict } = await import("pdf-lib");
+  const doc = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: false, updateMetadata: false });
+  const pages = doc.getPages();
+  if (pages.length === 0) throw new Error("PDF tidak memiliki halaman.");
+
+  const sigBytes = new Uint8Array(await signaturePngBlob.arrayBuffer());
+  const sigImg = await doc.embedPng(sigBytes);
+  const pageIdx = opts.pageTarget === "first" ? 0 : pages.length - 1;
+  const page = pages[pageIdx];
+  const { width, height } = page.getSize();
+
+  const ratio = Math.max(0.14, Math.min(0.4, opts.widthRatio ?? 0.24));
+  const drawW = Math.min(width * ratio, 200);
+  const drawH = drawW * (sigImg.height / Math.max(1, sigImg.width));
+  const marginX = Math.max(28, width * 0.06);
+  const marginY = Math.max(32, height * 0.06);
+
+  const corner = opts.corner ?? "bottom-right";
+  const x =
+    corner === "bottom-left"
+      ? marginX
+      : corner === "bottom-center"
+        ? (width - drawW) / 2
+        : width - drawW - marginX;
+  const y = marginY;
+
+  page.drawImage(sigImg, { x, y, width: drawW, height: drawH });
+  wipePdfMetadata(doc, PDFName, PDFDict);
+  const bytes = await doc.save({ useObjectStreams: true });
+  return {
+    blob: new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" }),
+    mime: "application/pdf",
+    pageCount: pages.length,
+    signedPage: pageIdx + 1,
+    note: `Tanda tangan diterapkan di halaman ${pageIdx + 1} secara lokal (0 metadata).`,
+  };
+}
+
+

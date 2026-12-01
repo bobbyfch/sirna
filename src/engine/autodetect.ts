@@ -104,9 +104,15 @@ export async function detectFacesUniversal(
   }
 }
 
-/** 2. One-Click Background Privacy Blur using lazy self-hosted MediaPipe SelfieSegmenter (~244 KB). */
-export async function blurBackgroundAuto(
+export type BackgroundMode = "blur" | "transparent" | "red" | "blue";
+
+/**
+ * 2. One-Click Background Privacy Blur, Transparent Cutout, or Pas Foto Merah/Biru
+ * using lazy self-hosted MediaPipe SelfieSegmenter (~244 KB) with smooth feathered edges.
+ */
+export async function processBackgroundAuto(
   blob: Blob,
+  mode: BackgroundMode = "blur",
   targetMime = "image/jpeg",
   quality = 92,
 ): Promise<{ blob: Blob; mime: string }> {
@@ -141,7 +147,7 @@ export async function blurBackgroundAuto(
     const mh = mask.height;
     const probs = mask.getAsFloat32Array();
 
-    /* Build alpha mask canvas for foreground subject */
+    /* Build alpha mask canvas for foreground subject with smooth anti-halo ramp */
     const maskCv = document.createElement("canvas");
     maskCv.width = mw;
     maskCv.height = mh;
@@ -149,15 +155,14 @@ export async function blurBackgroundAuto(
     if (!mctx) throw new Error("Canvas tidak tersedia.");
     const maskImg = mctx.createImageData(mw, mh);
     for (let i = 0; i < probs.length; i++) {
-      /* Smooth ramp around 0.45..0.65 for clean halo-free edge */
       const p = probs[i];
-      const a = p <= 0.35 ? 0 : p >= 0.65 ? 255 : Math.round(((p - 0.35) / 0.3) * 255);
+      const a = p <= 0.38 ? 0 : p >= 0.66 ? 255 : Math.round(((p - 0.38) / 0.28) * 255);
       maskImg.data[i * 4 + 3] = a;
     }
     mctx.putImageData(maskImg, 0, 0);
     segResult.close();
 
-    /* Foreground cutout */
+    /* Foreground cutout with subtle 1.2px edge feather for clean hair/shoulder transition */
     const fgCv = document.createElement("canvas");
     fgCv.width = w;
     fgCv.height = h;
@@ -165,40 +170,49 @@ export async function blurBackgroundAuto(
     if (!fgCtx) throw new Error("Canvas tidak tersedia.");
     fgCtx.drawImage(bmp, 0, 0);
     fgCtx.globalCompositeOperation = "destination-in";
+    if ("filter" in fgCtx) fgCtx.filter = "blur(1.2px)";
     fgCtx.drawImage(maskCv, 0, 0, w, h);
+    fgCtx.filter = "none";
 
-    /* Strongly blurred background */
     const outCv = document.createElement("canvas");
     outCv.width = w;
     outCv.height = h;
     const outCtx = outCv.getContext("2d");
     if (!outCtx) throw new Error("Canvas tidak tersedia.");
 
-    const smallW = Math.max(16, Math.round(w * 0.08));
-    const smallH = Math.max(16, Math.round(h * 0.08));
-    const bgSmall = document.createElement("canvas");
-    bgSmall.width = smallW;
-    bgSmall.height = smallH;
-    const bsCtx = bgSmall.getContext("2d");
-    if (bsCtx) {
-      bsCtx.drawImage(bmp, 0, 0, smallW, smallH);
-      if ("filter" in outCtx) outCtx.filter = `blur(${Math.max(12, Math.round(Math.min(w, h) * 0.025))}px)`;
-      outCtx.drawImage(bgSmall, 0, 0, w, h);
-      outCtx.filter = "none";
-    } else {
-      outCtx.drawImage(bmp, 0, 0);
+    if (mode === "red" || mode === "blue") {
+      outCtx.fillStyle = mode === "red" ? "#C8102E" : "#0057B8";
+      outCtx.fillRect(0, 0, w, h);
+    } else if (mode === "blur") {
+      const smallW = Math.max(16, Math.round(w * 0.08));
+      const smallH = Math.max(16, Math.round(h * 0.08));
+      const bgSmall = document.createElement("canvas");
+      bgSmall.width = smallW;
+      bgSmall.height = smallH;
+      const bsCtx = bgSmall.getContext("2d");
+      if (bsCtx) {
+        bsCtx.drawImage(bmp, 0, 0, smallW, smallH);
+        if ("filter" in outCtx) outCtx.filter = `blur(${Math.max(12, Math.round(Math.min(w, h) * 0.025))}px)`;
+        outCtx.drawImage(bgSmall, 0, 0, w, h);
+        outCtx.filter = "none";
+      } else {
+        outCtx.drawImage(bmp, 0, 0);
+      }
     }
+    /* For mode === "transparent", canvas stays transparent */
 
-    /* Composite sharp subject over blurred background */
+    /* Composite sharp subject over chosen background */
     outCtx.drawImage(fgCv, 0, 0);
 
     const outMime =
-      targetMime === "image/png" || targetMime === "image/webp" || targetMime === "image/jpeg"
-        ? targetMime
-        : "image/jpeg";
+      mode === "transparent"
+        ? "image/png"
+        : targetMime === "image/png" || targetMime === "image/webp" || targetMime === "image/jpeg"
+          ? targetMime
+          : "image/jpeg";
     const outBlob = await new Promise<Blob>((resolve, reject) => {
       outCv.toBlob(
-        b => (b ? resolve(b) : reject(new Error("Gagal merender blur latar belakang."))),
+        b => (b ? resolve(b) : reject(new Error("Gagal merender latar belakang."))),
         outMime,
         outMime === "image/png" ? undefined : quality / 100,
       );
@@ -208,6 +222,14 @@ export async function blurBackgroundAuto(
     bmp.close();
     segmenter.close();
   }
+}
+
+export async function blurBackgroundAuto(
+  blob: Blob,
+  targetMime = "image/jpeg",
+  quality = 92,
+): Promise<{ blob: Blob; mime: string }> {
+  return processBackgroundAuto(blob, "blur", targetMime, quality);
 }
 
 interface NativeBarcodeDetector {
@@ -593,4 +615,16 @@ export async function detectAllSensitiveAuto(
     },
   };
 }
+
+/** 7. Local Image-to-Text OCR: extracts clean readable text from a photo/scan 100% in-browser. */
+export async function extractPlainTextOcr(blob: Blob): Promise<string> {
+  const lines = await extractOcrLines(blob);
+  return lines
+    .map(l => l.text.trim())
+    .filter(Boolean)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 

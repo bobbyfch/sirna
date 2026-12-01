@@ -52,10 +52,12 @@ import {
   type RedactStyle,
   type RedactTemplateId,
 } from "../engine/redact";
+import { redactSensitiveText } from "../engine/textclean";
 import { integrityOf } from "../inspection";
 import { BrandChip } from "./BrandChip";
 import { MetadataHost } from "./MetadataHost";
 import { RedactionCanvas } from "./RedactionCanvas";
+import { SignaturePad } from "./SignaturePad";
 
 interface WorkbenchProps {
   items: MediaItem[];
@@ -85,9 +87,16 @@ interface WorkbenchProps {
     straightened: boolean;
     angleDeg: number;
   }>;
-  onBlurBackground: () => Promise<void>;
+  onProcessBackground: (mode: "blur" | "transparent" | "red" | "blue") => Promise<void>;
   onStripPdfAnnotations: () => Promise<void>;
   onWatermarkPdf: (text: string, opacity?: number) => Promise<void>;
+  onExtractPdfPages: (pageSpec: string) => Promise<void>;
+  onRotatePdf: (angleDeg: 90 | 180 | 270) => Promise<void>;
+  onSignPdf: (
+    sigPngBlob: Blob,
+    pageTarget: "last" | "first",
+    corner: "bottom-right" | "bottom-center" | "bottom-left",
+  ) => Promise<void>;
   onExportImageAsPdf: () => Promise<void>;
   onMergeQueueToPdf: () => Promise<void>;
   onAnonymizeVoice: (semitones: number) => Promise<void>;
@@ -124,9 +133,12 @@ export function Workbench({
   onApplyChanges,
   onApplyRedactions,
   onAutoCropStraighten,
-  onBlurBackground,
+  onProcessBackground,
   onStripPdfAnnotations,
   onWatermarkPdf,
+  onExtractPdfPages,
+  onRotatePdf,
+  onSignPdf,
   onExportImageAsPdf,
   onMergeQueueToPdf,
   onAnonymizeVoice,
@@ -152,7 +164,13 @@ export function Workbench({
   const [wmText, setWmText] = useState<string>(() => defaultKtpWatermarkText());
   const [wmOpacity, setWmOpacity] = useState<number>(0.36);
   const [voicePitch, setVoicePitch] = useState<number>(-3.2);
-  const [autoScanMode, setAutoScanMode] = useState<"all" | "face" | "qr" | "ocr" | RedactTemplateId | null>(null);
+  const [autoScanMode, setAutoScanMode] = useState<"all" | "face" | "qr" | "ocr" | "ocr-copy" | RedactTemplateId | null>(null);
+  const [bgPickerOpen, setBgPickerOpen] = useState(false);
+  const [ocrCopiedText, setOcrCopiedText] = useState<string>("");
+  const [pdfTab, setPdfTab] = useState<"watermark" | "sign" | "pages">("watermark");
+  const [pdfPageSpec, setPdfPageSpec] = useState<string>("1");
+  const [sigPageTarget, setSigPageTarget] = useState<"last" | "first">("last");
+  const [sigCorner, setSigCorner] = useState<"bottom-right" | "bottom-center" | "bottom-left">("bottom-right");
 
   const mergeablePdfCount = items.filter(it => it.kind === "pdf" || it.kind === "image").length;
 
@@ -163,6 +181,8 @@ export function Workbench({
     setRedactBoxes([]);
     setSelectedBoxId(null);
     setWmEnabled(false);
+    setBgPickerOpen(false);
+    setOcrCopiedText("");
     setComparing(false);
     setZoomed(false);
   }, [selected.id]);
@@ -318,6 +338,31 @@ export function Workbench({
       }
     } catch {
       onToast("Gagal memindai teks sensitif.");
+    } finally {
+      setAutoScanMode(null);
+    }
+  };
+
+  const handleCopyOcrText = async () => {
+    if (selected.kind !== "image") return;
+    setAutoScanMode("ocr-copy");
+    try {
+      const srcBlob = curVersion ? curVersion.blob : selected.file;
+      const { extractPlainTextOcr } = await import("../engine/autodetect");
+      const text = await extractPlainTextOcr(srcBlob);
+      if (!text) {
+        onToast("Tidak ada teks terbaca pada gambar ini.");
+      } else {
+        setOcrCopiedText(text);
+        try {
+          await navigator.clipboard.writeText(text);
+          onToast("Teks dari gambar berhasil disalin lokal ✓");
+        } catch {
+          onToast("Teks dari gambar diekstrak lokal ✓");
+        }
+      }
+    } catch {
+      onToast("Gagal mengekstrak teks dari gambar.");
     } finally {
       setAutoScanMode(null);
     }
@@ -666,36 +711,171 @@ export function Workbench({
                 )}
 
                 {selected.kind === "pdf" && (
-                  <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3 text-left flex flex-col gap-2">
-                    <span className="text-[11px] font-bold text-[var(--ink)]">Watermark verifikasi ke semua halaman PDF</span>
-                    <div className="flex flex-wrap gap-1">
-                      {WATERMARK_PRESETS.slice(0, 4).map(pr => (
+                  <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3 text-left flex flex-col gap-2.5">
+                    <div
+                      role="group"
+                      aria-label="Alat PDF lokal"
+                      className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5"
+                    >
+                      {(
+                        [
+                          { id: "watermark", label: "Watermark" },
+                          { id: "sign", label: "Tanda Tangan" },
+                          { id: "pages", label: "Pisah & Putar" },
+                        ] as const
+                      ).map(tab => (
                         <button
-                          key={pr.id}
+                          key={tab.id}
                           type="button"
-                          onClick={() => setWmText(buildVerificationWatermarkText(pr.prefix))}
-                          className="h-6 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-bold text-[var(--muted)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                          data-pdf-tab={tab.id}
+                          aria-pressed={pdfTab === tab.id}
+                          onClick={() => setPdfTab(tab.id)}
+                          className={`h-7 rounded-lg text-[11px] font-bold transition-colors ${
+                            pdfTab === tab.id
+                              ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                              : "text-[var(--muted)] hover:text-[var(--ink)]"
+                          }`}
                         >
-                          {pr.label}
+                          {tab.label}
                         </button>
                       ))}
                     </div>
-                    <input
-                      type="text"
-                      value={wmText}
-                      onChange={e => setWmText(e.target.value)}
-                      aria-label="Teks watermark PDF"
-                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--ink)]"
-                    />
-                    <button
-                      type="button"
-                      id="applyPdfWatermarkBtn"
-                      disabled={redacting || !wmText.trim()}
-                      onClick={() => void onWatermarkPdf(wmText, wmOpacity)}
-                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[var(--brand)] px-3 text-[11.5px] font-bold text-white hover:opacity-90"
-                    >
-                      {redacting ? "Menerapkan watermark…" : "Terapkan Watermark ke PDF"}
-                    </button>
+
+                    {pdfTab === "watermark" && (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex flex-wrap gap-1">
+                          {WATERMARK_PRESETS.slice(0, 4).map(pr => (
+                            <button
+                              key={pr.id}
+                              type="button"
+                              onClick={() => setWmText(buildVerificationWatermarkText(pr.prefix))}
+                              className="h-6 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-bold text-[var(--muted)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                            >
+                              {pr.label}
+                            </button>
+                          ))}
+                        </div>
+                        <input
+                          type="text"
+                          value={wmText}
+                          onChange={e => setWmText(e.target.value)}
+                          aria-label="Teks watermark PDF"
+                          className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--ink)]"
+                        />
+                        <button
+                          type="button"
+                          id="applyPdfWatermarkBtn"
+                          disabled={redacting || !wmText.trim()}
+                          onClick={() => void onWatermarkPdf(wmText, wmOpacity)}
+                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[var(--brand)] px-3 text-[11.5px] font-bold text-white hover:opacity-90"
+                        >
+                          {redacting ? "Menerapkan watermark…" : "Terapkan Watermark ke PDF"}
+                        </button>
+                      </div>
+                    )}
+
+                    {pdfTab === "sign" && (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px]">
+                          <div className="inline-flex items-center gap-1" role="group" aria-label="Halaman tanda tangan">
+                            {(
+                              [
+                                { v: "last", l: "Hal. terakhir" },
+                                { v: "first", l: "Hal. 1" },
+                              ] as const
+                            ).map(p => (
+                              <button
+                                key={p.v}
+                                type="button"
+                                aria-pressed={sigPageTarget === p.v}
+                                onClick={() => setSigPageTarget(p.v)}
+                                className={`h-6 rounded-md border px-2 font-bold ${
+                                  sigPageTarget === p.v
+                                    ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
+                                    : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)]"
+                                }`}
+                              >
+                                {p.l}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="inline-flex items-center gap-1" role="group" aria-label="Posisi tanda tangan">
+                            {(
+                              [
+                                { v: "bottom-left", l: "Kiri" },
+                                { v: "bottom-center", l: "Tengah" },
+                                { v: "bottom-right", l: "Kanan" },
+                              ] as const
+                            ).map(c => (
+                              <button
+                                key={c.v}
+                                type="button"
+                                aria-pressed={sigCorner === c.v}
+                                onClick={() => setSigCorner(c.v)}
+                                className={`h-6 rounded-md border px-2 font-bold ${
+                                  sigCorner === c.v
+                                    ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
+                                    : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)]"
+                                }`}
+                              >
+                                {c.l}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <SignaturePad
+                          disabled={redacting}
+                          onExportPng={png => onSignPdf(png, sigPageTarget, sigCorner)}
+                        />
+                      </div>
+                    )}
+
+                    {pdfTab === "pages" && (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            id="pdfPageRangeInput"
+                            type="text"
+                            value={pdfPageSpec}
+                            onChange={e => setPdfPageSpec(e.target.value)}
+                            placeholder="Contoh: 1-3, 5"
+                            aria-label="Rentang halaman PDF yang ingin diambil"
+                            className="h-8 flex-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11.5px] font-semibold text-[var(--ink)]"
+                          />
+                          <button
+                            type="button"
+                            id="extractPdfPagesBtn"
+                            disabled={redacting || !pdfPageSpec.trim()}
+                            onClick={() => void onExtractPdfPages(pdfPageSpec)}
+                            className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg bg-[var(--ink)] px-3 text-[11px] font-bold text-[var(--bg)] hover:opacity-90"
+                          >
+                            Ambil Halaman
+                          </button>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <span className="text-[11px] font-semibold text-[var(--muted)]">Putar semua halaman:</span>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              id="rotatePdf90Btn"
+                              disabled={redacting}
+                              onClick={() => void onRotatePdf(90)}
+                              className="h-7 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                            >
+                              Putar 90° ↻
+                            </button>
+                            <button
+                              type="button"
+                              disabled={redacting}
+                              onClick={() => void onRotatePdf(180)}
+                              className="h-7 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                            >
+                              180°
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1614,9 +1794,14 @@ export function Workbench({
                   type="button"
                   id="autoBgBlurBtn"
                   disabled={autoScanMode !== null || redacting}
-                  onClick={() => void onBlurBackground()}
-                  title="Blur latar belakang otomatis"
-                  className="inline-flex h-8 flex-col items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                  aria-expanded={bgPickerOpen}
+                  onClick={() => setBgPickerOpen(v => !v)}
+                  title="Blur latar, hapus background PNG transparan, atau pas foto merah/biru"
+                  className={`inline-flex h-8 flex-col items-center justify-center rounded-lg border text-[10px] font-bold ${
+                    bgPickerOpen
+                      ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
+                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                  }`}
                 >
                   <span className="inline-flex items-center gap-1">
                     <UserRoundCheck className="h-3 w-3 shrink-0" />
@@ -1624,6 +1809,98 @@ export function Workbench({
                   </span>
                 </button>
               </div>
+
+              {/* Expandable Background / Pas Foto Strip (Blur · PNG Transparan · Merah · Biru) */}
+              {bgPickerOpen && (
+                <div
+                  id="bgModeStrip"
+                  role="group"
+                  aria-label="Mode latar belakang & pas foto"
+                  className="grid grid-cols-4 gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-1.5"
+                >
+                  {(
+                    [
+                      { id: "blur", label: "Blur", dot: "bg-neutral-400" },
+                      { id: "transparent", label: "Hapus PNG", dot: "bg-[repeating-conic-gradient(#ccc_0%_25%,#fff_0%_50%)] bg-[length:6px_6px]" },
+                      { id: "red", label: "Merah", dot: "bg-[#C8102E]" },
+                      { id: "blue", label: "Biru", dot: "bg-[#0057B8]" },
+                    ] as const
+                  ).map(bg => (
+                    <button
+                      key={bg.id}
+                      type="button"
+                      data-bg-mode={bg.id}
+                      disabled={redacting || autoScanMode !== null}
+                      onClick={() => {
+                        setBgPickerOpen(false);
+                        void onProcessBackground(bg.id);
+                      }}
+                      className="inline-flex h-7 items-center justify-center gap-1 rounded-md border border-[var(--line)] bg-[var(--bg)] px-1 text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                    >
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full border border-black/15 ${bg.dot}`} />
+                      <span className="truncate">{bg.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* 1-Click Local Image-to-Text OCR Copy */}
+              <button
+                type="button"
+                id="ocrCopyTextBtn"
+                disabled={autoScanMode !== null || redacting}
+                onClick={() => void handleCopyOcrText()}
+                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+              >
+                {autoScanMode === "ocr-copy" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>{autoScanMode === "ocr-copy" ? "Membaca teks lokal…" : "Salin Teks dari Gambar (OCR)"}</span>
+              </button>
+
+              {ocrCopiedText && (
+                <div id="ocrPreviewBox" className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10.5px] font-bold text-[var(--muted)]">Hasil OCR lokal</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const pii = redactSensitiveText(ocrCopiedText);
+                          setOcrCopiedText(pii.redacted);
+                          onToast(pii.totalMasked > 0 ? `${pii.totalMasked} PII disensor di teks ✓` : "Tidak ada PII di teks.");
+                        }}
+                        className="h-6 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+                      >
+                        Sensor PII
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(ocrCopiedText);
+                            onToast("Teks OCR disalin ✓");
+                          } catch {
+                            onToast("Gagal menyalin.");
+                          }
+                        }}
+                        className="h-6 rounded-md bg-[var(--ink)] px-2 text-[10px] font-bold text-[var(--bg)]"
+                      >
+                        Salin
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={ocrCopiedText}
+                    onChange={e => setOcrCopiedText(e.target.value)}
+                    aria-label="Hasil teks OCR dari gambar"
+                    className="w-full resize-y rounded-md border border-[var(--line)] bg-[var(--bg)] p-2 text-[11px] leading-relaxed text-[var(--ink)]"
+                  />
+                </div>
+              )}
 
               {/* Anti-Misuse Verification Watermark (Ideal for e-KTP / ID) */}
               <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 flex flex-col gap-1.5">
