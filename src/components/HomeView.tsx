@@ -63,10 +63,10 @@ interface HomeViewProps {
 }
 
 const SAMPLES = [
-  { idx: 0, name: "Potret", img: "/assets/samples/portrait-studio.webp", logo: "/assets/logos/openai.png", pad: true, alt: "Potret studio" },
-  { idx: 1, name: "Produk", img: "/assets/samples/matcha-cafe.webp", logo: "/assets/logos/midjourney.png", pad: false, alt: "Produk kafe" },
-  { idx: 2, name: "Malam", img: "/assets/samples/tokyo-rain.webp", logo: "/assets/logos/gemini.png", pad: true, alt: "Jalan malam" },
-  { idx: 3, name: "Vila", img: "/assets/samples/bali-villa.webp", logo: "/assets/logos/firefly.png", pad: false, alt: "Vila tropis" },
+  { idx: 0, name: "Potret", nameEn: "Portrait", img: "/assets/samples/portrait-studio.webp", logo: "/assets/logos/openai.png", pad: true, alt: "Potret studio" },
+  { idx: 1, name: "Produk", nameEn: "Product", img: "/assets/samples/matcha-cafe.webp", logo: "/assets/logos/midjourney.png", pad: false, alt: "Produk kafe" },
+  { idx: 2, name: "Malam", nameEn: "Night", img: "/assets/samples/tokyo-rain.webp", logo: "/assets/logos/gemini.png", pad: true, alt: "Jalan malam" },
+  { idx: 3, name: "Vila", nameEn: "Villa", img: "/assets/samples/bali-villa.webp", logo: "/assets/logos/firefly.png", pad: false, alt: "Vila tropis" },
 ];
 
 const HOME_MODES: Array<{
@@ -171,12 +171,14 @@ const FAQS = [
 const DOC_SAMPLES: Array<{
   kind: "pdf" | "docx" | "wav";
   label: string;
+  labelEn: string;
   hint: string;
+  hintEn: string;
   icon: typeof FileText;
 }> = [
-  { kind: "pdf", label: "PDF Rahasia", hint: "Author · 1 Anotasi/Komentar", icon: FileText },
-  { kind: "docx", label: "DOCX Internal", hint: "Penulis · Komentar · Revisi", icon: FileSpreadsheet },
-  { kind: "wav", label: "Audio WAV", hint: "C2PA · Samarkan Suara", icon: FileAudio },
+  { kind: "pdf", label: "PDF Rahasia", labelEn: "Private PDF", hint: "Author · 1 Anotasi/Komentar", hintEn: "Author · 1 Annotation", icon: FileText },
+  { kind: "docx", label: "DOCX Internal", labelEn: "Internal DOCX", hint: "Penulis · Komentar · Revisi", hintEn: "Author · Comments · Tracked", icon: FileSpreadsheet },
+  { kind: "wav", label: "Audio WAV", labelEn: "Audio WAV", hint: "C2PA · Samarkan Suara", hintEn: "C2PA · Voice Pitch", icon: FileAudio },
 ];
 
 const SAMPLE_DIRTY_TEXT =
@@ -305,7 +307,11 @@ export function HomeView({
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6 pb-12">
         {/* Centered Tool-First Hero & Single Action Stage */}
-        <section id="heroSection" className="pt-8 sm:pt-11 pb-6 text-center">
+        <section id="heroSection" className="pt-6 sm:pt-10 pb-6 text-center">
+          <div className="mb-3.5 inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 telemetry-mono text-[10.5px] font-bold text-[var(--muted)] shadow-2xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--clean)] local-pulse" aria-hidden="true" />
+            <span>{t("0 KB DIUNGGAH · 100% LOKAL DI BROWSER", "0 KB UPLOADED · 100% BROWSER-LOCAL")}</span>
+          </div>
           <h1 className="mx-auto max-w-3xl text-[clamp(34px,5.6vw,60px)] font-extrabold leading-[1.05] tracking-[-0.045em]">
             {t("Lebih sedikit jejak.", "Leave less trace.")}<br />
             <span className="text-[var(--brand)]">{t("Lebih banyak kendali.", "Keep full control.")}</span>
@@ -584,7 +590,7 @@ export function HomeView({
                     className="btn-save-primary inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-[13.5px] font-extrabold"
                   >
                     <ImageIcon className="h-4 w-4" />
-                    <span>{activeCfg.cta}</span>
+                    <span>{isEn ? activeCfg.ctaEn : activeCfg.cta}</span>
                   </button>
                   {isTouch && homeMode === "all" && (
                     <button
@@ -610,8 +616,8 @@ export function HomeView({
                   )}
                 </div>
 
-                <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--muted)] opacity-75">
-                  {activeCfg.formats}
+                <p className="telemetry-mono mt-4 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)] opacity-80">
+                  {isEn ? activeCfg.formatsEn : activeCfg.formats}
                 </p>
               </div>
             )}
@@ -621,9 +627,9 @@ export function HomeView({
           {homeMode === "all" && (
             <div id="sampleRow" className="mx-auto mt-5 max-w-[640px]">
               <p className="mb-2.5 text-xs font-semibold text-[var(--muted)]">
-                Coba foto contoh (AI &amp; C2PA)
+                {t("Coba foto contoh (AI & C2PA)", "Try sample photos (AI & C2PA)")}
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="group" aria-label="Foto contoh berlabel AI">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="group" aria-label={t("Foto contoh berlabel AI", "AI-labeled sample photos")}>
                 {SAMPLES.map(s => (
                   <button
                     key={s.idx}
@@ -647,7 +653,7 @@ export function HomeView({
                       }`}
                     />
                     <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-2.5 pt-4 pb-1.5 text-[11.5px] font-bold text-white">
-                      {sampleLoading === s.idx ? "Memuat…" : s.name}
+                      {sampleLoading === s.idx ? t("Memuat…", "Loading…") : isEn ? s.nameEn : s.name}
                     </span>
                   </button>
                 ))}

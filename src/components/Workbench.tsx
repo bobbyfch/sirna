@@ -474,11 +474,11 @@ export function Workbench({
             type="button"
             id="editorBackBtn"
             onClick={onBack}
-            aria-label="Kembali ke beranda"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+            aria-label={t("Kembali ke beranda", "Back to home")}
+            className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 sm:px-3 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Beranda</span>
+            <span>{t("Beranda", "Home")}</span>
           </button>
           <div className="hidden sm:flex items-center gap-1.5 pl-1 text-[13.5px]">
             <img src="/assets/logo.svg" alt="" width={20} height={20} className="h-5 w-5 rounded-[5px]" />
@@ -1026,7 +1026,7 @@ export function Workbench({
                 aria-label="Pilih versi untuk diunduh"
                 className="glass-pill inline-flex flex-wrap items-center justify-center gap-1 rounded-full px-2 py-1"
               >
-                <span className="px-1.5 text-[11px] font-semibold text-[var(--muted)]">Versi:</span>
+                <span className="px-1.5 text-[11px] font-semibold text-[var(--muted)]">{t("Versi:", "Version:")}</span>
                 {selected.versions.map(v => {
                   const active = v.label === selected.currentVersion;
                   return (
@@ -1218,7 +1218,7 @@ export function Workbench({
                       className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
                     >
                       <ShareNetwork weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
-                      <span>{t("Bagikan", "Share")}</span>
+                      <span>{t("Bagikan file", "Share file")}</span>
                     </button>
                   )}
                   {canCopy && (
@@ -1286,7 +1286,7 @@ export function Workbench({
               >
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
                   <ShareNetwork weight="duotone" className="h-3.5 w-3.5 text-[var(--brand)]" />
-                  <span>Bagikan</span>
+                  <span>{t("Bagikan skor", "Share score")}</span>
                 </span>
                 {(() => {
                   const summaryText = buildPrivacyShareText({
@@ -1505,18 +1505,20 @@ export function Workbench({
 
               <details id="advancedSettings" className="group">
                 <summary className="flex h-9 cursor-pointer list-none items-center justify-between text-xs font-bold">
-                  <span>Format, ukuran &amp; nama file</span>
+                  <span>{t("Format, ukuran & nama file", "Format, size & filename")}</span>
                   <span className="text-base text-[var(--brand)] transition-transform group-open:rotate-45">+</span>
                 </summary>
                 <div className="mt-2.5 flex flex-col gap-3 pb-1">
                   <div>
-                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Pilihan cepat</span>
+                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">
+                      {t("Pilihan cepat", "Quick presets")}
+                    </span>
                     <div className="flex flex-wrap gap-1.5">
                       {(
                         [
-                          { id: "lossless", label: "Kualitas Asli" },
-                          { id: "social", label: "Ringan (WA / X)" },
-                          { id: "max", label: "Privasi Penuh" },
+                          { id: "lossless", label: t("Kualitas Asli", "Original Quality") },
+                          { id: "social", label: t("Ringan (WA / X)", "Light (WA / X)") },
+                          { id: "max", label: t("Privasi Penuh", "Max Privacy") },
                         ] as const
                       ).map(pr => (
                         <button
@@ -1534,47 +1536,49 @@ export function Workbench({
                   {/* Smart Compress Target Size (1-Click — Indonesian Portal Limits) */}
                   <div>
                     <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">
-                      Target ukuran (SSCASN · WA · Lamaran)
+                      {t("Target ukuran (SSCASN · WA · Lamaran)", "Target file size (Portal · Chat · Gov)")}
                     </span>
                     <div
                       role="group"
-                      aria-label="Target ukuran file"
+                      aria-label={t("Target ukuran file", "Target file size")}
                       className="grid grid-cols-4 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5"
                     >
                       {(
                         [
-                          { v: 0, l: "Asli", hint: "Tanpa batas" },
-                          { v: 1024, l: "< 1 MB", hint: "Portal Kerja" },
-                          { v: 500, l: "< 500 KB", hint: "WA / Kampus" },
-                          { v: 200, l: "< 200 KB", hint: "SSCASN / CPNS" },
+                          { v: 0, l: t("Asli", "Orig"), hint: t("Tanpa batas", "No limit") },
+                          { v: 1024, l: "< 1 MB", hint: t("Portal Kerja", "Portal") },
+                          { v: 500, l: "< 500 KB", hint: t("WA / Kampus", "Chat") },
+                          { v: 200, l: "< 200 KB", hint: t("SSCASN / CPNS", "Gov/ID") },
                         ] as Array<{ v: TargetSizeKB; l: string; hint: string }>
-                      ).map(t => (
+                      ).map(tOpt => (
                         <button
-                          key={t.v}
+                          key={tOpt.v}
                           type="button"
-                          data-target-kb={t.v}
-                          title={t.hint}
-                          aria-pressed={options.targetSizeKB === t.v}
-                          onClick={() => onUpdateOptions({ targetSizeKB: t.v })}
+                          data-target-kb={tOpt.v}
+                          title={tOpt.hint}
+                          aria-pressed={options.targetSizeKB === tOpt.v}
+                          onClick={() => onUpdateOptions({ targetSizeKB: tOpt.v })}
                           className={`flex h-10 flex-col items-center justify-center rounded-lg leading-tight ${
-                            options.targetSizeKB === t.v
+                            options.targetSizeKB === tOpt.v
                               ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                               : "text-[var(--muted)]"
                           }`}
                         >
-                          <span className="text-[11px] font-bold">{t.l}</span>
-                          <span className="text-[9px] font-semibold opacity-75">{t.hint.split(" ")[0]}</span>
+                          <span className="text-[11px] font-bold">{tOpt.l}</span>
+                          <span className="text-[9px] font-semibold opacity-75">{tOpt.hint.split(" ")[0]}</span>
                         </button>
                       ))}
                     </div>
                   </div>
 
                   <div>
-                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Format hasil</span>
+                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">
+                      {t("Format hasil", "Output format")}
+                    </span>
                     <div className="grid grid-cols-4 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5">
                       {(
                         [
-                          { v: "same", l: "Asli" },
+                          { v: "same", l: t("Asli", "Same") },
                           { v: "image/jpeg", l: "JPG" },
                           { v: "image/png", l: "PNG" },
                           { v: "image/webp", l: "WebP" },
@@ -1601,9 +1605,9 @@ export function Workbench({
                   <div>
                     <div className="mb-1 flex items-center justify-between text-[11px]">
                       <label htmlFor="qualityRange" className="font-semibold text-[var(--muted)]">
-                        Kualitas gambar
+                        {t("Kualitas gambar", "Image quality")}
                       </label>
-                      <span className="font-extrabold tabular-nums text-[var(--brand)]">{options.quality}%</span>
+                      <span className="telemetry-mono font-extrabold text-[var(--brand)]">{options.quality}%</span>
                     </div>
                     <input
                       id="qualityRange"
@@ -1617,13 +1621,15 @@ export function Workbench({
                   </div>
 
                   <div>
-                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Nama file hasil</span>
+                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">
+                      {t("Nama file hasil", "Output filename")}
+                    </span>
                     <div className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5">
                       {(
                         [
-                          { v: "copy", l: "Akhiran -clean" },
-                          { v: "neutral", l: "Acak aman" },
-                          { v: "same", l: "Tetap asli" },
+                          { v: "copy", l: t("Akhiran -clean", "Add -clean") },
+                          { v: "neutral", l: t("Acak aman", "Safe random") },
+                          { v: "same", l: t("Tetap asli", "Keep original") },
                         ] as Array<{ v: NamingMode; l: string }>
                       ).map(n => (
                         <button
@@ -2281,7 +2287,7 @@ export function Workbench({
               className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--danger-soft)] px-3 text-xs font-bold text-[var(--danger)]"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Buang
+              {t("Buang", "Remove")}
             </button>
             <button
               type="button"
@@ -2290,7 +2296,7 @@ export function Workbench({
               className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] px-3 text-xs font-bold text-[var(--muted)] hover:text-[var(--ink)]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Mulai ulang
+              {t("Mulai ulang", "Start over")}
             </button>
           </div>
         </aside>

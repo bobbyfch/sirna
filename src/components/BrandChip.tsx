@@ -128,12 +128,12 @@ export function BrandChip({ label, removed = false }: BrandChipProps) {
     <span
       className={
         removed
-          ? "inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--subtle)] py-0.5 pl-1.5 pr-2.5 text-[11px] font-semibold text-[var(--ink)]"
+          ? "inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--subtle)] py-0.5 pl-1.5 pr-2.5 text-[11px] font-semibold text-[var(--muted)]"
           : "inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] py-1 pl-1.5 pr-2.5 text-[11px] font-bold text-[var(--ink)]"
       }
     >
       {logo && <BrandLogoMark logo={logo} size="sm" />}
-      <span className={removed ? "line-through opacity-70" : ""}>{label}</span>
+      <span>{label}</span>
     </span>
   );
 }
