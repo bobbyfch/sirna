@@ -37,6 +37,7 @@ import {
   FilePdf,
   Files,
   LinkSimple,
+  Receipt,
   ShareNetwork,
   Sparkle,
 } from "@phosphor-icons/react";
@@ -45,6 +46,7 @@ import { optionSignature } from "../types";
 import {
   buildPrivacyShareText,
   canShareFilesNatively,
+  downloadBlob,
   formatBytes,
   type ExportFormat,
   type NamingMode,
@@ -1298,7 +1300,7 @@ export function Workbench({
                   });
                   const encoded = encodeURIComponent(summaryText);
                   return (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <a
                         href={`https://x.com/intent/tweet?text=${encoded}`}
                         target="_blank"
@@ -1338,17 +1340,52 @@ export function Workbench({
                       </a>
                       <button
                         type="button"
+                        id="receiptCardBtn"
+                        onClick={async () => {
+                          const targetBlob = curVersion?.blob ?? selected.file;
+                          try {
+                            const { renderPrivacyReceiptPng } = await import("../engine/receipt");
+                            const { blob, sha256 } = await renderPrivacyReceiptPng(targetBlob, {
+                              scoreBefore,
+                              scoreAfter,
+                              removedCount,
+                              bytesSaved,
+                              outputSize: targetBlob.size,
+                              removedLabels,
+                              originName: originSummary?.displayName ?? null,
+                              lang: isEn ? "en" : "id",
+                            });
+                            downloadBlob(blob, "sirna-privacy-receipt.png");
+                            onToast(
+                              t(
+                                `Kartu Bukti PNG diunduh ✓ (SHA-256: ${sha256})`,
+                                `Privacy Receipt PNG saved ✓ (SHA-256: ${sha256})`,
+                              ),
+                            );
+                          } catch {
+                            onToast(t("Gagal membuat Kartu Bukti.", "Failed to generate Privacy Receipt."));
+                          }
+                        }}
+                        aria-label={t("Unduh Kartu Bukti Privasi PNG (anonim + SHA-256)", "Download Anonymous Privacy Receipt PNG (with SHA-256)")}
+                        title={t("Unduh Kartu Bukti Privasi PNG (0 PII, dengan SHA-256)", "Download Anonymous Privacy Receipt PNG (0 PII, with SHA-256)")}
+                        className="btn-social-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      >
+                        <Receipt weight="duotone" className="h-3.5 w-3.5 text-[var(--brand)]" />
+                        <span>{t("Kartu Bukti", "Receipt")}</span>
+                      </button>
+                      <button
+                        type="button"
                         id="copyShareSummaryBtn"
                         onClick={async () => {
                           try {
                             await navigator.clipboard.writeText(summaryText);
-                            onToast("Ringkasan anonim disalin ✓ (tanpa nama file)");
+                            onToast(t("Ringkasan anonim disalin ✓ (tanpa nama file)", "Anonymous summary copied ✓ (no filename)"));
                           } catch {
-                            onToast("Gagal menyalin ringkasan.");
+                            onToast(t("Gagal menyalin ringkasan.", "Failed to copy summary."));
                           }
                         }}
-                        aria-label="Salin ringkasan anonim"
-                        title="Salin teks ringkasan anonim"
+                        aria-label={t("Salin ringkasan anonim", "Copy anonymous summary")}
+                        title={t("Salin teks ringkasan anonim", "Copy anonymous summary text")}
                         className="btn-social-pill grid h-7 w-7 place-items-center rounded-full text-[var(--muted)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                       >
                         <LinkSimple weight="duotone" className="h-3.5 w-3.5" />

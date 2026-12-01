@@ -30,6 +30,7 @@ const compile = spawnSync(
     'src/engine/brands.ts',
     'src/engine/heic.ts',
     'src/engine/media.ts',
+    'src/engine/receipt.ts',
     '--ignoreConfig',
     '--module', 'esnext',
     '--moduleResolution', 'bundler',
@@ -64,6 +65,7 @@ const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
 const { scanBuffer, detectOriginSummary } = await import(fixImports('engine/brands.js'));
 fixImports('engine/heic.js');
 const { buildPrivacyShareText } = await import(fixImports('engine/media.js'));
+const { computeShortSha256, buildReceiptData } = await import(fixImports('engine/receipt.js'));
 const { binarySearchQuality } = await import(fixImports('engine/cleaner.js'));
 
 function png(extra = []) {
@@ -443,6 +445,42 @@ test('Origin summary humanizes Seedream/OpenAI with logos, clean model hint, and
   assert.equal(originOpenAi.logo.file, 'openai.png');
   assert.ok(originOpenAi.subtitle?.includes('gpt-image-1'));
 });
+
+test('Anonymous Privacy Receipt computes real SHA-256 fingerprint and formats zero-PII bilingual summary', async () => {
+  const sampleBlob = new Blob([new TextEncoder().encode('sirna-clean-output')], { type: 'image/jpeg' });
+  const hash = await computeShortSha256(sampleBlob);
+  assert.match(hash, /^[0-9A-F]{4}·[0-9A-F]{4}·[0-9A-F]{4}·[0-9A-F]{4}$/);
+
+  const idReceipt = buildReceiptData({
+    scoreBefore: 42,
+    scoreAfter: 100,
+    removedCount: 4,
+    bytesSaved: 256000,
+    outputSize: 512000,
+    removedLabels: ['C2PA Content Credentials', 'EXIF', 'Seedream / ByteDance'],
+    originName: 'Seedream',
+    lang: 'id',
+  });
+  assert.equal(idReceipt.scoreText, '42 → 100');
+  assert.equal(idReceipt.removedLabel, '4 jejak');
+  assert.equal(idReceipt.originNote, 'Jejak Seedream dihapus');
+  assert.ok(idReceipt.wipedBadges.includes('C2PA · WIPED'));
+  assert.ok(idReceipt.wipedBadges.includes('EXIF / GPS · WIPED'));
+
+  const enReceipt = buildReceiptData({
+    scoreBefore: 55,
+    scoreAfter: 100,
+    removedCount: 1,
+    bytesSaved: 0,
+    outputSize: 120000,
+    removedLabels: ['OpenAI / ChatGPT'],
+    originName: 'OpenAI',
+    lang: 'en',
+  });
+  assert.equal(enReceipt.removedLabel, '1 trace');
+  assert.equal(enReceipt.originNote, 'OpenAI trace wiped');
+});
+
 
 
 
