@@ -371,7 +371,7 @@ export function detectWatermark(img: ImgLike): WatermarkDetect | null {
   const uniq = [...new Set(wheres)];
   /* B2 (§4.3): jumlah tanda + lokasi — periksa dulu, lalu tekan Hapus. */
   const note = "Ketemu " + boxes.length + " tanda di " + uniq.join(" & ") +
-    " — periksa dulu, lalu tekan Hapus.";
+    " (periksa dulu, lalu tekan Hapus).";
   return { mask, boxes, found: true, note };
 }
 

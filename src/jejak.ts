@@ -99,7 +99,7 @@ function scanPng(b: Uint8Array, out: Trace[]): void {
     } else if (type === "tIME") {
       out.push({ kind: "time", label: "Waktu pembuatan (PNG)", detail: "chunk tIME tersimpan di file" });
     } else if (type === "iCCP") {
-      out.push({ kind: "icc", label: "Profil warna (ICC)", detail: "chunk iCCP — deskripsinya bisa berisi teks" });
+      out.push({ kind: "icc", label: "Profil warna (ICC)", detail: "Profil warna tertanam (kadang berisi info aplikasi)" });
     }
     if (type === "IEND") break;
     pos += 12 + len;
@@ -130,7 +130,7 @@ function scanJpeg(b: Uint8Array, out: Trace[]): void {
     } else if (marker === 0xed) {
       out.push({ kind: "iptc", label: "IPTC / Photoshop", detail: "segmen APP13" });
     } else if (marker === 0xe2) {
-      out.push({ kind: "icc", label: "Profil warna (ICC)", detail: "segmen APP2 — deskripsinya bisa berisi teks" });
+      out.push({ kind: "icc", label: "Profil warna (ICC)", detail: "Profil warna tertanam (kadang berisi info aplikasi)" });
     } else if (marker === 0xfe) {
       out.push({ kind: "comment", label: "Komentar (COM)", detail: "“" + ascii(b, data, Math.min(segLen, 40)) + "”" });
     }
@@ -167,7 +167,7 @@ export async function scanTraces(blob: Blob): Promise<Trace[]> {
    mengubah nama file. */
 export function filenameTrace(name: string): Trace | null {
   if (/(20\d{2}[-_]?\d{2}[-_]?\d{2}|IMG_|DSC_|Screenshot|Screenshot_)/i.test(name)) {
-    return { kind: "filename", label: "Nama file", detail: "“" + name + "” mengandung tanggal/kode — ganti manual sebelum dibagikan" };
+    return { kind: "filename", label: "Nama file", detail: `“${name}” mengandung tanggal atau kode perangkat. Bisa diganti ke nama acak aman.` };
   }
   return null;
 }

@@ -64,7 +64,7 @@ import {
 import { detectOriginSummary } from "../engine/brands";
 import { redactSensitiveText } from "../engine/textclean";
 import { integrityOf } from "../inspection";
-import { BrandChip, OriginCard } from "./BrandChip";
+import { BrandChip, BrandLogoMark, OriginCard } from "./BrandChip";
 import { MetadataHost } from "./MetadataHost";
 import { RedactionCanvas } from "./RedactionCanvas";
 import { SignaturePad } from "./SignaturePad";
@@ -1092,7 +1092,7 @@ export function Workbench({
                 className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--clean)]"
               >
                 <Check className="h-3.5 w-3.5" />
-                Sudah bersih · Tidak terdeteksi AI
+                Sudah bersih · Aman dibagikan
               </span>
             ) : isOriginal ? (
               <span
@@ -1104,10 +1104,12 @@ export function Workbench({
               >
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {selected.aiVerdict === "ai-detected"
-                  ? "Versi asli · Terdeteksi penanda AI"
+                  ? originSummary?.kind === "ai"
+                    ? `Versi asli · Dari ${originSummary.displayName}`
+                    : "Versi asli · Terdeteksi jejak AI"
                   : selected.aiVerdict === "camera-c2pa"
-                    ? "Versi asli · Kamera asli (C2PA)"
-                    : "Versi asli · Tidak terdeteksi AI (ada metadata)"}
+                    ? "Versi asli · Foto kamera asli (C2PA)"
+                    : "Versi asli · Ada info kamera & metadata"}
               </span>
             ) : curScan?.hasAI ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warn-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--warn)]">
@@ -1118,8 +1120,10 @@ export function Workbench({
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--clean)]">
                 <Check className="h-3.5 w-3.5" />
                 {selected.aiVerdict === "ai-detected"
-                  ? "Penanda AI dibersihkan"
-                  : "Metadata dibersihkan · 0 label AI"}
+                  ? originSummary?.kind === "ai"
+                    ? `Jejak ${originSummary.displayName} dibersihkan`
+                    : "Jejak AI dibersihkan"
+                  : "Aman dibagikan · 0 jejak tersisa"}
               </span>
             )}
             <span className="text-xs font-semibold tabular-nums text-[var(--muted)]">
@@ -1140,7 +1144,7 @@ export function Workbench({
               className="grid grid-cols-3 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--bg)]"
             >
               <div className="border-r border-[var(--line)] px-2.5 py-2">
-                <span className="block text-[10px] font-semibold text-[var(--muted)]">Privasi</span>
+                <span className="block text-[10px] font-semibold text-[var(--muted)]">Skor Privasi</span>
                 <strong
                   className={`text-[13px] font-extrabold tabular-nums ${
                     scoreAfter >= 85 ? "text-[var(--clean)]" : "text-[var(--brand)]"
@@ -1150,11 +1154,11 @@ export function Workbench({
                 </strong>
               </div>
               <div className="border-r border-[var(--line)] px-2.5 py-2">
-                <span className="block text-[10px] font-semibold text-[var(--muted)]">Dihapus</span>
+                <span className="block text-[10px] font-semibold text-[var(--muted)]">Jejak Dihapus</span>
                 <strong className="text-[13px] font-extrabold tabular-nums">{removedCount} jejak</strong>
               </div>
               <div className="px-2.5 py-2">
-                <span className="block text-[10px] font-semibold text-[var(--muted)]">Ukuran</span>
+                <span className="block text-[10px] font-semibold text-[var(--muted)]">Ukuran File</span>
                 <strong className="text-[13px] font-extrabold tabular-nums">
                   {bytesSaved > 0 ? `−${formatBytes(bytesSaved)}` : formatBytes(curVersion?.blob.size ?? selected.file.size)}
                 </strong>
@@ -1394,7 +1398,7 @@ export function Workbench({
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
                   <FileCode2 className="h-3.5 w-3.5" />
-                  Prompt AI
+                  Prompt yang dipakai AI
                 </span>
                 <button
                   type="button"
@@ -1413,34 +1417,51 @@ export function Workbench({
           {/* Tool-Specific Controls */}
           {activeTool === "clean" && selected.kind === "image" && (
             <div id="settingsCard" className="flex flex-col gap-2.5 border-y border-[var(--line)] py-3">
-              {/* 1-Row Segmented Profile */}
-              <div
-                role="group"
-                aria-label="Profil pembersihan"
-                className="grid grid-cols-3 gap-0.5 rounded-[11px] bg-[var(--subtle)] p-1"
-              >
-                {(
-                  [
-                    { id: "label", label: "Label" },
-                    { id: "privacy", label: "Privasi" },
-                    { id: "deep", label: "Deep" },
-                  ] as const
-                ).map(p => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    data-clean-profile={p.id}
-                    aria-pressed={options.profile === p.id}
-                    onClick={() => onChangeProfile(p.id)}
-                    className={`h-8 rounded-lg text-xs font-bold transition-colors ${
-                      options.profile === p.id
-                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                        : "text-[var(--muted)] hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
+              {/* 1-Row Segmented Profile with Spring Pill & Plain-Language Explanation */}
+              <div className="flex flex-col gap-1.5">
+                <div
+                  role="group"
+                  aria-label="Tingkat pembersihan"
+                  className="grid grid-cols-3 gap-0.5 rounded-[11px] bg-[var(--subtle)] p-1"
+                >
+                  {(
+                    [
+                      { id: "label", label: "Label" },
+                      { id: "privacy", label: "Privasi" },
+                      { id: "deep", label: "Deep" },
+                    ] as const
+                  ).map(p => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      data-clean-profile={p.id}
+                      aria-pressed={options.profile === p.id}
+                      onClick={() => onChangeProfile(p.id)}
+                      className={`relative h-8 rounded-lg text-xs font-bold transition-colors ${
+                        options.profile === p.id
+                          ? "text-[var(--ink)]"
+                          : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {options.profile === p.id && (
+                        <motion.span
+                          layoutId="cleanProfilePill"
+                          transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                          className="absolute inset-0 rounded-lg bg-[var(--surface)] shadow-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10">{p.label}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="px-0.5 text-[11px] leading-snug text-[var(--muted)]">
+                  {options.profile === "label"
+                    ? "Hapus label AI & C2PA saja, piksel foto asli 100% utuh."
+                    : options.profile === "privacy"
+                      ? "Hapus lokasi GPS, info kamera & label AI tanpa mengurangi ketajaman."
+                      : "Simpan ulang piksel dari nol agar benar-benar bersih dari semua jejak tersembunyi."}
+                </p>
               </div>
 
               {selected.file.size > 1.5 * 1024 * 1024 && options.targetSizeKB === 0 && (
@@ -1453,7 +1474,7 @@ export function Workbench({
                   }}
                   className="inline-flex h-8 items-center justify-between gap-2 rounded-lg border border-[var(--brand)]/30 bg-[var(--brand-soft)] px-2.5 text-[11px] font-bold text-[var(--brand)] hover:opacity-90"
                 >
-                  <span>File besar ({formatBytes(selected.file.size)}), kompres ke &lt; 500 KB?</span>
+                  <span>File besar ({formatBytes(selected.file.size)}), kecilkan ke &lt; 500 KB?</span>
                   <span>Pilih</span>
                 </button>
               )}
@@ -1465,13 +1486,13 @@ export function Workbench({
                 </summary>
                 <div className="mt-2.5 flex flex-col gap-3 pb-1">
                   <div>
-                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Preset cepat</span>
+                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Pilihan cepat</span>
                     <div className="flex flex-wrap gap-1.5">
                       {(
                         [
-                          { id: "lossless", label: "Lossless" },
-                          { id: "social", label: "WA / X" },
-                          { id: "max", label: "Maksimal" },
+                          { id: "lossless", label: "Kualitas Asli" },
+                          { id: "social", label: "Ringan (WA / X)" },
+                          { id: "max", label: "Privasi Penuh" },
                         ] as const
                       ).map(pr => (
                         <button
@@ -1525,7 +1546,7 @@ export function Workbench({
                   </div>
 
                   <div>
-                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Format output</span>
+                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Format hasil</span>
                     <div className="grid grid-cols-4 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5">
                       {(
                         [
@@ -1556,7 +1577,7 @@ export function Workbench({
                   <div>
                     <div className="mb-1 flex items-center justify-between text-[11px]">
                       <label htmlFor="qualityRange" className="font-semibold text-[var(--muted)]">
-                        Kualitas maks
+                        Kualitas gambar
                       </label>
                       <span className="font-extrabold tabular-nums text-[var(--brand)]">{options.quality}%</span>
                     </div>
@@ -1572,13 +1593,13 @@ export function Workbench({
                   </div>
 
                   <div>
-                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Nama file</span>
+                    <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">Nama file hasil</span>
                     <div className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5">
                       {(
                         [
-                          { v: "copy", l: "-clean" },
-                          { v: "neutral", l: "Netral" },
-                          { v: "same", l: "Asli" },
+                          { v: "copy", l: "Akhiran -clean" },
+                          { v: "neutral", l: "Acak aman" },
+                          { v: "same", l: "Tetap asli" },
                         ] as Array<{ v: NamingMode; l: string }>
                       ).map(n => (
                         <button
@@ -1587,7 +1608,7 @@ export function Workbench({
                           data-dl={n.v}
                           aria-pressed={options.naming === n.v}
                           onClick={() => onUpdateOptions({ naming: n.v })}
-                          className={`h-8 rounded-lg text-xs font-bold ${
+                          className={`h-8 rounded-lg text-[11px] font-bold ${
                             options.naming === n.v
                               ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                               : "text-[var(--muted)]"
@@ -2085,18 +2106,29 @@ export function Workbench({
 
           {activeTool === "watermark" && selected.kind === "image" && (
             <div className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3 flex flex-col gap-2.5">
-              <p className="text-xs leading-relaxed text-[var(--muted)]">
+              <div className="flex items-center gap-2.5">
+                <BrandLogoMark logo={{ file: "gemini.png", mode: "pad" }} size="lg" />
+                <div className="min-w-0">
+                  <strong className="block text-[12.5px] font-extrabold text-[var(--ink)]">
+                    Hapus Bintang Google Gemini
+                  </strong>
+                  <span className="block text-[11px] text-[var(--muted)]">
+                    Pulihkan warna asli di pojok gambar secara otomatis
+                  </span>
+                </div>
+              </div>
+              <p className="text-[11.5px] leading-relaxed text-[var(--muted)]">
                 {selected.watermarkNote ||
-                  "Deteksi & pulihkan piksel sparkle Gemini via reverse-alpha blending (tanpa coret manual)."}
+                  "Sirna mendeteksi ikon bintang kecil di sudut foto buatan Google Gemini dan memulihkan piksel aslinya tanpa perlu coret manual."}
               </p>
               <button
                 type="button"
                 disabled={watermarkRunning}
                 onClick={onRunWatermark}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+                className="btn-action-tile inline-flex h-9 items-center justify-center gap-1.5 rounded-xl text-xs font-bold"
               >
-                <Wand2 className="h-3.5 w-3.5" />
-                {watermarkRunning ? "Memindai sparkle…" : "Pindai ulang sparkle Gemini"}
+                <Wand2 className="h-3.5 w-3.5 text-[var(--brand)]" />
+                {watermarkRunning ? "Memindai ikon Gemini…" : "Pindai & hapus bintang Gemini"}
               </button>
             </div>
           )}
@@ -2116,8 +2148,8 @@ export function Workbench({
           {/* Collapsible Technical X-Ray (C2PA X-Ray + 2-Layer 2026 Honesty Note) */}
           <details id="inspectorDisclosure" className="group border-b border-[var(--line)] pb-2.5">
             <summary className="flex h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold">
-              <span>Rincian pemeriksaan file</span>
-              <span className="text-[11px] font-medium text-[var(--muted)]">C2PA X-Ray &amp; metadata</span>
+              <span>Rincian teknis file</span>
+              <span className="text-[11px] font-medium text-[var(--muted)]">Asal C2PA &amp; metadata</span>
             </summary>
             {curInsp ? (
               <div className="mt-2 flex flex-col gap-2.5 text-[11.5px] text-[var(--muted)]">
@@ -2136,18 +2168,21 @@ export function Workbench({
 
                 {/* C2PA X-Ray Claim Breakdown */}
                 <div id="c2paXrayBox" className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-2.5 flex flex-col gap-1.5">
-                  <strong className="text-[var(--ink)]">C2PA X-Ray</strong>
+                  <div className="flex items-center gap-1.5">
+                    <BrandLogoMark logo={{ svgId: "c2pa", mode: "pad" }} size="sm" />
+                    <strong className="text-[var(--ink)]">Kartu Asal (C2PA)</strong>
+                  </div>
                   <p>{curInsp.credentialEvidence}</p>
                   {c2paInfo && (
                     <div className="flex flex-col gap-1 border-t border-[var(--line)] pt-1.5">
                       {c2paInfo.claimGenerator && (
                         <p>
-                          <span className="font-semibold text-[var(--ink)]">Penandatangan:</span>{" "}
+                          <span className="font-semibold text-[var(--ink)]">Dibuat oleh:</span>{" "}
                           {c2paInfo.claimGenerator}
                         </p>
                       )}
                       <p>
-                        <span className="font-semibold text-[var(--ink)]">Jenis sumber:</span>{" "}
+                        <span className="font-semibold text-[var(--ink)]">Asal konten:</span>{" "}
                         <span
                           className={
                             c2paInfo.sourceType === "ai"
@@ -2162,7 +2197,7 @@ export function Workbench({
                       </p>
                       {c2paInfo.actions.length > 0 && (
                         <p>
-                          <span className="font-semibold text-[var(--ink)]">Aksi:</span>{" "}
+                          <span className="font-semibold text-[var(--ink)]">Riwayat edit:</span>{" "}
                           {c2paInfo.actions.join(" → ")}
                         </p>
                       )}
@@ -2184,8 +2219,8 @@ export function Workbench({
 
                 {integrity && (
                   <p>
-                    <strong className="text-[var(--ink)]">Integritas:</strong>{" "}
-                    {integrity.bytes === "pixel-data-preserved" ? "Piksel utuh (lossless)" : "Render ulang"} ·{" "}
+                    <strong className="text-[var(--ink)]">Kondisi gambar:</strong>{" "}
+                    {integrity.bytes === "pixel-data-preserved" ? "Kualitas asli utuh (tanpa re-kompres)" : "Disimpan ulang bersih"} ·{" "}
                     {integrity.remaining} jejak tersisa.
                   </p>
                 )}
