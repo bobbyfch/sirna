@@ -19,41 +19,40 @@ Sirna is a 100% client-side, browser-local privacy toolkit designed for everyday
 | Sensitive IDs (e-KTP, Bank, CV) | Never leaves the device | Exposed to server storage and logs |
 | External CDNs | Zero external CDNs (`default-src 'self'`) | Multiple third-party scripts and CDNs |
 
-## Complete Tool Breakdown
+## Complete Tool Breakdown (Updated December 2026)
 
-### 1. Bersihkan (Photo & Video Privacy Cleaner + Smart Compress)
-- Strips **EXIF**, **GPS coordinates**, camera model/serial, timestamps, **AI generation prompts**, and **C2PA Content Credentials** locally.
+### 1. Bersihkan (Photo & Video Privacy Cleaner + Smart Batch Compress)
+- Strips **EXIF**, **GPS coordinates**, camera model/serial, timestamps, **AI generation prompts**, **C2PA Content Credentials**, and China national standard implicit **`AIGC`** metadata (`ContentProducer`, `ProduceID`) locally.
+- **Dec 2026 AI Generator Detection**: Recognizes GPT Image 2, Google Nano Banana 2.1 / Gemini Omni / Veo 3, Alibaba Wan 3.0 / Qwen, ByteDance Seedream / Dreamina / Seedance, Microsoft MAI-Image, Meta Muse, xAI Grok Imagine, FLUX 3, fal.ai, Runway Gen-4.5, Kling, Luma Ray 3, MiniMax H3 / Hailuo, and PixVerse.
 - **Universal iPhone HEIC/HEIF** support in Chrome, Edge, Firefox, and Safari via self-hosted `heic-to` WASM.
 - **C2PA X-Ray**: Honestly distinguishes authentic camera `digitalCapture` from AI `trainedAlgorithmicMedia`, showing claim generator and action history.
 - **Skip Already-Clean Files**: Never re-encodes or degrades files that already have zero AI labels and zero privacy metadata.
-- **Smart Compress 1-Click Presets**: Binary-search quality optimizer for `< 200 KB` (SSCASN / CPNS Indonesia), `< 500 KB` (WhatsApp / Kampus), and `< 1 MB` (Portal Kerja).
-- **Save Image as Clean PDF**: Exports any cleaned or redacted image into a 0-metadata PDF locally.
-- **Gemini Sparkle Watermark Removal**: Reverse-alpha blending pixel recovery for canonical Gemini sparkle watermarks.
+- **Smart Compress 1-Click & Batch Presets**: Binary-search quality optimizer for `< 200 KB` (SSCASN / CPNS Indonesia), `< 500 KB` (WhatsApp / Kampus), and `< 1 MB` (Portal Kerja), including multi-file batch compression.
+- **Anonymous Privacy Receipt PNG**: Generates a zero-PII verification receipt image with a real Web Crypto `SHA-256` output fingerprint.
+- **Save Image as Clean PDF** & **Gemini Sparkle Watermark Removal**.
 
-### 2. Sensor (Automatic Visual Redaction, Pas Foto & Local OCR)
+### 2. Sensor & Scan (Visual Redaction, Document Scan Enhancer, QR Inspector, Pas Foto & Local OCR)
 - **1-Click Auto-Scan**: Simultaneously detects **Faces** (native `FaceDetector` or self-hosted MediaPipe BlazeFace), **QR Codes** (native `BarcodeDetector` or `jsQR`), and **Sensitive Indonesian PII** (NIK, phone numbers, email, Indonesian license plates via self-hosted Tesseract.js OCR).
+- **Safe Offline QR Content Inspector**: Decodes QR payloads locally so users can verify destination URLs or QRIS content before opening them.
+- **0-Watermark Document Scan Enhancer**: Pure-Canvas illumination normalization turns shadowed/yellow indoor paper photos into crisp white scans (Color or B&W) with zero app watermarks.
 - **Auto-Crop & Auto-Straighten (0 KB pure Canvas CV)**: Detects document edges against backgrounds (ignoring soft drop shadows), computes minimum-area bounding box deskew angle, crops margins, and straightens tilted scans.
-- **Physical Document Templates (Auto-Crop + Straighten + OCR Align)**: `e-KTP Indo`, `Kartu Bank`, `Resi Paket`.
-- **Phone Screenshot Templates (Full-Frame + OCR/Header Align)**: `Bukti Transfer` (masks nominal/saldo, account numbers, reference numbers) and `Chat WA / DM` (masks top contact header + phone numbers inside chat).
-- **Verification Watermark Presets**: 1-click diagonal anti-misuse watermarks (`Verifikasi`, `Lamar Kerja`, `Bank`, `Sewa Kos`, `CPNS`) with adjustable opacity (`Tipis` / `Sedang`) and live preview.
-- **Full Interactive Tuning**: Click any box to drag, resize from 4 corners, adjust Blur/Pixel intensity slider (`25%` to `100%`), switch styles (`Blur`, `Pixel`, `Hitam`, `Emoji`), or delete individually.
+- **Physical Document & Screenshot Templates**: `e-KTP Indo`, `Kartu Bank`, `Resi Paket`, `Bukti Transfer`, and `Chat WA / DM`.
+- **Verification Watermark Presets**: 1-click diagonal anti-misuse watermarks (`Verifikasi`, `Lamar Kerja`, `Bank`, `Sewa Kos`, `CPNS`) with adjustable opacity (`Tipis` / `Sedang`).
 - **Background Cutout & Pas Foto Merah / Biru**: Uses self-hosted MediaPipe `SelfieSegmenter` with smooth feathered edges for **Blur Latar**, **Remove Background (Transparent PNG)**, **Pas Foto Merah (`#C8102E`)**, and **Pas Foto Biru (`#0057B8`)**.
 - **Local Image-to-Text OCR**: 1-click copy readable text from any photo/scan locally, with optional 1-click PII redaction on extracted text.
 
-### 3. Dokumen & Audio (Local PDF Suite, Office & Voice Disguise)
+### 3. PDF & Audio (Local PDF Suite, Office & Voice Disguise)
 - **PDF Metadata & Annotation Scrubber**: Removes Author, Creator, Producer, Title, Subject, Keywords, Dates, XMP streams, and optionally strips all page annotations/comments.
-- **Merge PDF Locally**: Combines 2+ PDFs and/or images (e.g., CV + KTP + Ijazah + Transkrip) into a single clean, 0-metadata PDF without uploading.
-- **PDF Verification Watermark**: Stamps diagonal verification watermark across every page locally.
-- **Local PDF E-Sign**: Built-in touch/mouse signature pad (`Hitam` / `Biru`) stamps transparent PNG signature onto first or last page (left, center, or right) with 0 metadata.
-- **Split / Extract & Rotate PDF**: Extract specific page ranges (`1-3, 5`) into a clean PDF or rotate all pages `90°` / `180°` locally.
+- **Merge PDF Locally**, **PDF Verification Watermark**, **Local PDF E-Sign**, and **Split / Extract & Rotate PDF** pages with 0 KB upload.
 - **Office (`DOCX`, `XLSX`, `PPTX`)**: Strips Author, LastModifiedBy, Company, revisions, comments, and anonymizes Track Changes authors via `JSZip`.
 - **Audio (`MP3`, `WAV`, `M4A`)**: Losslessly strips ID3, LIST/C2PA, and QuickTime metadata tags, plus local Web Audio voice pitch anonymization (`Berat`, `Sedang`, `Tinggi`).
 
-### 4. Teks & Link (AI Text Cleaner, PII Redactor & URL Tracker Stripper)
+### 4. Teks & Link (AI Text Cleaner, PII Redactor, URL Tracker & Offline Phishing Inspector)
 - Strips invisible Unicode characters (`U+200B` ZWSP, `U+200D` ZWJ, bidi controls, Unicode Tag steganography `U+E0000..U+E007F`, narrow NBSP).
 - Auto-masks sensitive Indonesian PII (`NIK`, `No. HP`, `Email`, `NPWP`, `Plat Nomor`, `Kartu`, `API Keys`).
 - **URL Tracker Cleaner**: Strips `utm_*`, `igsh`, `igshid`, `si`, `fbclid`, `gclid`, `sp_atk`, `xptdk`, `extParam`, `whid`, TikTok share trackers, and X `s`/`t` while preserving functional query parameters like YouTube `?v=`.
+- **Offline URL Safety Inspector**: Flags `.APK` scam links, lookalike banking domains, and shortlinks locally with zero external lookups.
 
 ## Honest 2-Layer AI Detection Disclosure
-- **Layer 1 (Metadata, EXIF, XMP, C2PA containers)**: Detected and completely removed locally by Sirna.
+- **Layer 1 (Metadata, EXIF, XMP, C2PA containers, China AIGC tags)**: Detected and completely removed locally by Sirna.
 - **Layer 2 (Pixel/waveform watermarks such as SynthID)**: Embedded in the media signal itself and cannot be guaranteed 100% removable.

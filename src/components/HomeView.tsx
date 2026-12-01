@@ -143,28 +143,40 @@ const HOME_MODES: Array<{
 
 const FAQS = [
   {
+    q: "Apa saja yang bisa dilakukan di Sirna?",
+    qEn: "What can I do with Sirna?",
+    a: "Satu tempat untuk urusan privasi file harian: hapus metadata EXIF/GPS/label AI dan kompres massal (< 200 KB / < 500 KB), sensor wajah/NIK/QR otomatis, scan dokumen kertas tanpa watermark, salin teks (OCR), pas foto merah/biru, olah PDF lokal (gabung, pisah, putar, watermark, tanda tangan), samarkan suara, serta cek link dan QR mencurigakan.",
+    aEn: "One local toolkit for daily file privacy: strip EXIF/GPS/AI labels and batch compress (< 200 KB / < 500 KB), auto-redact faces/IDs/QR codes, enhance paper document scans without watermarks, run local OCR, make red/blue ID photos, edit PDFs (merge, split, rotate, watermark, sign), disguise voice pitch, and inspect suspicious links or QR codes.",
+  },
+  {
     q: "Kenapa foto bisa terdeteksi sebagai AI?",
     qEn: "How do platforms detect AI images?",
-    a: "Platform biasanya membaca metadata C2PA dan EXIF di dalam file, yang bisa dihapus di sini. Untuk watermark piksel seperti SynthID yang menyatu di gambar, tidak ada alat yang bisa menjamin hilang sepenuhnya.",
-    aEn: "Platforms usually read embedded C2PA and EXIF metadata, which Sirna removes. Pixel watermarks like SynthID are baked into the image itself and cannot be guaranteed 100% removable.",
+    a: "Platform membaca metadata C2PA, EXIF, dan penanda standar AIGC di dalam file (termasuk model terbaru Desember 2026 seperti GPT Image 2, Nano Banana 2.1, Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, dan fal.ai). Semua jejak metadata itu bisa dihapus bersih di sini. Untuk watermark piksel seperti SynthID yang menyatu di gambar, tidak ada alat yang bisa menjamin hilang sepenuhnya.",
+    aEn: "Platforms read embedded C2PA, EXIF, and AIGC metadata tags (including Dec 2026 generators like GPT Image 2, Nano Banana 2.1, Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, and fal.ai). Sirna strips all metadata traces cleanly. Pixel watermarks like SynthID are baked into the image itself and cannot be guaranteed 100% removable.",
   },
   {
-    q: "Apakah file saya diupload ke server?",
-    qEn: "Are my files uploaded to a server?",
-    a: "Tidak. Semua proses berjalan di browser perangkat Anda, jadi file tidak pernah keluar dari HP atau komputer.",
-    aEn: "No. Everything runs locally in your browser. Your files never leave your device.",
+    q: "Apakah aman untuk e-KTP, bukti transfer, dan PDF lamaran?",
+    qEn: "Is it safe for IDs, receipts, and PDFs?",
+    a: "Aman. Semua proses berjalan 100% di browser perangkat Anda (0 KB diunggah ke server), tanpa akun dan tanpa pelacakan. Sirna juga merupakan proyek open source publik yang kodenya bisa diperiksa langsung di GitHub.",
+    aEn: "Yes. Everything runs 100% locally in your browser with 0 KB uploaded, no login, and zero tracking. Sirna is also public open source, so anyone can audit the code on GitHub.",
   },
   {
-    q: "Format apa saja yang didukung?",
-    qEn: "Which formats are supported?",
-    a: "JPG, PNG, WebP, HEIC, MP4, MOV, PDF, DOCX, XLSX, PPTX, MP3, WAV, dan M4A.",
-    aEn: "JPG, PNG, WebP, HEIC, MP4, MOV, PDF, DOCX, XLSX, PPTX, MP3, WAV, and M4A.",
+    q: "Bisa untuk scan dokumen, cek isi QR, dan cek link penipuan?",
+    qEn: "Can it scan documents, inspect QR codes, and check suspicious links?",
+    a: "Bisa. Di tab Sensor & Scan, Anda dapat menjernihkan foto kertas/struk agar putih bersih tanpa watermark aplikasi dan membaca isi QR Code sebelum membukanya. Di tab Teks & Link, Sirna mendeteksi link .APK palsu, domain tiruan, shortlink, sekaligus menghapus pelacak URL.",
+    aEn: "Yes. Under Redact & Scan, you can clean shadowed paper scans without app watermarks and decode QR payloads safely before opening them. Under Text & Links, Sirna flags .APK scams, lookalike domains, and shortlinks while stripping URL trackers.",
   },
   {
-    q: "Di mana riwayat file disimpan?",
-    qEn: "Where is recent history stored?",
-    a: "Di penyimpanan lokal browser ini (maksimal 20 file) dan bisa dihapus kapan saja.",
-    aEn: "In this browser's local storage (up to 20 files), clearable anytime.",
+    q: "Format file apa saja yang didukung?",
+    qEn: "Which file formats are supported?",
+    a: "Foto (JPG, PNG, WebP, HEIC iPhone, AVIF, TIFF), Video (MP4, MOV, WebM), Dokumen (PDF, DOCX, XLSX, PPTX), dan Audio (MP3, WAV, M4A). Foto juga bisa langsung diekspor jadi PDF bebas metadata atau Resi Privasi PNG dengan sidik jari SHA-256.",
+    aEn: "Photos (JPG, PNG, WebP, iPhone HEIC, AVIF, TIFF), Videos (MP4, MOV, WebM), Documents (PDF, DOCX, XLSX, PPTX), and Audio (MP3, WAV, M4A). Photos can also be exported as clean PDFs or an anonymous SHA-256 Privacy Receipt PNG.",
+  },
+  {
+    q: "Di mana riwayat file disimpan dan apakah bisa offline?",
+    qEn: "Where is history stored and does it work offline?",
+    a: "Riwayat hanya disimpan di penyimpanan lokal browser ini (maksimal 20 file) dan bisa dihapus kapan saja. Setelah halaman dibuka sekali, Sirna juga mendukung mode offline (PWA) di HP maupun laptop.",
+    aEn: "History is stored only in this browser's local storage (up to 20 files) and can be cleared anytime. Once loaded, Sirna also works offline as an installable PWA on mobile and desktop.",
   },
 ];
 
@@ -283,6 +295,18 @@ export function HomeView({
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <LangToggle compact />
+            <a
+              href="https://github.com/bobbyfch/sirna"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t("Lihat kode sumber di GitHub", "View open-source code on GitHub")}
+              title={t("Open Source di GitHub", "Open Source on GitHub")}
+              className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--brand)]"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+              </svg>
+            </a>
             <button
               type="button"
               id="themeBtn"
@@ -885,8 +909,32 @@ export function HomeView({
 
       <footer className="border-t border-[var(--line)] py-5">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6 text-xs text-[var(--muted)]">
-          <span>Sirna · sirna.limaraya.com</span>
-          <span>© 2026 Bobby Fajar Christian · limaraya.com</span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>Sirna · sirna.limaraya.com</span>
+            <span aria-hidden="true">·</span>
+            <span className="telemetry-mono text-[11px] font-semibold text-[var(--ink)]">
+              {t("Update Des 2026", "Updated Dec 2026")}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <a
+              href="https://github.com/bobbyfch/sirna"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-[var(--ink)] underline decoration-[var(--line)] underline-offset-4 transition-colors hover:text-[var(--brand)] hover:decoration-[var(--brand)]"
+            >
+              {t("GitHub (Open Source)", "GitHub (Open Source)")}
+            </a>
+            <span aria-hidden="true">·</span>
+            <a
+              href="https://limaraya.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-[var(--ink)]"
+            >
+              © 2026 Bobby Fajar Christian · limaraya.com
+            </a>
+          </div>
         </div>
       </footer>
     </div>

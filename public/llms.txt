@@ -1,22 +1,23 @@
 # Sirna
 
-> Sirna (https://sirna.limaraya.com/) is a 100% browser-local privacy toolkit for photos, videos, documents (PDF & Office), audio, text, and links. Zero files are uploaded (0 KB server upload), no login is required, and zero telemetry or analytics are collected.
+> Sirna (https://sirna.limaraya.com/) is an open-source, 100% browser-local privacy toolkit for photos, videos, documents (PDF & Office), audio, text, QR codes, and links. Zero files are uploaded (0 KB server upload), no login is required, zero telemetry is collected, and it works offline as a PWA.
+> Last updated: December 2026
 > Full bilingual technical reference: https://sirna.limaraya.com/llms-full.txt
 
 ## Core Capabilities
 
-- **Photo & Video Privacy Cleaner (`Bersihkan`)**: Strips EXIF, GPS, AI prompts, and C2PA Content Credentials locally. Supports universal iPhone HEIC/HEIF, C2PA X-Ray (camera vs AI), Gemini sparkle removal, Smart Compress presets (`< 200 KB` SSCASN/CPNS, `< 500 KB` WA/Kampus, `< 1 MB` Portal Kerja), and 1-click Save Image as Clean PDF. Automatically skips already-clean files.
-- **Automatic Visual Redaction, Pas Foto & OCR (`Sensor`)**: 1-click local auto-detection for faces, QR codes, and sensitive Indonesian PII (NIK, phone, email, license plates). Includes pure-Canvas **Auto-Crop & Auto-Straighten** for physical documents (`e-KTP`, `Kartu Bank`, `Resi Paket`), full-frame presets for phone screenshots (`Bukti Transfer`, `Chat WA / DM`), diagonal **Verification Watermark** presets (`Verifikasi`, `Lamar Kerja`, `Bank`, `Sewa Kos`, `CPNS`), **Background Removal (PNG)** & **Pas Foto Merah/Biru**, and 1-click **Local Image-to-Text OCR**.
-- **Local Document & Audio Suite (`Dokumen & Audio`)**:
-  - **PDF**: Strip metadata & annotations, **Merge PDFs & images**, **PDF Verification Watermark**, **Local E-Sign PDF** (draw signature locally), and **Split/Extract & Rotate PDF** pages with 0 KB upload.
+- **Photo & Video Privacy Cleaner (`Bersihkan`)**: Strips EXIF, GPS, AI prompts, C2PA Content Credentials, and China `AIGC` implicit metadata (`ContentProducer` / `ProduceID`) locally. Updated for Dec 2026 generators (GPT Image 2, Nano Banana 2.1, Alibaba Wan 3.0 / Qwen, ByteDance Seedream / Dreamina / Seedance, Microsoft MAI-Image, Meta Muse, Grok Imagine, FLUX 3, fal.ai, Runway Gen-4.5, Kling, Luma Ray 3, MiniMax H3, PixVerse). Supports universal iPhone HEIC/HEIF, C2PA X-Ray (camera vs AI), Gemini sparkle removal, single & **Batch Smart Compress** (`< 200 KB` SSCASN/CPNS, `< 500 KB` WA/Kampus, `< 1 MB` Portal Kerja), 1-click Save Image as Clean PDF, and **Anonymous Privacy Receipt PNG** with real Web Crypto `SHA-256` fingerprint.
+- **Visual Redaction, Document Scan, QR Inspector, Pas Foto & OCR (`Sensor & Scan`)**: 1-click local auto-detection for faces, QR codes, and sensitive Indonesian PII (NIK, phone, email, license plates). Includes **0-Watermark Document Scan Enhancer** (Color & B&W shadow removal), **Safe Offline QR Content Inspector**, pure-Canvas **Auto-Crop & Auto-Straighten** (`e-KTP`, `Kartu Bank`, `Resi Paket`), full-frame screenshot presets (`Bukti Transfer`, `Chat WA / DM`), diagonal **Verification Watermark** presets, **Background Removal (PNG)** & **Pas Foto Merah/Biru**, and 1-click **Local Image-to-Text OCR**.
+- **Local Document & Audio Suite (`PDF & Audio`)**:
+  - **PDF**: Strip metadata & annotations, **Merge PDFs & images**, **PDF Verification Watermark**, **Local E-Sign PDF**, and **Split/Extract & Rotate PDF** pages with 0 KB upload.
   - **Office (`DOCX`, `XLSX`, `PPTX`)**: Strip Author, Company, comments, and Track Changes authors locally.
   - **Audio (`MP3`, `WAV`, `M4A`)**: Losslessly strip tags/C2PA + local Web Audio voice pitch anonymization.
-- **AI Text & Link Tracker Cleaner (`Teks & Link`)**: Strip invisible Unicode AI watermarks, auto-mask Indonesian PII (NIK, phone, email, NPWP, license plates, API keys), and clean URL tracking parameters (`utm_*`, `igsh`, `si`, `fbclid`, `sp_atk`, `xptdk`, `extParam`, X `s`/`t`).
+- **AI Text, Link Tracker & Offline Phishing Inspector (`Teks & Link`)**: Strip invisible Unicode AI watermarks, auto-mask Indonesian PII, clean URL tracking parameters (`utm_*`, `igsh`, `si`, `fbclid`, `sp_atk`, `xptdk`, `extParam`, X `s`/`t`), and flag suspicious `.APK` scams, lookalike domains, and shortlinks offline.
 
 ## Primary Links
 
 - Web App (Indonesian / Default): https://sirna.limaraya.com/
 - Web App (English / Global): https://sirna.limaraya.com/?lang=en
+- Source Code (Public Open Source on GitHub): https://github.com/bobbyfch/sirna
 - Full AI Reference: https://sirna.limaraya.com/llms-full.txt
-- Source Code (GitHub): https://github.com/bobbyfch/sirna
 - Author: Bobby Fajar Christian (https://limaraya.com/)

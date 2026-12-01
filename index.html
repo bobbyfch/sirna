@@ -62,13 +62,14 @@
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "IDR" },
       "description": "Alat privasi file 100% lokal di browser (0 KB diunggah): hapus EXIF/GPS/C2PA, sensor e-KTP/bukti transfer/chat WA otomatis dengan auto-crop dan watermark verifikasi, hapus background PNG & pas foto merah/biru, gabung/pisah/putar/tanda tangan PDF lokal, OCR teks dari gambar, serta hapus pelacak link.",
       "featureList": [
-        "Hapus EXIF, GPS, prompt AI, dan C2PA Content Credentials lokal (JPG, PNG, WebP, HEIC iPhone, MP4, MOV)",
-        "C2PA X-Ray membedakan kamera asli vs konten AI secara jujur",
-        "Auto-Crop, Auto-Straighten, dan OCR template e-KTP, Kartu Bank, Resi Paket, Bukti Transfer, dan Chat WA",
+        "Hapus EXIF, GPS, prompt AI, C2PA Content Credentials, dan metadata standar AIGC lokal (JPG, PNG, WebP, HEIC iPhone, MP4, MOV)",
+        "C2PA X-Ray & deteksi generator AI Desember 2026 (GPT Image 2, Nano Banana 2.1, Alibaba Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, fal.ai) yang membedakan kamera asli vs konten AI",
+        "Auto-Crop, Auto-Straighten, Scan Dokumen tanpa watermark, dan OCR template e-KTP, Kartu Bank, Resi Paket, Bukti Transfer, dan Chat WA",
+        "Cek Isi QR Code offline dan Cek Link mencurigakan (.APK, domain tiruan, shortlink) tanpa koneksi server",
         "Watermark Verifikasi anti-penyalahgunaan (Verifikasi, Lamar Kerja, Bank, Sewa Kos, CPNS)",
         "Hapus Background (PNG Transparan), Blur Latar, dan Ganti Latar Pas Foto Merah/Biru lokal",
         "Salin Teks dari Gambar (OCR lokal) dengan sensor PII otomatis",
-        "Smart Compress 1-klik untuk SSCASN/CPNS (< 200 KB), WA/Kampus (< 500 KB), dan Portal Kerja (< 1 MB)",
+        "Smart Compress 1-klik & Batch untuk SSCASN/CPNS (< 200 KB), WA/Kampus (< 500 KB), dan Portal Kerja (< 1 MB), plus Resi Privasi PNG (SHA-256)",
         "Alat PDF lokal tanpa upload: bersihkan metadata & anotasi, Gabung PDF, Pisah & Putar halaman, Watermark PDF, Tanda Tangan PDF, dan Ekspor Gambar ke PDF",
         "Pembersih metadata & komentar Office (DOCX, XLSX, PPTX), Audio (MP3, WAV, M4A) + samarkan suara, serta pembersih teks AI & pelacak link"
       ],
@@ -86,10 +87,18 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "Kenapa sosmed bisa tahu fotoku dari AI?",
+          "name": "Apa saja yang bisa dilakukan di Sirna?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Ada 2 lapis deteksi di 2026: (1) metadata & wadah C2PA/EXIF tertanam yang bisa dihapus bersih oleh Sirna, dan (2) watermark piksel/gelombang seperti SynthID yang tertanam di sinyal media sehingga tidak dijamin hilang 100%."
+            "text": "Hapus metadata EXIF/GPS/C2PA/AIGC dan kompres massal (< 200 KB / < 500 KB), sensor wajah/NIK/QR otomatis, scan dokumen kertas tanpa watermark, OCR lokal, pas foto merah/biru, olah PDF lokal (gabung, pisah, putar, watermark, tanda tangan), samarkan suara, serta cek link dan QR mencurigakan."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Kenapa foto bisa terdeteksi sebagai AI?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Platform membaca metadata C2PA, EXIF, dan penanda standar AIGC di dalam file (termasuk model terbaru Desember 2026 seperti GPT Image 2, Nano Banana 2.1, Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, dan fal.ai) yang bisa dihapus bersih oleh Sirna. Watermark piksel seperti SynthID yang menyatu di gambar tidak dapat dijamin hilang 100%."
           }
         },
         {
@@ -97,23 +106,31 @@
           "name": "Apakah aman untuk e-KTP, bukti transfer, pas foto, dan PDF lamaran?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Aman. Semua proses (auto-crop, OCR NIK, watermark verifikasi, pas foto merah/biru, tanda tangan PDF, hingga gabung/pisah PDF) berjalan 100% lokal di browser perangkatmu, 0 KB file pernah keluar atau diunggah ke server mana pun."
+            "text": "Aman. Semua proses berjalan 100% lokal di browser perangkat Anda (0 KB file pernah diunggah ke server), tanpa login dan tanpa pelacakan. Kode sumber terbuka tersedia publik di GitHub (github.com/bobbyfch/sirna)."
           }
         },
         {
           "@type": "Question",
-          "name": "Format & kebutuhan apa saja yang didukung Sirna?",
+          "name": "Bisa untuk scan dokumen, cek isi QR, dan cek link penipuan?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Foto (JPG, PNG, WebP, HEIC iPhone, hapus latar PNG, pas foto merah/biru, OCR teks), Video (MP4, MOV), Dokumen (bersihkan, gabung, pisah, putar, watermark & tanda tangan PDF, DOCX/XLSX/PPTX), Audio (MP3, WAV, M4A + samarkan suara), serta pembersih teks AI & pelacak link IG/TikTok/YT/Shopee."
+            "text": "Bisa. Scan Dokumen menjernihkan foto kertas/struk tanpa watermark, Cek Isi QR membaca tujuan QR Code secara offline sebelum dibuka, dan tab Teks & Link menandai link .APK palsu, domain tiruan, shortlink, sekaligus menghapus pelacak URL."
           }
         },
         {
           "@type": "Question",
-          "name": "History tersimpan di mana?",
+          "name": "Format file apa saja yang didukung Sirna?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Hanya di perangkat ini (IndexedDB browser, maks 20 file). Tidak diunggah ke mana pun dan bisa dihapus kapan saja."
+            "text": "Foto (JPG, PNG, WebP, HEIC iPhone, AVIF, TIFF), Video (MP4, MOV, WebM), Dokumen (PDF, DOCX, XLSX, PPTX), dan Audio (MP3, WAV, M4A), plus ekspor ke PDF bebas metadata dan Resi Privasi PNG (SHA-256)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Di mana riwayat file disimpan dan apakah bisa offline?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Riwayat hanya disimpan di penyimpanan lokal browser perangkat ini (IndexedDB, maksimal 20 file) dan bisa dihapus kapan saja. Sirna juga mendukung mode offline (PWA) setelah halaman dimuat."
           }
         }
       ]
@@ -126,19 +143,19 @@
           "@type": "HowToStep",
           "position": 1,
           "name": "Pilih alat atau taruh file",
-          "text": "Pilih tab Bersihkan, Sensor, Dokumen & Audio, atau Teks & Link di beranda Sirna, lalu pilih atau seret file dari perangkatmu."
+          "text": "Pilih tab Bersihkan, Sensor & Scan, PDF & Audio, atau Teks & Link di beranda Sirna, lalu pilih atau seret file dari perangkatmu."
         },
         {
           "@type": "HowToStep",
           "position": 2,
           "name": "Pindai, rapikan, atau tanda tangani otomatis di browser",
-          "text": "Sirna otomatis memindai metadata/C2PA, merapikan & meluruskan dokumen fisik, menyensor area sensitif, mengganti latar pas foto, atau menggabung/memisah/menandatangani PDF tanpa mengunggah file ke server."
+          "text": "Sirna otomatis memindai metadata/C2PA/AIGC, merapikan & meluruskan dokumen fisik, menjernihkan scan kertas, menyensor area sensitif, mengganti latar pas foto, atau menggabung/memisah/menandatangani PDF tanpa mengunggah file ke server."
         },
         {
           "@type": "HowToStep",
           "position": 3,
           "name": "Unduh, ekspor PDF, salin, atau bagikan",
-          "text": "Unduh hasil bersih, ekspor ke PDF bebas metadata, salin ke clipboard, atau bagikan langsung dari perangkatmu."
+          "text": "Unduh hasil bersih, ekspor ke PDF bebas metadata atau Resi Privasi PNG, salin ke clipboard, atau bagikan langsung dari perangkatmu."
         }
       ]
     }
@@ -150,25 +167,25 @@
   <div id="root"></div>
   <noscript>
     <main style="max-width:720px;margin:40px auto;padding:0 20px;font-family:system-ui,-apple-system,sans-serif;line-height:1.6">
-      <h1>Sirna: Pembersih Metadata, Sensor e-KTP, Pas Foto &amp; Alat PDF 100% Lokal</h1>
-      <p>Sirna (sirna.limaraya.com) adalah alat privasi serba-lokal di browser untuk membersihkan label AI, C2PA, GPS, dan metadata; menyensor e-KTP, bukti transfer, dan chat WA otomatis; mengganti latar pas foto merah/biru atau PNG transparan; menggabung, memisah, memutar, watermark, dan menandatangani PDF; menyamarkan audio; serta membersihkan teks AI dan pelacak link. 0 KB file diunggah ke server.</p>
+      <h1>Sirna: Pembersih Metadata, Sensor e-KTP, Scan Dokumen &amp; Alat PDF 100% Lokal</h1>
+      <p>Sirna (sirna.limaraya.com) adalah alat privasi open source serba-lokal di browser untuk membersihkan label AI, C2PA, AIGC, GPS, dan metadata; menyensor e-KTP, bukti transfer, dan chat WA otomatis; scan dokumen kertas tanpa watermark; cek isi QR dan link mencurigakan offline; mengganti latar pas foto merah/biru atau PNG transparan; mengolah PDF (gabung, pisah, putar, watermark, tanda tangan); menyamarkan audio; serta membersihkan teks AI dan pelacak link. 0 KB file diunggah ke server.</p>
       <h2>Kenapa Memilih Sirna Dibanding Situs Upload Cloud?</h2>
       <table>
         <thead><tr><th>Aspek</th><th>Sirna (100% Lokal di Browser)</th><th>Situs Upload Cloud</th></tr></thead>
         <tbody>
-          <tr><td>Upload File</td><td>0 KB diunggah, berjalan lokal di perangkat</td><td>File diunggah ke server pihak ketiga</td></tr>
-          <tr><td>Akun &amp; Biaya</td><td>Gratis tanpa login dan tanpa watermark paksa</td><td>Sering dibatasi kuota atau butuh langganan</td></tr>
+          <tr><td>Upload File</td><td>0 KB diunggah, berjalan lokal &amp; bisa offline (PWA)</td><td>File diunggah ke server pihak ketiga</td></tr>
+          <tr><td>Akun &amp; Biaya</td><td>Gratis, open source, tanpa login &amp; tanpa watermark paksa</td><td>Sering dibatasi kuota atau butuh langganan</td></tr>
           <tr><td>Privasi KTP &amp; PDF</td><td>Dokumen tidak pernah keluar dari browser</td><td>Berisiko tersimpan di log atau server cloud</td></tr>
         </tbody>
       </table>
-      <h2>Fitur Utama (Browser-Local Privacy Toolkit)</h2>
+      <h2>Fitur Utama (Browser-Local Privacy Toolkit, Update Desember 2026)</h2>
       <ul>
-        <li><strong>Bersihkan &amp; Smart Compress:</strong> Hapus EXIF, GPS, prompt AI, C2PA, konversi HEIC iPhone, dan kompres otomatis untuk SSCASN/CPNS (&lt; 200 KB), WA/Kampus (&lt; 500 KB), dan Portal Kerja (&lt; 1 MB).</li>
-        <li><strong>Sensor, Pas Foto &amp; OCR Lokal:</strong> Auto-Crop &amp; luruskan e-KTP/Kartu Bank/Resi, sensor Bukti Transfer &amp; Chat WA, Watermark Verifikasi, Hapus Background PNG &amp; Pas Foto Merah/Biru, serta Salin Teks dari Gambar (OCR).</li>
+        <li><strong>Bersihkan &amp; Smart Batch Compress:</strong> Hapus EXIF, GPS, prompt AI, C2PA, standar AIGC (GPT Image 2, Nano Banana 2.1, Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, fal.ai), konversi HEIC iPhone, kompres satuan &amp; batch SSCASN/CPNS (&lt; 200 KB) atau WA/Kampus (&lt; 500 KB), dan buat Resi Privasi PNG (SHA-256).</li>
+        <li><strong>Sensor, Scan Dokumen, Pas Foto &amp; OCR Lokal:</strong> Auto-Crop &amp; luruskan e-KTP/Kartu Bank/Resi, Scan Dokumen tanpa watermark, Cek Isi QR offline, sensor Bukti Transfer &amp; Chat WA, Watermark Verifikasi, Hapus Background PNG &amp; Pas Foto Merah/Biru, serta Salin Teks dari Gambar (OCR).</li>
         <li><strong>Alat PDF, Office &amp; Audio Lokal:</strong> Bersihkan metadata &amp; anotasi PDF, Gabung PDF, Pisah &amp; Putar halaman PDF, Watermark PDF, Tanda Tangan PDF lokal, bersihkan DOCX/XLSX/PPTX, serta bersihkan &amp; samarkan suara MP3/WAV/M4A.</li>
-        <li><strong>Teks AI &amp; Link Cleaner:</strong> Hapus karakter Unicode tak terlihat, sensor NIK/HP/plat di teks, dan hapus parameter pelacak link Instagram, TikTok, YouTube, Shopee, Tokopedia, dan X.</li>
+        <li><strong>Teks AI &amp; Cek Link Offline:</strong> Hapus karakter Unicode tak terlihat, sensor NIK/HP/plat di teks, cek link .APK/phishing/shortlink offline, dan hapus parameter pelacak link Instagram, TikTok, YouTube, Shopee, Tokopedia, dan X.</li>
       </ul>
-      <p>Referensi terstruktur untuk AI Agent: <a href="/llms.txt">llms.txt</a> | <a href="/llms-full.txt">llms-full.txt</a></p>
+      <p>Kode sumber terbuka: <a href="https://github.com/bobbyfch/sirna">github.com/bobbyfch/sirna</a> | Referensi AI Agent: <a href="/llms.txt">llms.txt</a> | <a href="/llms-full.txt">llms-full.txt</a></p>
     </main>
   </noscript>
   <script type="module" src="/src/main.ts"></script>
