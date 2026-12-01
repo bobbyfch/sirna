@@ -640,6 +640,79 @@ export function App() {
     }
   }, [inspectSafe, options.format, options.quality, selected, showToast]);
 
+  const handleAutoCropStraighten = useCallback(
+    async (silent = false) => {
+      if (!selected || selected.kind !== "image") {
+        return { blob: null as Blob | null, changed: false, cropped: false, straightened: false, angleDeg: 0 };
+      }
+      setRedacting(true);
+      try {
+        const curV = selected.versions.find(v => v.label === selected.currentVersion);
+        const srcBlob = curV ? curV.blob : selected.file;
+        const targetMime =
+          options.format === "same"
+            ? curV?.mime === "image/png" || curV?.mime === "image/webp"
+              ? curV.mime
+              : "image/jpeg"
+            : options.format;
+        const { autoCropAndStraightenDocument } = await import("./engine/docscan");
+        const res = await autoCropAndStraightenDocument(srcBlob, targetMime, options.quality);
+        if (!res.changed) {
+          if (!silent) showToast("Dokumen sudah rapi & lurus ✓");
+          return { blob: srcBlob, changed: false, cropped: false, straightened: false, angleDeg: 0 };
+        }
+
+        const url = URL.createObjectURL(res.blob);
+        const scan = await scanMediaBlob(res.blob, "image");
+        const insp = await inspectSafe(res.blob, selected.file.name);
+        const parts: string[] = [];
+        if (res.cropped) parts.push("auto-crop");
+        if (res.straightened) parts.push(`diluruskan ${Math.abs(res.angleDeg)}°`);
+
+        setItems(prev =>
+          prev.map(x => {
+            if (x.id !== selected.id) return x;
+            const prevSensor = x.versions.find(v => v.label === "Sensor");
+            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
+            const others = x.versions.filter(v => v.label !== "Sensor");
+            return {
+              ...x,
+              alreadyClean: false,
+              versions: [
+                ...others,
+                {
+                  label: "Sensor",
+                  blob: res.blob,
+                  url,
+                  mime: res.mime,
+                  scan,
+                  lossless: false,
+                  note: `Dokumen dirapikan (${parts.join(" & ")}) lokal.`,
+                },
+              ],
+              currentVersion: "Sensor",
+              currentInspection: insp,
+            };
+          }),
+        );
+        if (!silent) showToast(`Dokumen dirapikan (${parts.join(" & ")}) ✓`);
+        return {
+          blob: res.blob,
+          changed: true,
+          cropped: res.cropped,
+          straightened: res.straightened,
+          angleDeg: res.angleDeg,
+        };
+      } catch (err) {
+        if (!silent) showToast(err instanceof Error ? err.message : "Gagal merapikan dokumen.");
+        return { blob: null as Blob | null, changed: false, cropped: false, straightened: false, angleDeg: 0 };
+      } finally {
+        setRedacting(false);
+      }
+    },
+    [inspectSafe, options.format, options.quality, selected, showToast],
+  );
+
   const handleStripPdfAnnotations = useCallback(async () => {
     if (!selected || selected.kind !== "pdf") return;
     setRedacting(true);
@@ -988,6 +1061,7 @@ export function App() {
           onChangeProfile={p => void handleChangeProfile(p)}
           onApplyChanges={() => void handleApplyChanges()}
           onApplyRedactions={(boxes, wm) => handleApplyRedactions(boxes, wm)}
+          onAutoCropStraighten={silent => handleAutoCropStraighten(silent)}
           onBlurBackground={() => handleBlurBackground()}
           onStripPdfAnnotations={() => handleStripPdfAnnotations()}
           onAnonymizeVoice={st => handleAnonymizeVoice(st)}

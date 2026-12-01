@@ -5,7 +5,15 @@
    3. QR / Barcode Detection (native BarcodeDetector -> lazy jsQR ~45 KB)
    4. Sensitive Text / PII OCR (lazy Tesseract.js self-hosted ~1.9 MB eng fast) */
 
-import { clampBox, detectFacesNative, hasNativeFaceDetector, type RedactBox, type RedactStyle } from "./redact";
+import {
+  buildRedactTemplate,
+  clampBox,
+  detectFacesNative,
+  hasNativeFaceDetector,
+  type RedactBox,
+  type RedactStyle,
+  type RedactTemplateId,
+} from "./redact";
 
 /** Match sensitive Indonesian PII tokens (NIK 16-digit, Phone, Email, Card/Account, License Plate). */
 export function isSensitiveOcrToken(raw: string): boolean {
@@ -347,3 +355,198 @@ export async function detectSensitiveTextOcr(
     await worker.terminate();
   }
 }
+
+interface OcrLineNorm {
+  text: string;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+async function extractOcrLines(blob: Blob): Promise<OcrLineNorm[]> {
+  const Tesseract = await import("tesseract.js");
+  const bmp = await createImageBitmap(blob);
+  const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+  const sw = Math.max(1, Math.round(bmp.width * scale));
+  const sh = Math.max(1, Math.round(bmp.height * scale));
+  const cv = document.createElement("canvas");
+  cv.width = sw;
+  cv.height = sh;
+  const ctx = cv.getContext("2d");
+  if (!ctx) {
+    bmp.close();
+    return [];
+  }
+  ctx.drawImage(bmp, 0, 0, sw, sh);
+  bmp.close();
+
+  const worker = await Tesseract.createWorker("eng", 1, {
+    workerPath: "/assets/ml/tesseract/worker.min.js",
+    corePath: "/assets/ml/tesseract",
+    langPath: "/assets/ml",
+    cacheMethod: "readOnly",
+  });
+  try {
+    const res = await worker.recognize(cv, {}, { blocks: true });
+    const lines: OcrLineNorm[] = [];
+    for (const block of res.data.blocks ?? []) {
+      for (const para of block.paragraphs ?? []) {
+        for (const line of para.lines ?? []) {
+          const text = (line.text || "").trim();
+          const bb = line.bbox;
+          if (!text || !bb) continue;
+          lines.push({
+            text,
+            x0: bb.x0 / sw,
+            y0: bb.y0 / sh,
+            x1: bb.x1 / sw,
+            y1: bb.y1 / sh,
+          });
+        }
+      }
+    }
+    return lines;
+  } finally {
+    await worker.terminate();
+  }
+}
+
+/**
+ * 5. Smart Document Template Alignment (e-KTP Indo, Kartu Bank, Resi Paket).
+ * Runs local OCR/QR anchor detection on the (already cropped & straightened) card so boxes land
+ * directly on the real text fields instead of blind percentages, with calibrated fallback.
+ */
+export async function detectDocumentTemplateSmart(
+  blob: Blob,
+  template: RedactTemplateId,
+  style: RedactStyle,
+  emoji?: string,
+  strength = 0.75,
+): Promise<{ boxes: RedactBox[]; anchored: boolean }> {
+  const fallback = buildRedactTemplate(template, style, emoji, strength);
+  const ts = Date.now();
+
+  try {
+    if (template === "resi") {
+      const [qrBoxes, ocrBoxes] = await Promise.all([
+        detectQrCodesUniversal(blob, style, emoji).catch(() => [] as RedactBox[]),
+        detectSensitiveTextOcr(blob, style, emoji).catch(() => [] as RedactBox[]),
+      ]);
+      const combined: RedactBox[] = [
+        ...qrBoxes.map((b, i) => ({ ...b, strength, label: i === 0 ? "QR / Barcode" : `QR ${i + 1}` })),
+        ...ocrBoxes.map((b, i) => ({ ...b, strength, label: i === 0 ? "HP / Info" : `Teks ${i + 1}` })),
+      ];
+      if (combined.length > 0) return { boxes: combined, anchored: true };
+      return { boxes: fallback, anchored: false };
+    }
+
+    const lines = await extractOcrLines(blob);
+    if (lines.length === 0) return { boxes: fallback, anchored: false };
+
+    if (template === "card") {
+      const cardBoxes: RedactBox[] = [];
+      for (const ln of lines) {
+        const digits = ln.text.replace(/[\s.-]/g, "");
+        if (/\d{12,19}/.test(digits)) {
+          const norm = clampBox({ x: ln.x0 - 0.02, y: ln.y0 - 0.015, w: ln.x1 - ln.x0 + 0.04, h: ln.y1 - ln.y0 + 0.03 });
+          if (norm) cardBoxes.push({ id: `tpl-card-num-${ts}-${cardBoxes.length}`, ...norm, style, emoji, strength, label: "Nomor Kartu" });
+        } else if (/\b\d{2}\s*\/\s*\d{2,4}\b/.test(ln.text)) {
+          const norm = clampBox({ x: ln.x0 - 0.02, y: ln.y0 - 0.015, w: ln.x1 - ln.x0 + 0.04, h: ln.y1 - ln.y0 + 0.03 });
+          if (norm) cardBoxes.push({ id: `tpl-card-exp-${ts}-${cardBoxes.length}`, ...norm, style, emoji, strength, label: "Masa Berlaku" });
+        }
+      }
+      if (cardBoxes.length > 0) return { boxes: cardBoxes, anchored: true };
+      return { boxes: fallback, anchored: false };
+    }
+
+    /* e-KTP Indo: align NIK, Nama & TTL, Alamat, and Tanda Tangan directly to OCR anchor rows */
+    const nikLine = lines.find(
+      l => /\bnik\b/i.test(l.text) || /\d{12,16}/.test(l.text.replace(/[\s.-]/g, "")),
+    );
+    const namaLine = lines.find(l => /\bnama\b/i.test(l.text) && l.y0 > 0.18 && l.y0 < 0.42);
+    const ttlLine = lines.find(
+      l => /tempat|lahir|\d{2}[-/]\d{2}[-/]\d{4}/i.test(l.text) && l.y0 > 0.22 && l.y0 < 0.48,
+    );
+    const addrLines = lines.filter(
+      l => /alamat|rt\s*\/?\s*rw|kel\s*\/?\s*desa|kecamatan/i.test(l.text) && l.y0 > 0.34 && l.y0 < 0.72,
+    );
+
+    const anyAnchor = Boolean(nikLine || namaLine || ttlLine || addrLines.length > 0);
+    if (!anyAnchor) return { boxes: fallback, anchored: false };
+
+    /* Compute vertical anchor drift if NIK was found, so any missing fallback stays aligned */
+    const dy = nikLine ? Math.max(-0.08, Math.min(0.08, nikLine.y0 - 0.185)) : 0;
+    const valX = 0.21;
+    const valW = 0.49;
+    const out: RedactBox[] = [];
+
+    if (nikLine) {
+      const norm = clampBox({
+        x: valX,
+        y: nikLine.y0 - 0.012,
+        w: valW,
+        h: Math.max(0.075, nikLine.y1 - nikLine.y0 + 0.024),
+      });
+      if (norm) out.push({ id: `tpl-ktp-nik-${ts}`, ...norm, style, emoji, strength, label: "NIK" });
+    } else {
+      out.push({ ...fallback[0], y: Math.max(0.05, fallback[0].y + dy) });
+    }
+
+    if (namaLine || ttlLine) {
+      const topY = namaLine ? namaLine.y0 - 0.01 : (ttlLine!.y0 - 0.065);
+      const botY = ttlLine ? ttlLine.y1 + 0.012 : (namaLine!.y1 + 0.065);
+      const norm = clampBox({ x: valX, y: topY, w: valW, h: Math.max(0.10, botY - topY) });
+      if (norm) out.push({ id: `tpl-ktp-nama-${ts}`, ...norm, style, emoji, strength, label: "Nama & TTL" });
+    } else {
+      out.push({ ...fallback[1], y: Math.max(0.12, fallback[1].y + dy) });
+    }
+
+    if (addrLines.length > 0) {
+      const topY = Math.min(...addrLines.map(l => l.y0)) - 0.01;
+      const botY = Math.max(...addrLines.map(l => l.y1)) + 0.015;
+      const norm = clampBox({ x: valX, y: topY, w: valW, h: Math.max(0.14, botY - topY) });
+      if (norm) out.push({ id: `tpl-ktp-addr-${ts}`, ...norm, style, emoji, strength, label: "Alamat" });
+    } else {
+      out.push({ ...fallback[2], y: Math.max(0.25, fallback[2].y + dy) });
+    }
+
+    /* Tanda Tangan region (bottom-right below photo) */
+    out.push({ ...fallback[3], y: Math.max(0.55, Math.min(0.78, fallback[3].y + dy)) });
+    return { boxes: out, anchored: true };
+  } catch {
+    return { boxes: fallback, anchored: false };
+  }
+}
+
+/**
+ * 6. 1-Click Universal Smart Scan: runs Face + QR + Sensitive Text (NIK/HP/Email/Plat) locally together.
+ */
+export async function detectAllSensitiveAuto(
+  blob: Blob,
+  style: RedactStyle,
+  emoji?: string,
+  strength = 0.75,
+): Promise<{ boxes: RedactBox[]; counts: { faces: number; qr: number; text: number } }> {
+  const [faceRes, qrRes, ocrRes] = await Promise.all([
+    detectFacesUniversal(blob, style, emoji).catch(() => ({ boxes: [] as RedactBox[], engine: "mediapipe" as const })),
+    detectQrCodesUniversal(blob, style, emoji).catch(() => [] as RedactBox[]),
+    detectSensitiveTextOcr(blob, style, emoji).catch(() => [] as RedactBox[]),
+  ]);
+
+  const boxes: RedactBox[] = [
+    ...faceRes.boxes.map((b, i) => ({ ...b, strength, label: b.label || `Wajah ${i + 1}` })),
+    ...qrRes.map((b, i) => ({ ...b, strength, label: b.label || `QR ${i + 1}` })),
+    ...ocrRes.map((b, i) => ({ ...b, strength, label: b.label || `Teks ${i + 1}` })),
+  ];
+
+  return {
+    boxes,
+    counts: {
+      faces: faceRes.boxes.length,
+      qr: qrRes.length,
+      text: ocrRes.length,
+    },
+  };
+}
+

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Check,
   Copy,
+  Crop,
   Download,
   EyeOff,
   FileAudio,
@@ -42,7 +43,6 @@ import {
 } from "../engine/media";
 import type { CleanProfile } from "../engine/cleaner";
 import {
-  buildRedactTemplate,
   defaultKtpWatermarkText,
   REDACT_EMOJIS,
   type RedactBox,
@@ -75,6 +75,13 @@ interface WorkbenchProps {
   onChangeProfile: (profile: CleanProfile) => void;
   onApplyChanges: () => void;
   onApplyRedactions: (boxes: RedactBox[], watermarkText?: string) => Promise<void>;
+  onAutoCropStraighten: (silent?: boolean) => Promise<{
+    blob: Blob | null;
+    changed: boolean;
+    cropped: boolean;
+    straightened: boolean;
+    angleDeg: number;
+  }>;
   onBlurBackground: () => Promise<void>;
   onStripPdfAnnotations: () => Promise<void>;
   onAnonymizeVoice: (semitones: number) => Promise<void>;
@@ -110,6 +117,7 @@ export function Workbench({
   onChangeProfile,
   onApplyChanges,
   onApplyRedactions,
+  onAutoCropStraighten,
   onBlurBackground,
   onStripPdfAnnotations,
   onAnonymizeVoice,
@@ -134,7 +142,7 @@ export function Workbench({
   const [wmEnabled, setWmEnabled] = useState(false);
   const [wmText, setWmText] = useState<string>(() => defaultKtpWatermarkText());
   const [voicePitch, setVoicePitch] = useState<number>(-3.2);
-  const [autoScanMode, setAutoScanMode] = useState<"face" | "qr" | "ocr" | null>(null);
+  const [autoScanMode, setAutoScanMode] = useState<"all" | "face" | "qr" | "ocr" | RedactTemplateId | null>(null);
 
   const canNativeShare = canShareFilesNatively();
 
@@ -303,17 +311,63 @@ export function Workbench({
     }
   };
 
-  const applyRedactTemplate = (tpl: RedactTemplateId) => {
-    const boxes = buildRedactTemplate(tpl, redactStyle, redactEmoji, redactStrength);
-    setRedactBoxes(boxes);
-    setSelectedBoxId(boxes[0]?.id ?? null);
-    if (tpl === "ktp") {
-      setWmEnabled(true);
-      onToast("Template e-KTP + Watermark dipasang — geser & resize kotak sesuai pasnya ✓");
-    } else if (tpl === "card") {
-      onToast("Template Kartu Bank dipasang — sesuaikan posisi kotak jika perlu ✓");
-    } else {
-      onToast("Template Resi Paket dipasang — sesuaikan posisi kotak jika perlu ✓");
+  const handleAutoScanAll = async () => {
+    if (selected.kind !== "image") return;
+    setAutoScanMode("all");
+    try {
+      const srcBlob = curVersion ? curVersion.blob : selected.file;
+      const { detectAllSensitiveAuto } = await import("../engine/autodetect");
+      const { boxes, counts } = await detectAllSensitiveAuto(srcBlob, redactStyle, redactEmoji, redactStrength);
+      if (boxes.length === 0) {
+        onToast("Tidak ditemukan wajah, QR, atau NIK/HP — seret manual di atas gambar.");
+      } else {
+        setRedactBoxes(prev => [...prev, ...boxes]);
+        setSelectedBoxId(boxes[0]?.id ?? null);
+        const parts: string[] = [];
+        if (counts.faces) parts.push(`${counts.faces} wajah`);
+        if (counts.qr) parts.push(`${counts.qr} QR`);
+        if (counts.text) parts.push(`${counts.text} teks`);
+        onToast(`Otomatis menandai ${parts.join(", ")} · bisa digeser & resize ✓`);
+      }
+    } catch {
+      onToast("Gagal memindai otomatis — gunakan seret manual.");
+    } finally {
+      setAutoScanMode(null);
+    }
+  };
+
+  const applyRedactTemplate = async (tpl: RedactTemplateId) => {
+    if (selected.kind !== "image") return;
+    setAutoScanMode(tpl);
+    try {
+      /* Step 1: Auto-detect card edges, crop padding & straighten tilt first */
+      const prep = await onAutoCropStraighten(true);
+      const workingBlob = prep.blob ?? (curVersion ? curVersion.blob : selected.file);
+
+      /* Step 2: Smart OCR/QR-anchored alignment onto the straightened document */
+      const { detectDocumentTemplateSmart } = await import("../engine/autodetect");
+      const { boxes, anchored } = await detectDocumentTemplateSmart(
+        workingBlob,
+        tpl,
+        redactStyle,
+        redactEmoji,
+        redactStrength,
+      );
+      setRedactBoxes(boxes);
+      setSelectedBoxId(boxes[0]?.id ?? null);
+      if (tpl === "ktp") setWmEnabled(true);
+
+      const label = tpl === "ktp" ? "e-KTP" : tpl === "card" ? "Kartu Bank" : "Resi Paket";
+      const steps: string[] = [];
+      if (prep.cropped) steps.push("auto-crop");
+      if (prep.straightened) steps.push(`luruskan ${Math.abs(prep.angleDeg)}°`);
+      if (anchored) steps.push("pas OCR");
+      const detail = steps.length > 0 ? ` (${steps.join(" + ")})` : "";
+      onToast(`${label}${detail} siap — klik kotak untuk geser/resize jika perlu ✓`);
+    } catch {
+      onToast("Gagal menyiapkan template otomatis.");
+    } finally {
+      setAutoScanMode(null);
     }
   };
 
@@ -817,8 +871,8 @@ export function Workbench({
             </div>
           )}
 
-          {/* Compact 3-Cell Privacy Strip */}
-          {beforeInsp && (
+          {/* Compact 3-Cell Privacy Strip (Clean mode or non-image) */}
+          {beforeInsp && (activeTool === "clean" || selected.kind !== "image") && (
             <div
               id="privacyReceipt"
               className="grid grid-cols-3 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--bg)]"
@@ -904,77 +958,80 @@ export function Workbench({
             </div>
           )}
 
-          {/* Anonymous Social Share Bar (zero PII / no filename shared) */}
-          {selected.status === "done" && (!isOriginal || selected.alreadyClean) && !settingsOutdated && (
-            <div
-              id="socialShareBar"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2"
-            >
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--muted)]">
-                <Share2 className="h-3 w-3" />
-                Bagikan hasil
-              </span>
-              {(() => {
-                const summaryText = buildPrivacyShareText({
-                  removedCount,
-                  scoreBefore,
-                  scoreAfter,
-                  bytesSaved,
-                  isAi: selected.aiVerdict === "ai-detected",
-                });
-                const encoded = encodeURIComponent(summaryText);
-                return (
-                  <div className="flex items-center gap-1">
-                    <a
-                      href={`https://x.com/intent/tweet?text=${encoded}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Bagikan ringkasan privasi ke X"
-                      className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                    >
-                      X
-                    </a>
-                    <a
-                      href={`https://wa.me/?text=${encoded}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Bagikan ringkasan privasi ke WhatsApp"
-                      className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--clean)] hover:text-[var(--clean)]"
-                    >
-                      WA
-                    </a>
-                    <a
-                      href={`https://www.threads.net/intent/post?text=${encoded}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Bagikan ringkasan privasi ke Threads"
-                      className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                    >
-                      Threads
-                    </a>
-                    <button
-                      type="button"
-                      id="copyShareSummaryBtn"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(summaryText);
-                          onToast("Ringkasan anonim disalin ✓ (tanpa nama file)");
-                        } catch {
-                          onToast("Gagal menyalin ringkasan.");
-                        }
-                      }}
-                      aria-label="Salin ringkasan anonim"
-                      className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-[10.5px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
-                    >
-                      <Copy className="h-3 w-3" />
-                    </button>
-                  </div>
-                );
-              })()}
-            </div>
-          )}
+          {/* Anonymous Social Share Bar (zero PII / no filename shared — shown in Clean & non-image views) */}
+          {(activeTool === "clean" || selected.kind !== "image") &&
+            selected.status === "done" &&
+            (!isOriginal || selected.alreadyClean) &&
+            !settingsOutdated && (
+              <div
+                id="socialShareBar"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2"
+              >
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--muted)]">
+                  <Share2 className="h-3 w-3" />
+                  Bagikan hasil
+                </span>
+                {(() => {
+                  const summaryText = buildPrivacyShareText({
+                    removedCount,
+                    scoreBefore,
+                    scoreAfter,
+                    bytesSaved,
+                    isAi: selected.aiVerdict === "ai-detected",
+                  });
+                  const encoded = encodeURIComponent(summaryText);
+                  return (
+                    <div className="flex items-center gap-1">
+                      <a
+                        href={`https://x.com/intent/tweet?text=${encoded}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Bagikan ringkasan privasi ke X"
+                        className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      >
+                        X
+                      </a>
+                      <a
+                        href={`https://wa.me/?text=${encoded}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Bagikan ringkasan privasi ke WhatsApp"
+                        className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--clean)] hover:text-[var(--clean)]"
+                      >
+                        WA
+                      </a>
+                      <a
+                        href={`https://www.threads.net/intent/post?text=${encoded}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Bagikan ringkasan privasi ke Threads"
+                        className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      >
+                        Threads
+                      </a>
+                      <button
+                        type="button"
+                        id="copyShareSummaryBtn"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(summaryText);
+                            onToast("Ringkasan anonim disalin ✓ (tanpa nama file)");
+                          } catch {
+                            onToast("Gagal menyalin ringkasan.");
+                          }
+                        }}
+                        aria-label="Salin ringkasan anonim"
+                        className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-[10.5px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
+                      >
+                        <Copy className="h-3 w-3" />
+                      </button>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
 
-          {isOriginal && selected.alreadyClean && !settingsOutdated && (
+          {activeTool === "clean" && isOriginal && selected.alreadyClean && !settingsOutdated && (
             <div
               id="alreadyCleanNotice"
               className="rounded-xl border border-[var(--clean)]/25 bg-[var(--clean-soft)] p-3 text-[11.5px] leading-relaxed text-[var(--ink)]"
@@ -991,7 +1048,7 @@ export function Workbench({
             </div>
           )}
 
-          {isOriginal && !selected.alreadyClean && (
+          {activeTool === "clean" && isOriginal && !selected.alreadyClean && (
             <p className="text-xs text-[var(--muted)]">
               Sedang melihat versi asli. Pilih <strong>Bersih</strong> untuk mengunduh.
             </p>
@@ -1232,10 +1289,43 @@ export function Workbench({
           {/* Visual Redaction (Sensor Privasi) Controls */}
           {activeTool === "redact" && selected.kind === "image" && (
             <div id="redactPanel" className="flex flex-col gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
-              {/* 1-Click Indonesian Templates (Fully Tunable) */}
+              {/* Step 1: 1-Click Automatic Actions */}
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  id="autoScanAllBtn"
+                  disabled={autoScanMode !== null || redacting}
+                  onClick={() => void handleAutoScanAll()}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-2.5 text-[11.5px] font-bold text-[var(--bg)] hover:opacity-90"
+                >
+                  {autoScanMode === "all" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <span className="truncate">{autoScanMode === "all" ? "Memindai…" : "Pindai Otomatis"}</span>
+                </button>
+                <button
+                  type="button"
+                  id="autoCropBtn"
+                  disabled={autoScanMode !== null || redacting}
+                  onClick={() => void onAutoCropStraighten(false)}
+                  title="Deteksi tepi dokumen/kartu, potong margin & luruskan miring otomatis"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                >
+                  {redacting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                  ) : (
+                    <Crop className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <span className="truncate">Crop &amp; Luruskan</span>
+                </button>
+              </div>
+
+              {/* Step 2: Smart Indonesian Document Templates (Auto-Crop + Straighten + OCR Align) */}
               <div>
                 <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">
-                  Template cepat (bisa digeser &amp; di-resize)
+                  Dokumen otomatis (auto-crop, luruskan &amp; pas)
                 </span>
                 <div className="grid grid-cols-3 gap-1" role="group" aria-label="Template sensor dokumen Indonesia">
                   {(
@@ -1249,15 +1339,18 @@ export function Workbench({
                       key={tpl.id}
                       type="button"
                       data-redact-template={tpl.id}
-                      onClick={() => applyRedactTemplate(tpl.id)}
-                      className="h-8 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      disabled={autoScanMode !== null || redacting}
+                      onClick={() => void applyRedactTemplate(tpl.id)}
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-1.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                     >
-                      {tpl.label}
+                      {autoScanMode === tpl.id && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                      <span className="truncate">{tpl.label}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
+              {/* Step 3: Style & Intensity Tuning */}
               <div
                 role="group"
                 aria-label="Gaya sensor"
@@ -1357,72 +1450,76 @@ export function Workbench({
                 </div>
               )}
 
-              <p className="text-[11px] leading-relaxed text-[var(--muted)]">
-                Klik kotak untuk geser, ubah ukuran dari 4 sudut, atau tekan <strong>×</strong> / <strong>Del</strong> untuk hapus.
-              </p>
-
-              {/* 1-Click Universal Local Auto-Detection Grid */}
-              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Deteksi otomatis lokal">
+              {/* Compact Individual Auto-Detectors */}
+              <div className="grid grid-cols-4 gap-1" role="group" aria-label="Deteksi satuan lokal">
                 <button
                   type="button"
                   id="autoFaceBtn"
                   disabled={autoScanMode !== null || redacting}
                   onClick={() => void handleAutoFaces()}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                  title="Deteksi wajah otomatis"
+                  className="inline-flex h-8 flex-col items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                 >
                   {autoScanMode === "face" ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <ScanFace className="h-3.5 w-3.5 shrink-0" />
+                    <span className="inline-flex items-center gap-1">
+                      <ScanFace className="h-3 w-3 shrink-0" />
+                      Wajah
+                    </span>
                   )}
-                  <span className="truncate">{autoScanMode === "face" ? "Memindai…" : "Auto-Wajah"}</span>
                 </button>
                 <button
                   type="button"
                   id="autoQrBtn"
                   disabled={autoScanMode !== null || redacting}
                   onClick={() => void handleAutoQr()}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                  title="Deteksi QR code otomatis"
+                  className="inline-flex h-8 flex-col items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                 >
                   {autoScanMode === "qr" ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <QrCode className="h-3.5 w-3.5 shrink-0" />
+                    <span className="inline-flex items-center gap-1">
+                      <QrCode className="h-3 w-3 shrink-0" />
+                      QR
+                    </span>
                   )}
-                  <span className="truncate">{autoScanMode === "qr" ? "Memindai…" : "Auto-QR"}</span>
                 </button>
                 <button
                   type="button"
                   id="autoOcrBtn"
                   disabled={autoScanMode !== null || redacting}
                   onClick={() => void handleAutoOcr()}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                  title="Deteksi NIK, HP, email & plat nomor"
+                  className="inline-flex h-8 flex-col items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                 >
                   {autoScanMode === "ocr" ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <ScanText className="h-3.5 w-3.5 shrink-0" />
+                    <span className="inline-flex items-center gap-1">
+                      <ScanText className="h-3 w-3 shrink-0" />
+                      NIK/HP
+                    </span>
                   )}
-                  <span className="truncate">{autoScanMode === "ocr" ? "Memindai…" : "Auto-NIK/HP"}</span>
                 </button>
                 <button
                   type="button"
                   id="autoBgBlurBtn"
                   disabled={autoScanMode !== null || redacting}
                   onClick={() => void onBlurBackground()}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                  title="Blur latar belakang otomatis"
+                  className="inline-flex h-8 flex-col items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                 >
-                  {redacting ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <UserRoundCheck className="h-3.5 w-3.5 shrink-0" />
-                  )}
-                  <span className="truncate">{redacting ? "Memblur…" : "Blur Latar"}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <UserRoundCheck className="h-3 w-3 shrink-0" />
+                    Latar
+                  </span>
                 </button>
               </div>
 
               {/* Anti-Misuse Verification Watermark (Ideal for e-KTP / ID) */}
-              <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2.5 flex flex-col gap-1.5">
+              <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 flex flex-col gap-1.5">
                 <label className="flex cursor-pointer items-center justify-between gap-2 text-[11.5px] font-bold text-[var(--ink)]">
                   <span>Watermark verifikasi KTP</span>
                   <input
@@ -1445,6 +1542,10 @@ export function Workbench({
                   />
                 )}
               </div>
+
+              <p className="text-[10.5px] leading-snug text-[var(--muted)]">
+                Klik kotak untuk geser, tarik 4 sudut untuk resize, atau <strong>×</strong> / <strong>Del</strong> untuk hapus.
+              </p>
 
               <div className="flex items-center gap-1.5">
                 <button
@@ -1479,13 +1580,13 @@ export function Workbench({
               <button
                 type="button"
                 id="applyRedactBtn"
-                disabled={(redactBoxes.length === 0 && (!wmEnabled || !wmText.trim())) || redacting}
+                disabled={(redactBoxes.length === 0 && (!wmEnabled || !wmText.trim())) || redacting || autoScanMode !== null}
                 onClick={() => void handleCommitRedactions()}
                 className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 text-xs font-bold text-white hover:opacity-92"
               >
                 <EyeOff className="h-3.5 w-3.5" />
                 {redacting
-                  ? "Merender sensor…"
+                  ? "Memproses…"
                   : redactBoxes.length > 0 && wmEnabled
                     ? `Terapkan ${redactBoxes.length} area + Watermark`
                     : wmEnabled

@@ -31,11 +31,12 @@ export function buildRedactTemplate(
 ): RedactBox[] {
   const ts = Date.now();
   if (template === "ktp") {
-    /* Standard Indonesian e-KTP layout (landscape ~85.6x54mm): NIK, TTL/Alamat, Signature */
+    /* Standard Indonesian e-KTP layout (edge-to-edge 85.6x54mm): NIK, Nama & TTL, Alamat, Tanda Tangan */
     return [
-      { id: `tpl-ktp-nik-${ts}`, x: 0.23, y: 0.19, w: 0.45, h: 0.095, style, emoji, strength, label: "NIK" },
-      { id: `tpl-ktp-addr-${ts}`, x: 0.23, y: 0.36, w: 0.46, h: 0.25, style, emoji, strength, label: "TTL & Alamat" },
-      { id: `tpl-ktp-sig-${ts}`, x: 0.71, y: 0.69, w: 0.23, h: 0.18, style, emoji, strength, label: "Tanda Tangan" },
+      { id: `tpl-ktp-nik-${ts}`, x: 0.21, y: 0.175, w: 0.49, h: 0.088, style, emoji, strength, label: "NIK" },
+      { id: `tpl-ktp-nama-${ts}`, x: 0.21, y: 0.268, w: 0.49, h: 0.128, style, emoji, strength, label: "Nama & TTL" },
+      { id: `tpl-ktp-addr-${ts}`, x: 0.21, y: 0.435, w: 0.49, h: 0.195, style, emoji, strength, label: "Alamat" },
+      { id: `tpl-ktp-sig-${ts}`, x: 0.70, y: 0.69, w: 0.25, h: 0.21, style, emoji, strength, label: "Tanda Tangan" },
     ];
   }
   if (template === "card") {

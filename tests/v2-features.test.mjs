@@ -21,6 +21,7 @@ const compile = spawnSync(
     'src/jejak.ts',
     'src/engine/audio.ts',
     'src/engine/redact.ts',
+    'src/engine/docscan.ts',
     'src/engine/textclean.ts',
     'src/engine/autodetect.ts',
     'src/engine/pdf.ts',
@@ -55,6 +56,7 @@ function fixImports(relPath) {
 const { inspectFile, parseC2paSummary, computeAiVerdict, shouldSkipImageCleaning } = await import(fixImports('inspection.js'));
 const { stripMp3Meta, stripWavMeta, stripM4aMeta } = await import(fixImports('engine/audio.js'));
 const { clampBox, buildRedactTemplate } = await import(fixImports('engine/redact.js'));
+const { detectDocumentBounds } = await import(fixImports('engine/docscan.js'));
 const { cleanInvisibleText, redactSensitiveText } = await import(fixImports('engine/textclean.js'));
 const { isSensitiveOcrToken, isSensitiveOcrLine } = await import(fixImports('engine/autodetect.js'));
 const { cleanPdfBlob } = await import(fixImports('engine/pdf.js'));
@@ -292,12 +294,52 @@ test('OCR PII matchers accurately flag NIK, phone, email, and Indonesian license
 
 test('Indonesian redaction templates produce valid normalized tunable boxes for e-KTP, Bank Card, and Resi', () => {
   const ktp = buildRedactTemplate('ktp', 'blur', '🙈', 0.8);
-  assert.equal(ktp.length, 3);
+  assert.equal(ktp.length, 4);
   assert.ok(ktp.some(b => b.label === 'NIK'));
+  assert.ok(ktp.some(b => b.label === 'Nama & TTL'));
+  assert.ok(ktp.some(b => b.label === 'Alamat'));
   assert.ok(ktp.some(b => b.label === 'Tanda Tangan'));
   for (const b of ktp) {
     assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= 1 && b.y + b.h <= 1);
   }
   assert.equal(buildRedactTemplate('card', 'solid').length, 2);
   assert.equal(buildRedactTemplate('resi', 'pixelate').length, 2);
+});
+
+test('detectDocumentBounds accurately finds crop bounds and tilt angle of a rotated cyan e-KTP card', () => {
+  const W = 200;
+  const H = 140;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  /* Fill white background */
+  for (let i = 0; i < rgba.length; i += 4) {
+    rgba[i] = 248;
+    rgba[i + 1] = 248;
+    rgba[i + 2] = 248;
+    rgba[i + 3] = 255;
+  }
+  /* Draw a cyan card (120x76) rotated +9 deg centered at (100, 70) */
+  const angleRad = (9 * Math.PI) / 180;
+  const cos = Math.cos(angleRad);
+  const sin = Math.sin(angleRad);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = x - 100;
+      const dy = y - 70;
+      const rx = dx * cos + dy * sin;
+      const ry = -dx * sin + dy * cos;
+      if (Math.abs(rx) <= 60 && Math.abs(ry) <= 38) {
+        const idx = (y * W + x) * 4;
+        rgba[idx] = 110;
+        rgba[idx + 1] = 200;
+        rgba[idx + 2] = 235;
+      }
+    }
+  }
+  const res = detectDocumentBounds(rgba, W, H);
+  assert.equal(res.found, true);
+  assert.equal(res.shouldCrop, true);
+  assert.equal(res.shouldStraighten, true);
+  assert.ok(Math.abs(res.angleDeg - 9) <= 1.2, `Expected ~9 deg, got ${res.angleDeg}`);
+  assert.ok(Math.abs(res.boxW - 120 / W) <= 0.06, `Unexpected boxW ${res.boxW}`);
+  assert.ok(Math.abs(res.boxH - 76 / H) <= 0.06, `Unexpected boxH ${res.boxH}`);
 });

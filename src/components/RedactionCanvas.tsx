@@ -45,7 +45,7 @@ export function RedactionCanvas({
 }: RedactionCanvasProps) {
   const imgRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [imgReady, setImgReady] = useState(false);
+  const [imgLoadTick, setImgLoadTick] = useState(0);
   const [draft, setDraft] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const dragRef = useRef<DragState | null>(null);
 
@@ -53,7 +53,7 @@ export function RedactionCanvas({
   useEffect(() => {
     const img = imgRef.current;
     const cv = canvasRef.current;
-    if (!img || !cv || !imgReady || !img.naturalWidth) return;
+    if (!img || !cv || imgLoadTick === 0 || !img.naturalWidth) return;
 
     const rect = img.getBoundingClientRect();
     const w = Math.max(1, Math.round(rect.width));
@@ -136,15 +136,15 @@ export function RedactionCanvas({
     if (watermarkText.trim()) {
       paintVerificationWatermark(ctx, w, h, watermarkText);
     }
-  }, [boxes, draft, emoji, imgReady, selectedBoxId, strength, style, watermarkText]);
+  }, [boxes, draft, emoji, imageUrl, imgLoadTick, selectedBoxId, strength, style, watermarkText]);
 
   /* Re-render overlay on window resize */
   useEffect(() => {
-    if (!imgReady) return;
-    const onResize = () => setDraft(d => (d ? { ...d } : null));
+    if (imgLoadTick === 0) return;
+    const onResize = () => setImgLoadTick(t => t + 1);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, [imgReady]);
+  }, [imgLoadTick]);
 
   const toNorm = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const cv = canvasRef.current;
@@ -280,7 +280,7 @@ export function RedactionCanvas({
         src={imageUrl}
         alt={`Mode sensor untuk ${imageName}`}
         draggable={false}
-        onLoad={() => setImgReady(true)}
+        onLoad={() => setImgLoadTick(t => t + 1)}
         className="motion-media block max-h-[min(62dvh,640px)] w-auto rounded-xl shadow-[0_20px_50px_-20px_rgba(0,0,0,0.38)]"
       />
       <canvas
