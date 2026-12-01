@@ -88,10 +88,10 @@ const HOME_MODES: Array<{
     label: "Bersihkan",
     labelEn: "Clean",
     icon: Sparkle,
-    title: "Taruh foto atau file di sini",
-    titleEn: "Drop files here",
-    subtitle: "Hapus label AI, lokasi GPS, info kamera & kecilkan ukuran buat WA / CPNS / kerja",
-    subtitleEn: "Strip AI labels, C2PA, GPS & metadata or smart-compress under any size limit",
+    title: "Pilih atau taruh file",
+    titleEn: "Drop or choose files",
+    subtitle: "Hapus EXIF, GPS, label AI, atau kecilkan ukuran foto.",
+    subtitleEn: "Strip EXIF, GPS, AI labels, or resize photos.",
     formats: "JPG · PNG · WebP · HEIC · MP4 · PDF · DOCX · MP3/WAV/M4A",
     formatsEn: "JPG · PNG · WebP · HEIC · MP4 · PDF · DOCX · MP3/WAV/M4A",
     cta: "Pilih File",
@@ -102,40 +102,40 @@ const HOME_MODES: Array<{
     label: "Sensor & Scan",
     labelEn: "Redact & Scan",
     icon: EyeSlash,
-    title: "Sensor KTP, scan rapi & bikin pas foto",
-    titleEn: "Redact IDs, clean paper scan & ID photo",
-    subtitle: "Blur wajah/QR/NIK otomatis, scan kertas putih bersih tanpa watermark, pas foto merah/biru & ambil teks",
-    subtitleEn: "Watermark-free paper scan, auto-redact faces/QR/PII, red/blue ID photo & local OCR",
-    formats: "JPG · PNG · WebP · HEIC · Bisa langsung jadi PDF bersih",
-    formatsEn: "JPG · PNG · WebP · HEIC · Export directly to clean PDF",
-    cta: "Pilih Foto / Dokumen",
-    ctaEn: "Choose Photo / Document",
+    title: "Sensor foto atau scan dokumen",
+    titleEn: "Redact photos or scan documents",
+    subtitle: "Tutup wajah, NIK, QR, rapikan kertas, atau ganti latar pas foto.",
+    subtitleEn: "Hide faces, IDs, QR codes, clean paper scans, or swap portrait backgrounds.",
+    formats: "JPG · PNG · WebP · HEIC · Ekspor PDF",
+    formatsEn: "JPG · PNG · WebP · HEIC · Export PDF",
+    cta: "Pilih Foto",
+    ctaEn: "Choose Photo",
   },
   {
     id: "docs",
     label: "PDF & Audio",
     labelEn: "PDF & Audio",
     icon: FilePdf,
-    title: "Gabung, pisah, tanda tangan & bersihkan PDF",
-    titleEn: "Clean, merge, sign & watermark PDF",
-    subtitle: "Hapus nama penulis/komentar di PDF & Word, gabung berkas lamaran, atau ubah suara audio",
-    subtitleEn: "Strip author & annotations from PDF/Office, merge/split/sign PDFs, or disguise voice",
+    title: "Olah PDF, Office, atau audio",
+    titleEn: "Edit PDF, Office, or audio",
+    subtitle: "Hapus metadata, gabung, pisah, tanda tangan PDF, atau ubah suara.",
+    subtitleEn: "Strip metadata, merge, split, sign PDFs, or shift voice pitch.",
     formats: "PDF · DOCX · XLSX · PPTX · MP3 · WAV · M4A",
     formatsEn: "PDF · DOCX · XLSX · PPTX · MP3 · WAV · M4A",
-    cta: "Pilih PDF / Word / Audio",
-    ctaEn: "Choose PDF / Office / Audio",
+    cta: "Pilih File",
+    ctaEn: "Choose File",
   },
   {
     id: "text",
     label: "Teks & Link",
     labelEn: "Text & Links",
     icon: TextAa,
-    title: "Cek link penipuan, bersihkan URL & teks AI",
-    titleEn: "Check phishing links, strip trackers & AI text",
-    subtitle: "Cek link .APK/phishing sebelum diklik, buang pelacak IG/TikTok/Shopee & sensor NIK/no HP",
-    subtitleEn: "Offline .APK/phishing link check, strip UTM/igsh/fbclid trackers, mask PII & AI watermarks",
-    formats: "Langsung di browser · 0 KB diupload",
-    formatsEn: "100% browser-local · 0 KB uploaded",
+    title: "Bersihkan teks dan cek link",
+    titleEn: "Clean text and check links",
+    subtitle: "Hapus pelacak URL, cek link mencurigakan, atau sensor NIK dan no HP.",
+    subtitleEn: "Strip URL trackers, check suspicious links, or mask private info.",
+    formats: "Proses di browser · Tanpa upload",
+    formatsEn: "Browser-only · No upload",
     cta: "Bersihkan & Salin",
     ctaEn: "Clean & Copy",
   },
@@ -143,28 +143,28 @@ const HOME_MODES: Array<{
 
 const FAQS = [
   {
-    q: "Kenapa sosmed bisa tahu fotoku buatan AI?",
-    qEn: "How do social platforms detect AI-generated images?",
-    a: "Ada 2 cara deteksi sekarang: (1) metadata & label C2PA/EXIF yang nempel di file dan bisa dihapus bersih oleh Sirna, dan (2) watermark piksel/suara seperti SynthID yang menyatu di gambar sehingga tidak ada alat yang bisa menjamin hilang 100%.",
-    aEn: "There are 2 detection layers in 2026: (1) embedded metadata & C2PA/EXIF containers which Sirna removes cleanly, and (2) pixel/audio watermarks like SynthID baked into the signal itself, which no metadata stripper can guarantee 100% removal of.",
+    q: "Kenapa foto bisa terdeteksi sebagai AI?",
+    qEn: "How do platforms detect AI images?",
+    a: "Platform biasanya membaca metadata C2PA dan EXIF di dalam file, yang bisa dihapus di sini. Untuk watermark piksel seperti SynthID yang menyatu di gambar, tidak ada alat yang bisa menjamin hilang sepenuhnya.",
+    aEn: "Platforms usually read embedded C2PA and EXIF metadata, which Sirna removes. Pixel watermarks like SynthID are baked into the image itself and cannot be guaranteed 100% removable.",
   },
   {
-    q: "Aman nggak buat KTP, bukti transfer, dan PDF lamaran?",
-    qEn: "Is it safe for ID cards, bank receipts, and private PDFs?",
-    a: "Aman banget. Semua proses (sensor KTP, scan kertas, watermark, sampai gabung PDF) jalan langsung di browser HP/laptopmu. File kamu nggak pernah diupload ke server mana pun.",
-    aEn: "Yes. Every operation (auto-crop, OCR PII redaction, verification watermarks, PDF merge/sign) runs 100% locally in your browser. 0 KB of your files ever leave your device.",
+    q: "Apakah file saya diupload ke server?",
+    qEn: "Are my files uploaded to a server?",
+    a: "Tidak. Semua proses berjalan di browser perangkat Anda, jadi file tidak pernah keluar dari HP atau komputer.",
+    aEn: "No. Everything runs locally in your browser. Your files never leave your device.",
   },
   {
-    q: "File apa aja yang bisa diproses di sini?",
-    qEn: "Which formats and privacy workflows are supported?",
-    a: "Foto (JPG, PNG, WebP, HEIC iPhone), Video (MP4, MOV), PDF (bersihkan, gabung, pisah, tanda tangan & watermark), Word/Excel/PPT, Audio (MP3, WAV, M4A + ubah suara), sampai cek link penipuan .APK & hapus pelacak IG/TikTok/Shopee.",
-    aEn: "Photos (JPG, PNG, WebP, iPhone HEIC), Videos (MP4, MOV), Documents (clean, merge, split, e-sign & watermark PDF; DOCX/XLSX/PPTX), Audio (MP3, WAV, M4A + voice anonymizer), plus AI text & URL tracker cleaner.",
+    q: "Format apa saja yang didukung?",
+    qEn: "Which formats are supported?",
+    a: "JPG, PNG, WebP, HEIC, MP4, MOV, PDF, DOCX, XLSX, PPTX, MP3, WAV, dan M4A.",
+    aEn: "JPG, PNG, WebP, HEIC, MP4, MOV, PDF, DOCX, XLSX, PPTX, MP3, WAV, and M4A.",
   },
   {
-    q: "Riwayat file bersih disimpan di mana?",
-    qEn: "Where is my recent history stored?",
-    a: "Cuma disimpan di browser HP/laptop ini saja (maksimal 20 file). Nggak pernah dikirim ke server dan bisa kamu hapus kapan aja.",
-    aEn: "Only on this device (browser IndexedDB, up to 20 files). Never synced or uploaded anywhere, and clearable anytime.",
+    q: "Di mana riwayat file disimpan?",
+    qEn: "Where is recent history stored?",
+    a: "Di penyimpanan lokal browser ini (maksimal 20 file) dan bisa dihapus kapan saja.",
+    aEn: "In this browser's local storage (up to 20 files), clearable anytime.",
   },
 ];
 
@@ -311,16 +311,16 @@ export function HomeView({
         <section id="heroSection" className="pt-6 sm:pt-10 pb-6 text-center">
           <div className="mb-3.5 inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 telemetry-mono text-[10.5px] font-bold text-[var(--muted)] shadow-2xs">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--clean)] local-pulse" aria-hidden="true" />
-            <span>{t("TANPA UPLOAD · 100% DI HP / LAPTOPMU", "0 KB UPLOADED · 100% BROWSER-LOCAL")}</span>
+            <span>{t("PROSES DI BROWSER · TANPA UPLOAD", "BROWSER-ONLY · NO UPLOAD")}</span>
           </div>
           <h1 className="mx-auto max-w-3xl text-[clamp(34px,5.6vw,60px)] font-extrabold leading-[1.05] tracking-[-0.045em]">
-            {t("Lebih sedikit jejak.", "Leave less trace.")}<br />
-            <span className="text-[var(--brand)]">{t("Lebih tenang dibagikan.", "Keep full control.")}</span>
+            {t("Bersihkan file", "Clean your files")}<br />
+            <span className="text-[var(--brand)]">{t("sebelum dibagikan.", "before you share.")}</span>
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-[15px] sm:text-[16.5px] leading-relaxed text-[var(--muted)]">
             {t(
-              "Hapus label AI & lokasi GPS, sensor KTP/bukti transfer, scan kertas tanpa watermark, urus PDF, sampai cek link penipuan. Semua langsung di browser, tanpa upload.",
-              "Strip AI labels, C2PA & GPS metadata, auto-redact IDs & faces, merge/sign/watermark PDFs, anonymize audio, and clean tracking links. 100% on your device.",
+              "Hapus metadata, sensor data pribadi, rapikan dokumen, dan olah PDF langsung di browser.",
+              "Strip metadata, redact private info, scan documents, and edit PDFs locally in your browser.",
             )}
           </p>
 
@@ -796,9 +796,9 @@ export function HomeView({
         <section id="historySection" className="mt-10">
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
-              <h2 className="text-[19px] font-extrabold tracking-[-0.03em]">{t("Baru dibersihkan", "Recent")}</h2>
+              <h2 className="text-[19px] font-extrabold tracking-[-0.03em]">{t("Riwayat", "Recent")}</h2>
               <p className="text-xs text-[var(--muted)]">
-                {t("Cuma tersimpan di browser ini, nggak diupload ke mana-mana.", "Stored locally on this device only, never uploaded.")}
+                {t("Disimpan di browser ini saja.", "Stored in this browser only.")}
               </p>
             </div>
             {history.length > 0 && (
@@ -813,7 +813,7 @@ export function HomeView({
           </div>
           {history.length === 0 ? (
             <p className="text-[13px] text-[var(--muted)]">
-              {t("Belum ada file. Hasil bersihmu bakal muncul di sini.", "Nothing yet. Your cleaned files will appear here.")}
+              {t("Belum ada file yang diproses.", "No files processed yet.")}
             </p>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">

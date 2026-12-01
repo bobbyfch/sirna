@@ -1511,17 +1511,17 @@ export function Workbench({
                 <p className="px-0.5 text-[11px] leading-snug text-[var(--muted)]">
                   {options.profile === "label"
                     ? t(
-                        "Cuma hapus label AI & C2PA, kualitas foto tetap utuh 100%.",
-                        "Strip AI labels & C2PA only, keeping original pixels 100% untouched.",
+                        "Hapus label AI dan C2PA. Kualitas gambar tidak berubah.",
+                        "Strip AI labels and C2PA. Image quality stays unchanged.",
                       )
                     : options.profile === "privacy"
                       ? t(
-                          "Hapus lokasi GPS, info HP/kamera & label AI tanpa bikin foto buram.",
-                          "Remove GPS location, camera info & AI labels with zero quality loss.",
+                          "Hapus GPS, info kamera, dan label AI tanpa kompres ulang.",
+                          "Remove GPS, camera info, and AI labels without re-compressing.",
                         )
                       : t(
-                          "Simpan ulang foto dari awal biar beneran bersih dari semua jejak tersembunyi.",
-                          "Re-encode pixels from scratch to wipe every hidden container trace.",
+                          "Simpan ulang gambar agar semua sisa metadata ikut hilang.",
+                          "Re-save pixels from scratch to remove all remaining metadata.",
                         )}
                 </p>
               </div>
@@ -1757,8 +1757,8 @@ export function Workbench({
                       )}
                       <span>
                         {autoScanMode === "all"
-                          ? t("Lagi cari wajah, QR & NIK…", "Scanning faces, QR & PII…")
-                          : t("Deteksi Otomatis (Wajah · QR · NIK)", "Auto-Scan (Faces · QR · PII)")}
+                          ? t("Memeriksa…", "Scanning…")
+                          : t("Deteksi otomatis", "Auto-detect")}
                       </span>
                     </button>
 
@@ -2281,8 +2281,8 @@ export function Workbench({
               >
                 <Wand2 className="h-3.5 w-3.5 text-[var(--brand)]" />
                 {watermarkRunning
-                  ? t("Lagi cari bintang Gemini…", "Scanning Gemini sparkle…")
-                  : t("Hapus bintang Gemini", "Scan & remove Gemini sparkle")}
+                  ? t("Memeriksa…", "Scanning…")
+                  : t("Hapus bintang Gemini", "Remove Gemini sparkle")}
               </button>
             </div>
           )}
