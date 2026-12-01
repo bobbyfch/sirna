@@ -58,7 +58,7 @@ const { cleanPdfBlob } = await import(fixImports('engine/pdf.js'));
 const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
 const { scanBuffer } = await import(fixImports('engine/brands.js'));
 fixImports('engine/heic.js');
-fixImports('engine/media.js');
+const { buildPrivacyShareText } = await import(fixImports('engine/media.js'));
 const { binarySearchQuality } = await import(fixImports('engine/cleaner.js'));
 
 function png(extra = []) {
@@ -251,4 +251,18 @@ test('AI verdict accurately separates clean, authentic camera C2PA, and AI, and 
   assert.equal(camScan.hasAI, false);
   assert.equal(computeAiVerdict(camScan, camInsp), 'camera-c2pa');
   assert.equal(shouldSkipImageCleaning('camera-c2pa', false, { profile: 'label', format: 'same', targetSizeKB: 0 }), false);
+});
+
+test('Social share summary is anonymous, informative, and includes sirna.limaraya.com', () => {
+  const txt = buildPrivacyShareText({
+    removedCount: 4,
+    scoreBefore: 40,
+    scoreAfter: 100,
+    bytesSaved: 51200,
+    isAi: true,
+  });
+  assert.match(txt, /4 jejak AI & metadata/);
+  assert.match(txt, /40 → 100/);
+  assert.match(txt, /https:\/\/sirna\.limaraya\.com\//);
+  assert.match(txt, /0 KB diunggah/);
 });

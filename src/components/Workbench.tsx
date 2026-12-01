@@ -17,6 +17,7 @@ import {
   Plus,
   RotateCcw,
   ScanFace,
+  Share2,
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
@@ -27,11 +28,19 @@ import {
 } from "lucide-react";
 import type { ExportOptions, MediaItem, ToolId, VersionLabel } from "../types";
 import { optionSignature } from "../types";
-import { formatBytes, type ExportFormat, type NamingMode, type TargetSizeKB } from "../engine/media";
+import {
+  buildPrivacyShareText,
+  canShareFilesNatively,
+  formatBytes,
+  type ExportFormat,
+  type NamingMode,
+  type TargetSizeKB,
+} from "../engine/media";
 import type { CleanProfile } from "../engine/cleaner";
 import {
   detectFacesNative,
   hasNativeFaceDetector,
+  REDACT_EMOJIS,
   type RedactBox,
   type RedactStyle,
 } from "../engine/redact";
@@ -62,6 +71,7 @@ interface WorkbenchProps {
   onApplyChanges: () => void;
   onApplyRedactions: (boxes: RedactBox[]) => Promise<void>;
   onDownload: () => void;
+  onShareFile: () => void;
   onCopyResult: () => void;
   onCopyPrompt: (prompt: string) => void;
   onMetaApplied: (blob: Blob, doneText: string) => Promise<void>;
@@ -93,6 +103,7 @@ export function Workbench({
   onApplyChanges,
   onApplyRedactions,
   onDownload,
+  onShareFile,
   onCopyResult,
   onCopyPrompt,
   onMetaApplied,
@@ -105,10 +116,12 @@ export function Workbench({
   const [splitPct, setSplitPct] = useState(50);
   const [zoomed, setZoomed] = useState(false);
   const [redactStyle, setRedactStyle] = useState<RedactStyle>("blur");
+  const [redactEmoji, setRedactEmoji] = useState<string>(REDACT_EMOJIS[0]);
   const [redactBoxes, setRedactBoxes] = useState<RedactBox[]>([]);
   const [faceScanning, setFaceScanning] = useState(false);
 
   const canAutoFace = hasNativeFaceDetector();
+  const canNativeShare = canShareFilesNatively();
 
   /* Reset draft redaction boxes when switching selected file */
   useEffect(() => {
@@ -458,6 +471,7 @@ export function Workbench({
                 imageUrl={displayUrl}
                 imageName={selected.file.name}
                 style={redactStyle}
+                emoji={redactEmoji}
                 boxes={redactBoxes}
                 onAddBox={box => setRedactBoxes(prev => [...prev, box])}
               />
@@ -716,6 +730,19 @@ export function Workbench({
                     </>
                   )}
                 </button>
+                {canNativeShare && !settingsOutdated && downloadableCount === 1 && (
+                  <button
+                    type="button"
+                    id="shareFileBtn"
+                    onClick={onShareFile}
+                    title="Bagikan file bersih langsung ke WhatsApp, IG, X, atau AirDrop"
+                    aria-label="Bagikan file bersih"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--subtle)] px-3 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Bagikan</span>
+                  </button>
+                )}
                 {canCopy && !settingsOutdated && (
                   <button
                     type="button"
@@ -738,6 +765,76 @@ export function Workbench({
               {curVersion?.note && !settingsOutdated && (
                 <p className="text-[11px] leading-relaxed text-[var(--muted)]">{curVersion.note}</p>
               )}
+            </div>
+          )}
+
+          {/* Anonymous Social Share Bar (zero PII / no filename shared) */}
+          {selected.status === "done" && (!isOriginal || selected.alreadyClean) && !settingsOutdated && (
+            <div
+              id="socialShareBar"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2"
+            >
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--muted)]">
+                <Share2 className="h-3 w-3" />
+                Bagikan hasil
+              </span>
+              {(() => {
+                const summaryText = buildPrivacyShareText({
+                  removedCount,
+                  scoreBefore,
+                  scoreAfter,
+                  bytesSaved,
+                  isAi: selected.aiVerdict === "ai-detected",
+                });
+                const encoded = encodeURIComponent(summaryText);
+                return (
+                  <div className="flex items-center gap-1">
+                    <a
+                      href={`https://x.com/intent/tweet?text=${encoded}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Bagikan ringkasan privasi ke X"
+                      className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                    >
+                      X
+                    </a>
+                    <a
+                      href={`https://wa.me/?text=${encoded}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Bagikan ringkasan privasi ke WhatsApp"
+                      className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--clean)] hover:text-[var(--clean)]"
+                    >
+                      WA
+                    </a>
+                    <a
+                      href={`https://www.threads.net/intent/post?text=${encoded}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Bagikan ringkasan privasi ke Threads"
+                      className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                    >
+                      Threads
+                    </a>
+                    <button
+                      type="button"
+                      id="copyShareSummaryBtn"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(summaryText);
+                          onToast("Ringkasan anonim disalin ✓ (tanpa nama file)");
+                        } catch {
+                          onToast("Gagal menyalin ringkasan.");
+                        }
+                      }}
+                      aria-label="Salin ringkasan anonim"
+                      className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-[10.5px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
+                    >
+                      <Copy className="h-3 w-3" />
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
           )}
 
@@ -991,13 +1088,14 @@ export function Workbench({
               <div
                 role="group"
                 aria-label="Gaya sensor"
-                className="grid grid-cols-3 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5"
+                className="grid grid-cols-4 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5"
               >
                 {(
                   [
                     { id: "blur", label: "Blur" },
-                    { id: "pixelate", label: "Pixelate" },
-                    { id: "solid", label: "Hitamkan" },
+                    { id: "pixelate", label: "Pixel" },
+                    { id: "solid", label: "Hitam" },
+                    { id: "emoji", label: "Emoji" },
                   ] as Array<{ id: RedactStyle; label: string }>
                 ).map(st => (
                   <button
@@ -1006,7 +1104,7 @@ export function Workbench({
                     data-redact-style={st.id}
                     aria-pressed={redactStyle === st.id}
                     onClick={() => setRedactStyle(st.id)}
-                    className={`h-8 rounded-lg text-xs font-bold ${
+                    className={`h-8 rounded-lg text-[11.5px] font-bold ${
                       redactStyle === st.id
                         ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                         : "text-[var(--muted)]"
@@ -1016,6 +1114,29 @@ export function Workbench({
                   </button>
                 ))}
               </div>
+
+              {redactStyle === "emoji" && (
+                <div className="flex items-center justify-between gap-1.5" role="group" aria-label="Pilih emoji sensor">
+                  <span className="text-[11px] font-semibold text-[var(--muted)]">Pilih emoji:</span>
+                  <div className="flex items-center gap-1">
+                    {REDACT_EMOJIS.map(em => (
+                      <button
+                        key={em}
+                        type="button"
+                        aria-pressed={redactEmoji === em}
+                        onClick={() => setRedactEmoji(em)}
+                        className={`grid h-8 w-8 place-items-center rounded-lg border text-base ${
+                          redactEmoji === em
+                            ? "border-[var(--brand)] bg-[var(--brand-soft)]"
+                            : "border-[var(--line)] bg-[var(--surface)]"
+                        }`}
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {canAutoFace && (
                 <button

@@ -1,7 +1,9 @@
 /* Sirna v2 — 100% browser-local visual redaction (0 KB dependencies).
    Supports Blur, Pixelate, and Solid Obsidian blackout, plus progressive native FaceDetector API. */
 
-export type RedactStyle = "blur" | "pixelate" | "solid";
+export type RedactStyle = "blur" | "pixelate" | "solid" | "emoji";
+
+export const REDACT_EMOJIS = ["🙈", "😎", "⭐", "🔒"] as const;
 
 /** Normalized bounding box in [0..1] relative to image width & height. */
 export interface RedactBox {
@@ -11,9 +13,10 @@ export interface RedactBox {
   w: number;
   h: number;
   style: RedactStyle;
+  emoji?: string;
 }
 
-export function clampBox(box: Omit<RedactBox, "id" | "style">): { x: number; y: number; w: number; h: number } | null {
+export function clampBox(box: Omit<RedactBox, "id" | "style" | "emoji">): { x: number; y: number; w: number; h: number } | null {
   const x1 = Math.max(0, Math.min(1, Math.min(box.x, box.x + box.w)));
   const y1 = Math.max(0, Math.min(1, Math.min(box.y, box.y + box.h)));
   const x2 = Math.max(0, Math.min(1, Math.max(box.x, box.x + box.w)));
@@ -74,7 +77,7 @@ export function paintRedactionRegion(
     return;
   }
 
-  /* Blur: combine downscale/upscale fallback + CSS canvas blur for strong irreversible redaction */
+  /* Blur (also used as irreversible privacy backdrop behind Emoji redaction) */
   const radius = Math.max(10, Math.round(Math.min(dstWidth, dstHeight) * 0.028));
   const pad = Math.min(radius * 2, 48);
   const smallScale = Math.max(0.06, Math.min(0.14, 16 / Math.max(rw, rh)));
@@ -93,6 +96,15 @@ export function paintRedactionRegion(
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(tmp, 0, 0, bw, bh, rx - pad / 2, ry - pad / 2, rw + pad, rh + pad);
     ctx.filter = "none";
+  }
+
+  if (box.style === "emoji") {
+    const glyph = box.emoji || "🙈";
+    const fontSize = Math.max(18, Math.round(Math.min(rw, rh) * 0.72));
+    ctx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(glyph, rx + rw / 2, ry + rh / 2 + fontSize * 0.05);
   }
   ctx.restore();
 }

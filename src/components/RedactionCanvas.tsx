@@ -5,6 +5,7 @@ interface RedactionCanvasProps {
   imageUrl: string;
   imageName: string;
   style: RedactStyle;
+  emoji?: string;
   boxes: RedactBox[];
   onAddBox: (box: RedactBox) => void;
 }
@@ -13,6 +14,7 @@ export function RedactionCanvas({
   imageUrl,
   imageName,
   style,
+  emoji = "🙈",
   boxes,
   onAddBox,
 }: RedactionCanvasProps) {
@@ -57,6 +59,7 @@ export function RedactionCanvas({
           id: "draft",
           ...clamped,
           style,
+          emoji,
         });
         ctx.save();
         ctx.strokeStyle = "#E8452C";
@@ -65,7 +68,7 @@ export function RedactionCanvas({
         ctx.restore();
       }
     }
-  }, [boxes, draft, imgReady, style]);
+  }, [boxes, draft, emoji, imgReady, style]);
 
   /* Re-render overlay on resize */
   useEffect(() => {
@@ -118,6 +121,7 @@ export function RedactionCanvas({
         id: `box-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         ...clamped,
         style,
+        emoji,
       });
     }
   };

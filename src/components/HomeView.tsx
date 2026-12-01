@@ -19,6 +19,8 @@ import {
   UploadCloud,
 } from "lucide-react";
 import type { HistoryEntry } from "../history";
+import { formatBytes } from "../engine/media";
+import type { LocalPrivacyStats } from "../engine/stats";
 import { cleanInvisibleText } from "../engine/textclean";
 import type { HomeMode } from "../types";
 
@@ -35,6 +37,8 @@ interface HomeViewProps {
   sampleLoading: number | null;
   onTryDocSample: (kind: "pdf" | "docx" | "wav") => void;
   docSampleLoading: "pdf" | "docx" | "wav" | null;
+  localStats: LocalPrivacyStats;
+  onResetStats: () => void;
   queueCount: number;
   onResumeEditor: () => void;
   history: HistoryEntry[];
@@ -148,6 +152,8 @@ export function HomeView({
   sampleLoading,
   onTryDocSample,
   docSampleLoading,
+  localStats,
+  onResetStats,
   queueCount,
   onResumeEditor,
   history,
@@ -247,6 +253,38 @@ export function HomeView({
           <p className="mx-auto mt-3 max-w-xl text-[15px] sm:text-[16.5px] leading-relaxed text-[var(--muted)]">
             Bersihkan metadata, C2PA, sensor area sensitif, dokumen, audio, atau teks — langsung di perangkatmu.
           </p>
+
+          {localStats.filesCleaned > 0 && (
+            <div
+              id="localStatsBar"
+              className="mt-3.5 inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-full glass-pill px-3.5 py-1.5 text-[11.5px] font-semibold text-[var(--muted)]"
+            >
+              <span>
+                <strong className="font-extrabold text-[var(--ink)] tabular-nums">{localStats.filesCleaned}</strong> file dibersihkan
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <strong className="font-extrabold text-[var(--clean)] tabular-nums">{localStats.tracesRemoved}</strong> jejak dihapus
+              </span>
+              {localStats.bytesSaved > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    hemat <strong className="font-extrabold text-[var(--ink)] tabular-nums">{formatBytes(localStats.bytesSaved)}</strong>
+                  </span>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={onResetStats}
+                aria-label="Reset statistik lokal"
+                title="Reset statistik lokal di perangkat ini"
+                className="ml-0.5 text-[10.5px] font-bold text-[var(--muted)] underline decoration-[var(--line)] hover:text-[var(--danger)]"
+              >
+                Reset
+              </button>
+            </div>
+          )}
 
           {queueCount > 0 && (
             <div className="mt-4 inline-flex items-center gap-2.5 rounded-full border border-[var(--brand)]/30 bg-[var(--brand-soft)] py-1.5 pl-4 pr-2 text-xs font-semibold">

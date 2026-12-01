@@ -143,3 +143,51 @@ export async function exportZip(entries: Array<{ name: string; blob: Blob }>): P
   const out = await zip.generateAsync({ type: "blob" });
   downloadBlob(out, `sirna-clean-${entries.length}-file.zip`);
 }
+
+export function canShareFilesNatively(): boolean {
+  return (
+    typeof navigator !== "undefined" &&
+    typeof navigator.share === "function" &&
+    typeof navigator.canShare === "function"
+  );
+}
+
+/** Share cleaned file directly via OS share sheet (WhatsApp, IG, X, AirDrop, Telegram) without leaving device. */
+export async function shareCleanFile(blob: Blob, filename: string): Promise<"shared" | "cancelled" | "unsupported"> {
+  if (!canShareFilesNatively()) return "unsupported";
+  const file = new File([blob], filename, { type: blob.type || "application/octet-stream" });
+  try {
+    if (!navigator.canShare({ files: [file] })) return "unsupported";
+    await navigator.share({
+      files: [file],
+      title: "File bersih dari Sirna",
+    });
+    return "shared";
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") return "cancelled";
+    return "unsupported";
+  }
+}
+
+/** Build an anonymous, zero-PII social summary (never includes filename or media content). */
+export function buildPrivacyShareText(params: {
+  removedCount: number;
+  scoreBefore: number;
+  scoreAfter: number;
+  bytesSaved: number;
+  isAi: boolean;
+}): string {
+  const parts: string[] = [];
+  if (params.removedCount > 0) {
+    parts.push(`${params.removedCount} jejak ${params.isAi ? "AI & metadata" : "metadata"} dibersihkan`);
+  } else {
+    parts.push("file sudah bersih & aman dibagikan");
+  }
+  if (params.scoreAfter > params.scoreBefore) {
+    parts.push(`Skor Privasi ${params.scoreBefore} → ${params.scoreAfter}`);
+  }
+  if (params.bytesSaved > 0) {
+    parts.push(`hemat ${formatBytes(params.bytesSaved)}`);
+  }
+  return `Baru saja cek & bersihkan file pakai Sirna (${parts.join(" · ")}) — 100% lokal di browser, 0 KB diunggah. Coba cek filemu di https://sirna.limaraya.com/`;
+}

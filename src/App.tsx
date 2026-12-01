@@ -11,8 +11,15 @@ import {
   exportZip,
   getMediaKind,
   isMediaFile,
+  shareCleanFile,
 } from "./engine/media";
 import { applyRedactionsToBlob, type RedactBox } from "./engine/redact";
+import {
+  readLocalStats,
+  recordLocalClean,
+  resetLocalStats,
+  type LocalPrivacyStats,
+} from "./engine/stats";
 import {
   addHistory,
   clearHistory,
@@ -82,6 +89,7 @@ export function App() {
   const [redacting, setRedacting] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyThumbs, setHistoryThumbs] = useState<Record<number, string>>({});
+  const [localStats, setLocalStats] = useState<LocalPrivacyStats>(() => readLocalStats());
   const [toastMsg, setToastMsg] = useState<string>("");
   const toastTimer = useRef<number | null>(null);
 
@@ -288,6 +296,21 @@ export function App() {
             };
           }),
         );
+
+        const beforeT = item.origInspection
+          ? item.origInspection.traces.filter(t => t.kind !== "filename").length
+          : 0;
+        const afterT = curInsp ? curInsp.traces.filter(t => t.kind !== "filename").length : 0;
+        const removedT = Math.max(docMeta?.removedFields?.length ?? 0, Math.max(0, beforeT - afterT));
+        const savedB = Math.max(0, item.file.size - resBlob.size);
+        setLocalStats(recordLocalClean(removedT, savedB));
+        try {
+          if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+            navigator.vibrate(12);
+          }
+        } catch {
+          /* ignore */
+        }
 
         if (item.kind === "image" && !finalScan.hasAI && historySupported()) {
           void addHistory({
@@ -564,6 +587,20 @@ export function App() {
     }
   }, [items, options.naming, selected, showToast]);
 
+  const handleShareFile = useCallback(async () => {
+    if (!selected || selected.currentVersion === "Asli") return;
+    const v = selected.versions.find(ver => ver.label === selected.currentVersion);
+    if (!v) return;
+    const idx = Math.max(0, items.findIndex(i => i.id === selected.id));
+    const filename = buildOutputName(selected.file.name, selected.kind, v.mime, options.naming, idx);
+    const status = await shareCleanFile(v.blob, filename);
+    if (status === "shared") showToast("File bersih dibagikan ✓");
+    else if (status === "unsupported") {
+      downloadBlob(v.blob, filename);
+      showToast("Share langsung tidak didukung — file diunduh ✓");
+    }
+  }, [items, options.naming, selected, showToast]);
+
   const handleCopyResult = useCallback(async () => {
     if (!selected || selected.currentVersion === "Asli" || selected.kind !== "image") return;
     const v = selected.versions.find(ver => ver.label === selected.currentVersion);
@@ -781,6 +818,7 @@ export function App() {
           onApplyChanges={() => void handleApplyChanges()}
           onApplyRedactions={boxes => handleApplyRedactions(boxes)}
           onDownload={() => void handleDownload()}
+          onShareFile={() => void handleShareFile()}
           onCopyResult={() => void handleCopyResult()}
           onCopyPrompt={p => void handleCopyPrompt(p)}
           onMetaApplied={(b, d) => handleMetaApplied(b, d)}
@@ -803,6 +841,11 @@ export function App() {
           sampleLoading={sampleLoading}
           onTryDocSample={kind => void handleTryDocSample(kind)}
           docSampleLoading={docSampleLoading}
+          localStats={localStats}
+          onResetStats={() => {
+            setLocalStats(resetLocalStats());
+            showToast("Statistik lokal direset ✓");
+          }}
           queueCount={items.length}
           onResumeEditor={() => setActiveTool("clean")}
           history={history}
