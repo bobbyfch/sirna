@@ -26,7 +26,6 @@ import {
   Sun,
   Trash2,
   Undo2,
-  UserRoundCheck,
   Wand2,
 } from "lucide-react";
 import {
@@ -181,7 +180,7 @@ export function Workbench({
   const [wmOpacity, setWmOpacity] = useState<number>(0.36);
   const [voicePitch, setVoicePitch] = useState<number>(-3.2);
   const [autoScanMode, setAutoScanMode] = useState<"all" | "face" | "qr" | "ocr" | "ocr-copy" | RedactTemplateId | null>(null);
-  const [bgPickerOpen, setBgPickerOpen] = useState(false);
+  const [sensorTab, setSensorTab] = useState<"redact" | "scan" | "bg">("redact");
   const [ocrCopiedText, setOcrCopiedText] = useState<string>("");
   const [pdfTab, setPdfTab] = useState<"watermark" | "sign" | "pages">("watermark");
   const [pdfPageSpec, setPdfPageSpec] = useState<string>("1");
@@ -197,7 +196,7 @@ export function Workbench({
     setRedactBoxes([]);
     setSelectedBoxId(null);
     setWmEnabled(false);
-    setBgPickerOpen(false);
+    setSensorTab("redact");
     setOcrCopiedText("");
     setComparing(false);
     setZoomed(false);
@@ -1693,499 +1692,554 @@ export function Workbench({
             </div>
           )}
 
-          {/* Visual Redaction (Sensor Privasi) Controls */}
+          {/* Visual Redaction, Document Scan & Pas Foto Controls (3 Clear Sub-Tabs) */}
           {activeTool === "redact" && selected.kind === "image" && (
             <div id="redactPanel" className="flex flex-col gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
-              {/* Step 1: 1-Click Automatic Actions */}
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  id="autoScanAllBtn"
-                  disabled={autoScanMode !== null || redacting}
-                  onClick={() => void handleAutoScanAll()}
-                  className="btn-save-primary inline-flex h-9 items-center justify-center gap-1.5 rounded-[11px] px-2.5 text-[11.5px] font-bold"
-                >
-                  {autoScanMode === "all" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                  ) : (
-                    <Sparkle weight="duotone" className="h-4 w-4 shrink-0" />
-                  )}
-                  <span className="truncate">{autoScanMode === "all" ? "Memindai…" : "Pindai Otomatis"}</span>
-                </button>
-                <button
-                  type="button"
-                  id="autoCropBtn"
-                  disabled={autoScanMode !== null || redacting}
-                  onClick={() => void onAutoCropStraighten(false)}
-                  title="Deteksi tepi dokumen/kartu, potong margin & luruskan miring otomatis"
-                  className="btn-action-tile inline-flex h-9 items-center justify-center gap-1.5 rounded-[11px] px-2.5 text-[11.5px] font-bold"
-                >
-                  {redacting ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                  ) : (
-                    <PhCrop weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
-                  )}
-                  <span className="truncate">{t("Crop & Luruskan", "Crop & Straighten")}</span>
-                </button>
-              </div>
-
-              {/* 1-Click CamScanner-Grade Document Scan Look (Zero Watermark, 100% Local) */}
-              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={t("Mode scan kertas bersih tanpa watermark", "Clean paper scan mode without watermark")}>
-                <button
-                  type="button"
-                  id="docScanColorBtn"
-                  disabled={autoScanMode !== null || redacting}
-                  onClick={() => void onEnhanceDocScan("color")}
-                  title={t("Hapus bayangan & kuning kamera, jaga warna stempel/tanda tangan (tanpa watermark)", "Remove phone shadows & yellow cast while keeping stamps/signatures crisp")}
-                  className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
-                  <span className="truncate">{t("Scan Putih Bersih", "Clean Paper Scan")}</span>
-                </button>
-                <button
-                  type="button"
-                  id="docScanBwBtn"
-                  disabled={autoScanMode !== null || redacting}
-                  onClick={() => void onEnhanceDocScan("bw")}
-                  title={t("Ubah foto dokumen jadi scan hitam putih tajam siap cetak/PDF", "Convert document photo into crisp print-ready B&W scan")}
-                  className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                >
-                  <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
-                  <span className="truncate">{t("Scan Hitam Putih", "Crisp B&W Scan")}</span>
-                </button>
-              </div>
-
-              {/* Step 2: Smart Indonesian Document & Screenshot Presets */}
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[11px] font-semibold text-[var(--muted)]">
-                  Dokumen fisik (auto-crop, luruskan &amp; pas)
-                </span>
-                <div className="grid grid-cols-3 gap-1" role="group" aria-label="Template dokumen fisik Indonesia">
-                  {(
-                    [
-                      { id: "ktp", label: "e-KTP" },
-                      { id: "card", label: "Kartu Bank" },
-                      { id: "resi", label: "Resi Paket" },
-                    ] as Array<{ id: RedactTemplateId; label: string }>
-                  ).map(tpl => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      data-redact-template={tpl.id}
-                      disabled={autoScanMode !== null || redacting}
-                      onClick={() => void applyRedactTemplate(tpl.id)}
-                      className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-1.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                    >
-                      {autoScanMode === tpl.id && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
-                      <span className="truncate">{tpl.label}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="grid grid-cols-2 gap-1" role="group" aria-label="Template screenshot HP Indonesia">
-                  {(
-                    [
-                      { id: "transfer", label: "Bukti Transfer" },
-                      { id: "chat", label: "Chat WA / DM" },
-                    ] as Array<{ id: RedactTemplateId; label: string }>
-                  ).map(tpl => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      data-redact-template={tpl.id}
-                      disabled={autoScanMode !== null || redacting}
-                      onClick={() => void applyRedactTemplate(tpl.id)}
-                      className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                    >
-                      {autoScanMode === tpl.id && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
-                      <span className="truncate">{tpl.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Step 3: Style & Intensity Tuning */}
+              {/* 3-Tab Task Switcher (Sensor | Scan & OCR | Pas Foto) */}
               <div
+                id="sensorSubTabs"
                 role="group"
-                aria-label="Gaya sensor"
-                className="grid grid-cols-4 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5"
+                aria-label={t("Pilih alat sensor atau dokumen", "Choose redaction or document tool")}
+                className="grid grid-cols-3 gap-0.5 rounded-[11px] bg-[var(--subtle)] p-1"
               >
                 {(
                   [
-                    { id: "blur", label: "Blur" },
-                    { id: "pixelate", label: "Pixel" },
-                    { id: "solid", label: "Hitam" },
-                    { id: "emoji", label: "Emoji" },
-                  ] as Array<{ id: RedactStyle; label: string }>
-                ).map(st => (
+                    { id: "redact", label: t("Sensor", "Redact") },
+                    { id: "scan", label: "Scan & OCR" },
+                    { id: "bg", label: t("Pas Foto", "ID & BG") },
+                  ] as const
+                ).map(tab => (
                   <button
-                    key={st.id}
+                    key={tab.id}
                     type="button"
-                    data-redact-style={st.id}
-                    aria-pressed={redactStyle === st.id}
-                    onClick={() => {
-                      setRedactStyle(st.id);
-                      if (selectedBoxId) {
-                        setRedactBoxes(prev =>
-                          prev.map(b => (b.id === selectedBoxId ? { ...b, style: st.id, emoji: redactEmoji } : b)),
-                        );
-                      }
-                    }}
-                    className={`h-8 rounded-lg text-[11.5px] font-bold ${
-                      redactStyle === st.id
-                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                        : "text-[var(--muted)]"
+                    data-sensor-tab={tab.id}
+                    aria-pressed={sensorTab === tab.id}
+                    onClick={() => setSensorTab(tab.id)}
+                    className={`relative h-8 rounded-lg text-[11.5px] font-bold transition-colors ${
+                      sensorTab === tab.id ? "text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
                     }`}
                   >
-                    {st.label}
+                    {sensorTab === tab.id && (
+                      <motion.span
+                        layoutId="sensorSubTabPill"
+                        transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                        className="absolute inset-0 rounded-lg bg-[var(--surface)] shadow-xs"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
                   </button>
                 ))}
               </div>
 
-              {(redactStyle === "blur" || redactStyle === "pixelate") && (
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-[11px]">
-                    <label htmlFor="redactStrengthRange" className="font-semibold text-[var(--muted)]">
-                      Intensitas {redactStyle === "blur" ? "blur" : "pixel"}
-                    </label>
-                    <span className="font-extrabold tabular-nums text-[var(--brand)]">
-                      {Math.round(redactStrength * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    id="redactStrengthRange"
-                    type="range"
-                    min={25}
-                    max={100}
-                    value={Math.round(redactStrength * 100)}
-                    onChange={e => {
-                      const val = Number(e.target.value) / 100;
-                      setRedactStrength(val);
-                      if (selectedBoxId) {
-                        setRedactBoxes(prev =>
-                          prev.map(b => (b.id === selectedBoxId ? { ...b, strength: val } : b)),
-                        );
-                      } else if (redactBoxes.length > 0) {
-                        setRedactBoxes(prev => prev.map(b => ({ ...b, strength: val })));
-                      }
-                    }}
-                    className="w-full accent-[var(--brand)]"
-                  />
-                </div>
-              )}
-
-              {redactStyle === "emoji" && (
-                <div className="flex items-center justify-between gap-1.5" role="group" aria-label="Pilih emoji sensor">
-                  <span className="text-[11px] font-semibold text-[var(--muted)]">Pilih emoji:</span>
-                  <div className="flex items-center gap-1">
-                    {REDACT_EMOJIS.map(em => (
-                      <button
-                        key={em}
-                        type="button"
-                        aria-pressed={redactEmoji === em}
-                        onClick={() => {
-                          setRedactEmoji(em);
-                          if (selectedBoxId) {
-                            setRedactBoxes(prev =>
-                              prev.map(b => (b.id === selectedBoxId ? { ...b, emoji: em } : b)),
-                            );
-                          }
-                        }}
-                        className={`grid h-8 w-8 place-items-center rounded-lg border text-base ${
-                          redactEmoji === em
-                            ? "border-[var(--brand)] bg-[var(--brand-soft)]"
-                            : "border-[var(--line)] bg-[var(--surface)]"
-                        }`}
-                      >
-                        {em}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Compact Individual Auto-Detectors */}
-              <div className="grid grid-cols-4 gap-1" role="group" aria-label="Deteksi satuan lokal">
-                <button
-                  type="button"
-                  id="autoFaceBtn"
-                  disabled={autoScanMode !== null || redacting}
-                  onClick={() => void handleAutoFaces()}
-                  title="Deteksi wajah otomatis"
-                  className="inline-flex h-8 flex-col items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                >
-                  {autoScanMode === "face" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <span className="inline-flex items-center gap-1">
-                      <ScanFace className="h-3 w-3 shrink-0" />
-                      Wajah
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  id="autoQrBtn"
-                  disabled={autoScanMode !== null || redacting}
-                  onClick={() => void handleAutoQr()}
-                  title="Deteksi QR code otomatis"
-                  className="inline-flex h-8 flex-col items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                >
-                  {autoScanMode === "qr" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <span className="inline-flex items-center gap-1">
-                      <QrCode className="h-3 w-3 shrink-0" />
-                      QR
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  id="autoOcrBtn"
-                  disabled={autoScanMode !== null || redacting}
-                  onClick={() => void handleAutoOcr()}
-                  title="Deteksi NIK, HP, email & plat nomor"
-                  className="inline-flex h-8 flex-col items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                >
-                  {autoScanMode === "ocr" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <span className="inline-flex items-center gap-1">
-                      <ScanText className="h-3 w-3 shrink-0" />
-                      NIK/HP
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  id="autoBgBlurBtn"
-                  disabled={autoScanMode !== null || redacting}
-                  aria-expanded={bgPickerOpen}
-                  onClick={() => setBgPickerOpen(v => !v)}
-                  title="Blur latar, hapus background PNG transparan, atau pas foto merah/biru"
-                  className={`inline-flex h-8 flex-col items-center justify-center rounded-lg border text-[10px] font-bold ${
-                    bgPickerOpen
-                      ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
-                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-1">
-                    <UserRoundCheck className="h-3 w-3 shrink-0" />
-                    Latar
-                  </span>
-                </button>
-              </div>
-
-              {/* Expandable Background / Pas Foto Strip (Blur · PNG Transparan · Merah · Biru) */}
-              <AnimatePresence initial={false}>
-                {bgPickerOpen && (
+              <AnimatePresence mode="wait" initial={false}>
+                {sensorTab === "redact" && (
                   <motion.div
-                    id="bgModeStrip"
-                    role="group"
-                    aria-label="Mode latar belakang & pas foto"
-                    initial={{ opacity: 0, y: -4, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -4, scale: 0.98 }}
-                    transition={{ type: "spring", stiffness: 460, damping: 32 }}
-                    className="grid grid-cols-4 gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] p-1.5"
+                    key="tab-redact"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.14 }}
+                    className="flex flex-col gap-2.5"
                   >
-                    {(
-                      [
-                        { id: "blur", label: "Blur", dot: "bg-neutral-400" },
-                        { id: "transparent", label: "Hapus PNG", dot: "bg-[repeating-conic-gradient(#ccc_0%_25%,#fff_0%_50%)] bg-[length:6px_6px]" },
-                        { id: "red", label: "Merah", dot: "bg-[#C8102E]" },
-                        { id: "blue", label: "Biru", dot: "bg-[#0057B8]" },
-                      ] as const
-                    ).map(bg => (
-                      <button
-                        key={bg.id}
-                        type="button"
-                        data-bg-mode={bg.id}
-                        disabled={redacting || autoScanMode !== null}
-                        onClick={() => {
-                          setBgPickerOpen(false);
-                          void onProcessBackground(bg.id);
-                        }}
-                        className="inline-flex h-7 items-center justify-center gap-1 rounded-md border border-[var(--line)] bg-[var(--bg)] px-1 text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                      >
-                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full border border-black/15 ${bg.dot}`} />
-                        <span className="truncate">{bg.label}</span>
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    {/* 1-Click Auto Scan All */}
+                    <button
+                      type="button"
+                      id="autoScanAllBtn"
+                      disabled={autoScanMode !== null || redacting}
+                      onClick={() => void handleAutoScanAll()}
+                      className="btn-save-primary inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[11px] px-3 text-xs font-bold"
+                    >
+                      {autoScanMode === "all" ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                      ) : (
+                        <Sparkle weight="duotone" className="h-4 w-4 shrink-0" />
+                      )}
+                      <span>
+                        {autoScanMode === "all"
+                          ? t("Memindai wajah, QR & NIK…", "Scanning faces, QR & PII…")
+                          : t("Pindai Otomatis (Wajah · QR · NIK)", "Auto-Scan (Faces · QR · PII)")}
+                      </span>
+                    </button>
 
-              {/* 1-Click Local Image-to-Text OCR Copy */}
-              <button
-                type="button"
-                id="ocrCopyTextBtn"
-                disabled={autoScanMode !== null || redacting}
-                onClick={() => void handleCopyOcrText()}
-                className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-              >
-                {autoScanMode === "ocr-copy" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5 shrink-0" />
-                )}
-                <span>{autoScanMode === "ocr-copy" ? "Membaca teks lokal…" : "Salin Teks dari Gambar (OCR)"}</span>
-              </button>
-
-              {ocrCopiedText && (
-                <div id="ocrPreviewBox" className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10.5px] font-bold text-[var(--muted)]">Hasil OCR lokal</span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const pii = redactSensitiveText(ocrCopiedText);
-                          setOcrCopiedText(pii.redacted);
-                          onToast(pii.totalMasked > 0 ? `${pii.totalMasked} PII disensor di teks ✓` : "Tidak ada PII di teks.");
-                        }}
-                        className="h-6 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
-                      >
-                        Sensor PII
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(ocrCopiedText);
-                            onToast("Teks OCR disalin ✓");
-                          } catch {
-                            onToast("Gagal menyalin.");
-                          }
-                        }}
-                        className="h-6 rounded-md bg-[var(--ink)] px-2 text-[10px] font-bold text-[var(--bg)]"
-                      >
-                        Salin
-                      </button>
-                    </div>
-                  </div>
-                  <textarea
-                    rows={3}
-                    value={ocrCopiedText}
-                    onChange={e => setOcrCopiedText(e.target.value)}
-                    aria-label="Hasil teks OCR dari gambar"
-                    className="w-full resize-y rounded-md border border-[var(--line)] bg-[var(--bg)] p-2 text-[11px] leading-relaxed text-[var(--ink)]"
-                  />
-                </div>
-              )}
-
-              {/* Anti-Misuse Verification Watermark (Ideal for e-KTP / ID) */}
-              <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 flex flex-col gap-1.5">
-                <label className="flex cursor-pointer items-center justify-between gap-2 text-[11.5px] font-bold text-[var(--ink)]">
-                  <span>Watermark verifikasi</span>
-                  <input
-                    id="ktpWatermarkToggle"
-                    type="checkbox"
-                    checked={wmEnabled}
-                    onChange={e => setWmEnabled(e.target.checked)}
-                    className="h-4 w-4 accent-[var(--brand)]"
-                  />
-                </label>
-                {wmEnabled && (
-                  <>
-                    <div className="flex flex-wrap items-center gap-1">
-                      {WATERMARK_PRESETS.map(pr => (
-                        <button
-                          key={pr.id}
-                          type="button"
-                          onClick={() => setWmText(buildVerificationWatermarkText(pr.prefix))}
-                          className="h-6 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2 text-[10px] font-bold text-[var(--muted)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                        >
-                          {pr.label}
-                        </button>
-                      ))}
-                    </div>
-                    <input
-                      id="ktpWatermarkInput"
-                      type="text"
-                      value={wmText}
-                      onChange={e => setWmText(e.target.value)}
-                      placeholder="HANYA UNTUK VERIFIKASI…"
-                      aria-label="Teks watermark verifikasi KTP"
-                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--ink)]"
-                    />
-                    <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                      <span className="font-semibold text-[var(--muted)]">Tebal watermark:</span>
-                      <div className="inline-flex items-center gap-1" role="group" aria-label="Ketebalan watermark">
-                        {[
-                          { v: 0.22, l: "Tipis" },
-                          { v: 0.36, l: "Sedang" },
-                        ].map(op => (
+                    {/* Smart Indonesian Document & Screenshot Presets */}
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[11px] font-semibold text-[var(--muted)]">
+                        {t("Template cepat (dokumen & screenshot)", "Quick templates (IDs & screenshots)")}
+                      </span>
+                      <div className="grid grid-cols-3 gap-1" role="group" aria-label="Template dokumen fisik Indonesia">
+                        {(
+                          [
+                            { id: "ktp", label: "e-KTP" },
+                            { id: "card", label: t("Kartu Bank", "Bank Card") },
+                            { id: "resi", label: t("Resi Paket", "Shipping") },
+                          ] as Array<{ id: RedactTemplateId; label: string }>
+                        ).map(tpl => (
                           <button
-                            key={op.l}
+                            key={tpl.id}
                             type="button"
-                            aria-pressed={wmOpacity === op.v}
-                            onClick={() => setWmOpacity(op.v)}
-                            className={`h-6 rounded-md border px-2 font-bold ${
-                              wmOpacity === op.v
-                                ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
-                                : "border-[var(--line)] bg-[var(--bg)] text-[var(--muted)]"
-                            }`}
+                            data-redact-template={tpl.id}
+                            disabled={autoScanMode !== null || redacting}
+                            onClick={() => void applyRedactTemplate(tpl.id)}
+                            className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-1.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                           >
-                            {op.l}
+                            {autoScanMode === tpl.id && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                            <span className="truncate">{tpl.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1" role="group" aria-label="Template screenshot HP Indonesia">
+                        {(
+                          [
+                            { id: "transfer", label: t("Bukti Transfer", "Transfer Receipt") },
+                            { id: "chat", label: "Chat WA / DM" },
+                          ] as Array<{ id: RedactTemplateId; label: string }>
+                        ).map(tpl => (
+                          <button
+                            key={tpl.id}
+                            type="button"
+                            data-redact-template={tpl.id}
+                            disabled={autoScanMode !== null || redacting}
+                            onClick={() => void applyRedactTemplate(tpl.id)}
+                            className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                          >
+                            {autoScanMode === tpl.id && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                            <span className="truncate">{tpl.label}</span>
                           </button>
                         ))}
                       </div>
                     </div>
-                  </>
+
+                    {/* Individual Precision Detectors */}
+                    <div className="grid grid-cols-3 gap-1" role="group" aria-label={t("Deteksi satuan lokal", "Individual local detectors")}>
+                      <button
+                        type="button"
+                        id="autoFaceBtn"
+                        disabled={autoScanMode !== null || redacting}
+                        onClick={() => void handleAutoFaces()}
+                        className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      >
+                        {autoScanMode === "face" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <>
+                            <ScanFace className="h-3.5 w-3.5 shrink-0" />
+                            <span>{t("Wajah", "Faces")}</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        id="autoQrBtn"
+                        disabled={autoScanMode !== null || redacting}
+                        onClick={() => void handleAutoQr()}
+                        className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      >
+                        {autoScanMode === "qr" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <>
+                            <QrCode className="h-3.5 w-3.5 shrink-0" />
+                            <span>QR</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        id="autoOcrBtn"
+                        disabled={autoScanMode !== null || redacting}
+                        onClick={() => void handleAutoOcr()}
+                        className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      >
+                        {autoScanMode === "ocr" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <>
+                            <ScanText className="h-3.5 w-3.5 shrink-0" />
+                            <span>{t("NIK/HP", "PII/ID")}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Sensor Style & Intensity */}
+                    <div
+                      role="group"
+                      aria-label={t("Gaya sensor", "Redaction style")}
+                      className="grid grid-cols-4 gap-0.5 rounded-[10px] bg-[var(--subtle)] p-0.5"
+                    >
+                      {(
+                        [
+                          { id: "blur", label: "Blur" },
+                          { id: "pixelate", label: "Pixel" },
+                          { id: "solid", label: t("Hitam", "Black") },
+                          { id: "emoji", label: "Emoji" },
+                        ] as Array<{ id: RedactStyle; label: string }>
+                      ).map(st => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          data-redact-style={st.id}
+                          aria-pressed={redactStyle === st.id}
+                          onClick={() => {
+                            setRedactStyle(st.id);
+                            if (selectedBoxId) {
+                              setRedactBoxes(prev =>
+                                prev.map(b => (b.id === selectedBoxId ? { ...b, style: st.id, emoji: redactEmoji } : b)),
+                              );
+                            }
+                          }}
+                          className={`h-8 rounded-lg text-[11.5px] font-bold ${
+                            redactStyle === st.id
+                              ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                              : "text-[var(--muted)]"
+                          }`}
+                        >
+                          {st.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {(redactStyle === "blur" || redactStyle === "pixelate") && (
+                      <div>
+                        <div className="mb-1 flex items-center justify-between text-[11px]">
+                          <label htmlFor="redactStrengthRange" className="font-semibold text-[var(--muted)]">
+                            {t("Intensitas", "Intensity")} {redactStyle === "blur" ? "blur" : "pixel"}
+                          </label>
+                          <span className="telemetry-mono font-extrabold text-[var(--brand)]">
+                            {Math.round(redactStrength * 100)}%
+                          </span>
+                        </div>
+                        <input
+                          id="redactStrengthRange"
+                          type="range"
+                          min={25}
+                          max={100}
+                          value={Math.round(redactStrength * 100)}
+                          onChange={e => {
+                            const val = Number(e.target.value) / 100;
+                            setRedactStrength(val);
+                            if (selectedBoxId) {
+                              setRedactBoxes(prev =>
+                                prev.map(b => (b.id === selectedBoxId ? { ...b, strength: val } : b)),
+                              );
+                            } else if (redactBoxes.length > 0) {
+                              setRedactBoxes(prev => prev.map(b => ({ ...b, strength: val })));
+                            }
+                          }}
+                          className="w-full accent-[var(--brand)]"
+                        />
+                      </div>
+                    )}
+
+                    {redactStyle === "emoji" && (
+                      <div className="flex items-center justify-between gap-1.5" role="group" aria-label={t("Pilih emoji sensor", "Pick redaction emoji")}>
+                        <span className="text-[11px] font-semibold text-[var(--muted)]">{t("Pilih emoji:", "Emoji:")}</span>
+                        <div className="flex items-center gap-1">
+                          {REDACT_EMOJIS.map(em => (
+                            <button
+                              key={em}
+                              type="button"
+                              aria-pressed={redactEmoji === em}
+                              onClick={() => {
+                                setRedactEmoji(em);
+                                if (selectedBoxId) {
+                                  setRedactBoxes(prev =>
+                                    prev.map(b => (b.id === selectedBoxId ? { ...b, emoji: em } : b)),
+                                  );
+                                }
+                              }}
+                              className={`grid h-8 w-8 place-items-center rounded-lg border text-base ${
+                                redactEmoji === em
+                                  ? "border-[var(--brand)] bg-[var(--brand-soft)]"
+                                  : "border-[var(--line)] bg-[var(--surface)]"
+                              }`}
+                            >
+                              {em}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Anti-Misuse Verification Watermark */}
+                    <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 flex flex-col gap-1.5">
+                      <label className="flex cursor-pointer items-center justify-between gap-2 text-[11.5px] font-bold text-[var(--ink)]">
+                        <span>{t("Watermark verifikasi", "Verification watermark")}</span>
+                        <input
+                          id="ktpWatermarkToggle"
+                          type="checkbox"
+                          checked={wmEnabled}
+                          onChange={e => setWmEnabled(e.target.checked)}
+                          className="h-4 w-4 accent-[var(--brand)]"
+                        />
+                      </label>
+                      {wmEnabled && (
+                        <>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {WATERMARK_PRESETS.map(pr => (
+                              <button
+                                key={pr.id}
+                                type="button"
+                                onClick={() => setWmText(buildVerificationWatermarkText(pr.prefix))}
+                                className="h-6 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2 text-[10px] font-bold text-[var(--muted)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                              >
+                                {pr.label}
+                              </button>
+                            ))}
+                          </div>
+                          <input
+                            id="ktpWatermarkInput"
+                            type="text"
+                            value={wmText}
+                            onChange={e => setWmText(e.target.value)}
+                            placeholder="HANYA UNTUK VERIFIKASI…"
+                            aria-label="Teks watermark verifikasi KTP"
+                            className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--ink)]"
+                          />
+                          <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                            <span className="font-semibold text-[var(--muted)]">{t("Tebal watermark:", "Opacity:")}</span>
+                            <div className="inline-flex items-center gap-1" role="group" aria-label="Ketebalan watermark">
+                              {[
+                                { v: 0.22, l: t("Tipis", "Light") },
+                                { v: 0.36, l: t("Sedang", "Medium") },
+                              ].map(op => (
+                                <button
+                                  key={op.l}
+                                  type="button"
+                                  aria-pressed={wmOpacity === op.v}
+                                  onClick={() => setWmOpacity(op.v)}
+                                  className={`h-6 rounded-md border px-2 font-bold ${
+                                    wmOpacity === op.v
+                                      ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
+                                      : "border-[var(--line)] bg-[var(--bg)] text-[var(--muted)]"
+                                  }`}
+                                >
+                                  {op.l}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </motion.div>
                 )}
-              </div>
 
-              <p className="text-[10.5px] leading-snug text-[var(--muted)]">
-                Klik kotak untuk geser, tarik 4 sudut untuk resize, atau <strong>×</strong> / <strong>Del</strong> untuk hapus.
-              </p>
+                {sensorTab === "scan" && (
+                  <motion.div
+                    key="tab-scan"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.14 }}
+                    className="flex flex-col gap-2.5"
+                  >
+                    <p className="text-[11px] leading-snug text-[var(--muted)]">
+                      {t(
+                        "Rapikan foto ijazah, KTP, atau kwitansi jadi hasil scan bersih tanpa watermark, atau salin teksnya secara lokal.",
+                        "Turn phone photos of documents into crisp watermark-free scans, or copy text locally with OCR.",
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      id="autoCropBtn"
+                      disabled={autoScanMode !== null || redacting}
+                      onClick={() => void onAutoCropStraighten(false)}
+                      className="btn-action-tile inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-[11px] px-3 text-xs font-bold"
+                    >
+                      {redacting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                      ) : (
+                        <PhCrop weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
+                      )}
+                      <span>{t("Auto-Crop & Luruskan Dokumen", "Auto-Crop & Straighten")}</span>
+                    </button>
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  id="redactUndoBtn"
-                  disabled={redactBoxes.length === 0}
-                  onClick={() => {
-                    setRedactBoxes(prev => prev.slice(0, -1));
-                    setSelectedBoxId(null);
-                  }}
-                  className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)]"
-                >
-                  <Undo2 className="h-3.5 w-3.5" />
-                  Undo ({redactBoxes.length})
-                </button>
-                <button
-                  type="button"
-                  id="redactResetBtn"
-                  disabled={redactBoxes.length === 0 && !wmEnabled}
-                  onClick={() => {
-                    setRedactBoxes([]);
-                    setSelectedBoxId(null);
-                    setWmEnabled(false);
-                  }}
-                  className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--danger)]"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset
-                </button>
-              </div>
+                    <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={t("Mode scan kertas bersih", "Clean paper scan mode")}>
+                      <button
+                        type="button"
+                        id="docScanColorBtn"
+                        disabled={autoScanMode !== null || redacting}
+                        onClick={() => void onEnhanceDocScan("color")}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
+                        <span className="truncate">{t("Scan Putih Bersih", "Clean Paper")}</span>
+                      </button>
+                      <button
+                        type="button"
+                        id="docScanBwBtn"
+                        disabled={autoScanMode !== null || redacting}
+                        onClick={() => void onEnhanceDocScan("bw")}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      >
+                        <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
+                        <span className="truncate">{t("Scan Hitam Putih", "Crisp B&W")}</span>
+                      </button>
+                    </div>
 
-              <button
-                type="button"
-                id="applyRedactBtn"
-                disabled={(redactBoxes.length === 0 && (!wmEnabled || !wmText.trim())) || redacting || autoScanMode !== null}
-                onClick={() => void handleCommitRedactions()}
-                className="btn-brand-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[13px] px-4 text-[12.5px] font-extrabold"
-              >
-                <EyeSlash weight="duotone" className="h-[17px] w-[17px] shrink-0" />
-                {redacting
-                  ? "Memproses…"
-                  : redactBoxes.length > 0 && wmEnabled
-                    ? `Terapkan ${redactBoxes.length} area + Watermark`
-                    : wmEnabled
-                      ? "Terapkan Watermark Verifikasi"
-                      : `Terapkan ${redactBoxes.length} area sensor`}
-              </button>
+                    <button
+                      type="button"
+                      id="ocrCopyTextBtn"
+                      disabled={autoScanMode !== null || redacting}
+                      onClick={() => void handleCopyOcrText()}
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                    >
+                      {autoScanMode === "ocr-copy" ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span>
+                        {autoScanMode === "ocr-copy"
+                          ? t("Membaca teks lokal…", "Reading text locally…")
+                          : t("Salin Teks dari Gambar (OCR)", "Extract Text from Image (OCR)")}
+                      </span>
+                    </button>
+
+                    {ocrCopiedText && (
+                      <div id="ocrPreviewBox" className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[10.5px] font-bold text-[var(--muted)]">{t("Hasil OCR lokal", "Local OCR output")}</span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const pii = redactSensitiveText(ocrCopiedText);
+                                setOcrCopiedText(pii.redacted);
+                                onToast(pii.totalMasked > 0 ? `${pii.totalMasked} PII disensor di teks ✓` : "Tidak ada PII di teks.");
+                              }}
+                              className="h-6 rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 text-[10px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+                            >
+                              {t("Sensor PII", "Mask PII")}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(ocrCopiedText);
+                                  onToast(t("Teks OCR disalin ✓", "OCR text copied ✓"));
+                                } catch {
+                                  onToast(t("Gagal menyalin.", "Failed to copy."));
+                                }
+                              }}
+                              className="h-6 rounded-md bg-[var(--ink)] px-2 text-[10px] font-bold text-[var(--bg)]"
+                            >
+                              {t("Salin", "Copy")}
+                            </button>
+                          </div>
+                        </div>
+                        <textarea
+                          rows={3}
+                          value={ocrCopiedText}
+                          onChange={e => setOcrCopiedText(e.target.value)}
+                          aria-label="Hasil teks OCR dari gambar"
+                          className="w-full resize-y rounded-md border border-[var(--line)] bg-[var(--bg)] p-2 text-[11px] leading-relaxed text-[var(--ink)]"
+                        />
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+
+                {sensorTab === "bg" && (
+                  <motion.div
+                    key="tab-bg"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.14 }}
+                    className="flex flex-col gap-2.5"
+                  >
+                    <p className="text-[11px] leading-snug text-[var(--muted)]">
+                      {t(
+                        "Ganti latar belakang untuk pas foto CPNS/SSCASN, hapus background PNG transparan, atau blur latar secara lokal.",
+                        "Create red/blue ID portraits, transparent PNG cutouts, or privacy background blur 100% locally.",
+                      )}
+                    </p>
+                    <div id="bgModeStrip" className="grid grid-cols-2 gap-1.5" role="group" aria-label="Mode latar belakang & pas foto">
+                      {(
+                        [
+                          { id: "blur", label: t("Blur Latar", "Blur BG"), dot: "bg-neutral-400" },
+                          { id: "transparent", label: t("Hapus BG (PNG)", "Cutout PNG"), dot: "bg-[repeating-conic-gradient(#ccc_0%_25%,#fff_0%_50%)] bg-[length:6px_6px]" },
+                          { id: "red", label: t("Pas Foto Merah", "Red ID Photo"), dot: "bg-[#C8102E]" },
+                          { id: "blue", label: t("Pas Foto Biru", "Blue ID Photo"), dot: "bg-[#0057B8]" },
+                        ] as const
+                      ).map(bg => (
+                        <button
+                          key={bg.id}
+                          type="button"
+                          data-bg-mode={bg.id}
+                          disabled={redacting || autoScanMode !== null}
+                          onClick={() => void onProcessBackground(bg.id)}
+                          className="btn-action-tile inline-flex h-10 items-center justify-center gap-2 rounded-xl px-2.5 text-[11.5px] font-bold"
+                        >
+                          <span className={`h-3.5 w-3.5 shrink-0 rounded-full border border-black/15 ${bg.dot}`} />
+                          <span className="truncate">{bg.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {(sensorTab === "redact" || redactBoxes.length > 0 || wmEnabled) && (
+                <>
+                  <p className="text-[10.5px] leading-snug text-[var(--muted)]">
+                    {t(
+                      "Klik kotak untuk geser, tarik 4 sudut untuk resize, atau × / Del untuk hapus.",
+                      "Click a box to move, drag corners to resize, or press × / Del to delete.",
+                    )}
+                  </p>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      id="redactUndoBtn"
+                      disabled={redactBoxes.length === 0}
+                      onClick={() => {
+                        setRedactBoxes(prev => prev.slice(0, -1));
+                        setSelectedBoxId(null);
+                      }}
+                      className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)]"
+                    >
+                      <Undo2 className="h-3.5 w-3.5" />
+                      Undo ({redactBoxes.length})
+                    </button>
+                    <button
+                      type="button"
+                      id="redactResetBtn"
+                      disabled={redactBoxes.length === 0 && !wmEnabled}
+                      onClick={() => {
+                        setRedactBoxes([]);
+                        setSelectedBoxId(null);
+                        setWmEnabled(false);
+                      }}
+                      className="inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--danger)]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    id="applyRedactBtn"
+                    disabled={(redactBoxes.length === 0 && (!wmEnabled || !wmText.trim())) || redacting || autoScanMode !== null}
+                    onClick={() => void handleCommitRedactions()}
+                    className="btn-brand-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[13px] px-4 text-[12.5px] font-extrabold"
+                  >
+                    <EyeSlash weight="duotone" className="h-[17px] w-[17px] shrink-0" />
+                    {redacting
+                      ? t("Memproses…", "Processing…")
+                      : redactBoxes.length > 0 && wmEnabled
+                        ? t(`Terapkan ${redactBoxes.length} area + Watermark`, `Apply ${redactBoxes.length} areas + Watermark`)
+                        : wmEnabled
+                          ? t("Terapkan Watermark Verifikasi", "Apply Verification Watermark")
+                          : t(`Terapkan ${redactBoxes.length} area sensor`, `Apply ${redactBoxes.length} redacted areas`)}
+                  </button>
+                </>
+              )}
             </div>
           )}
 
