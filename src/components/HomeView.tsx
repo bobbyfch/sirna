@@ -21,7 +21,7 @@ import {
 import type { HistoryEntry } from "../history";
 import { formatBytes } from "../engine/media";
 import type { LocalPrivacyStats } from "../engine/stats";
-import { cleanInvisibleText } from "../engine/textclean";
+import { cleanInvisibleText, redactSensitiveText } from "../engine/textclean";
 import type { HomeMode } from "../types";
 
 interface HomeViewProps {
@@ -137,7 +137,7 @@ const DOC_SAMPLES: Array<{
 ];
 
 const SAMPLE_DIRTY_TEXT =
-  "Laporan\u200B ini\u202Fdisusun\u200D otomatis\u200B oleh AI\u{E0061} dengan karakter\u202Ftersembunyi.";
+  "Laporan\u200B ini\u202Fdisusun\u200D otomatis\u200B oleh AI\u{E0061}. Hubungi Budi (NIK 3171051203900001, HP 0812-3456-7890, budi@contoh.id)\u202Fsegera.";
 
 export function HomeView({
   dark,
@@ -400,16 +400,37 @@ export function HomeView({
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold text-[var(--muted)]">{activeCfg.formats}</span>
-                  <button
-                    type="button"
-                    id="cleanTextBtn"
-                    disabled={!rawText}
-                    onClick={() => void handleCleanAndCopyText()}
-                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[var(--ink)] px-5 text-[13px] font-bold text-[var(--bg)] hover:opacity-88"
-                  >
-                    {copiedText ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                    <span>{copiedText ? "Disalin ✓" : "Bersihkan & Salin"}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      id="redactPiiTextBtn"
+                      disabled={!rawText}
+                      onClick={() => {
+                        if (!rawText) return;
+                        const pii = redactSensitiveText(rawText);
+                        setRawText(pii.redacted);
+                        onToast(
+                          pii.totalMasked > 0
+                            ? `${pii.totalMasked} data pribadi (${pii.categories.map(c => c.label).join(", ")}) disensor ✓`
+                            : "Tidak ditemukan NIK, HP, email, atau token sensitif.",
+                        );
+                      }}
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-[12.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                    >
+                      <EyeOff className="h-3.5 w-3.5" />
+                      <span>Sensor NIK / HP</span>
+                    </button>
+                    <button
+                      type="button"
+                      id="cleanTextBtn"
+                      disabled={!rawText}
+                      onClick={() => void handleCleanAndCopyText()}
+                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[var(--ink)] px-5 text-[13px] font-bold text-[var(--bg)] hover:opacity-88"
+                    >
+                      {copiedText ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      <span>{copiedText ? "Disalin ✓" : "Bersihkan & Salin"}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : (

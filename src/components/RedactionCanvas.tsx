@@ -8,6 +8,7 @@ interface RedactionCanvasProps {
   emoji?: string;
   boxes: RedactBox[];
   onAddBox: (box: RedactBox) => void;
+  onRemoveBox?: (id: string) => void;
 }
 
 export function RedactionCanvas({
@@ -17,6 +18,7 @@ export function RedactionCanvas({
   emoji = "🙈",
   boxes,
   onAddBox,
+  onRemoveBox,
 }: RedactionCanvasProps) {
   const imgRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -108,14 +110,13 @@ export function RedactionCanvas({
   };
 
   const finishDrag = () => {
-    if (!startPt.current || !draft) {
-      startPt.current = null;
-      setDraft(null);
-      return;
-    }
-    const clamped = clampBox(draft);
+    const start = startPt.current;
+    const curDraft = draft;
     startPt.current = null;
     setDraft(null);
+    if (!start || !curDraft) return;
+
+    const clamped = clampBox(curDraft);
     if (clamped) {
       onAddBox({
         id: `box-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -123,6 +124,23 @@ export function RedactionCanvas({
         style,
         emoji,
       });
+      return;
+    }
+
+    /* Tap-to-toggle: clicking an existing box removes it */
+    if (onRemoveBox) {
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        const b = boxes[i];
+        if (
+          start.x >= b.x &&
+          start.x <= b.x + b.w &&
+          start.y >= b.y &&
+          start.y <= b.y + b.h
+        ) {
+          onRemoveBox(b.id);
+          return;
+        }
+      }
     }
   };
 

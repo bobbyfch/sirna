@@ -95,6 +95,29 @@ export async function cleanOfficeBlob(file: Blob, name: string): Promise<OfficeC
     removed.push("Thumbnail dokumen");
   }
 
+  /* Auto-strip Office comments & anonymize Track Changes author names */
+  const commentPaths = [
+    "word/comments.xml",
+    "word/commentsExtended.xml",
+    "word/commentsIds.xml",
+    "ppt/commentAuthors.xml",
+  ];
+  for (const cp of commentPaths) {
+    if (zip.file(cp)) {
+      zip.remove(cp);
+      removed.push("Komentar dokumen");
+    }
+  }
+  const wordDoc = zip.file("word/document.xml");
+  if (wordDoc) {
+    const docXml = await wordDoc.async("string");
+    if (/w:author="[^"]+"/i.test(docXml)) {
+      const anonXml = docXml.replace(/w:author="[^"]+"/gi, 'w:author="Anonim"');
+      zip.file("word/document.xml", anonXml);
+      removed.push("Penulis Track Changes");
+    }
+  }
+
   const uniqueRemoved = [...new Set(removed)];
   const mime = officeMimeForName(name, file.type || "application/octet-stream");
   const outBlob = await zip.generateAsync({

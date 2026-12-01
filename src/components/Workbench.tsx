@@ -13,10 +13,13 @@ import {
   Film,
   History,
   Loader2,
+  MicOff,
   Moon,
   Plus,
+  QrCode,
   RotateCcw,
   ScanFace,
+  ScanText,
   Share2,
   ShieldAlert,
   SlidersHorizontal,
@@ -24,6 +27,7 @@ import {
   Sun,
   Trash2,
   Undo2,
+  UserRoundCheck,
   Wand2,
 } from "lucide-react";
 import type { ExportOptions, MediaItem, ToolId, VersionLabel } from "../types";
@@ -38,8 +42,6 @@ import {
 } from "../engine/media";
 import type { CleanProfile } from "../engine/cleaner";
 import {
-  detectFacesNative,
-  hasNativeFaceDetector,
   REDACT_EMOJIS,
   type RedactBox,
   type RedactStyle,
@@ -70,6 +72,9 @@ interface WorkbenchProps {
   onChangeProfile: (profile: CleanProfile) => void;
   onApplyChanges: () => void;
   onApplyRedactions: (boxes: RedactBox[]) => Promise<void>;
+  onBlurBackground: () => Promise<void>;
+  onStripPdfAnnotations: () => Promise<void>;
+  onAnonymizeVoice: () => Promise<void>;
   onDownload: () => void;
   onShareFile: () => void;
   onCopyResult: () => void;
@@ -102,6 +107,9 @@ export function Workbench({
   onChangeProfile,
   onApplyChanges,
   onApplyRedactions,
+  onBlurBackground,
+  onStripPdfAnnotations,
+  onAnonymizeVoice,
   onDownload,
   onShareFile,
   onCopyResult,
@@ -118,9 +126,8 @@ export function Workbench({
   const [redactStyle, setRedactStyle] = useState<RedactStyle>("blur");
   const [redactEmoji, setRedactEmoji] = useState<string>(REDACT_EMOJIS[0]);
   const [redactBoxes, setRedactBoxes] = useState<RedactBox[]>([]);
-  const [faceScanning, setFaceScanning] = useState(false);
+  const [autoScanMode, setAutoScanMode] = useState<"face" | "qr" | "ocr" | null>(null);
 
-  const canAutoFace = hasNativeFaceDetector();
   const canNativeShare = canShareFilesNatively();
 
   /* Reset draft redaction boxes when switching selected file */
@@ -219,22 +226,63 @@ export function Workbench({
     }
   };
 
-  const handleAutoDetectFaces = async () => {
-    if (!canAutoFace || selected.kind !== "image") return;
-    setFaceScanning(true);
+  const handleAutoFaces = async () => {
+    if (selected.kind !== "image") return;
+    setAutoScanMode("face");
     try {
       const srcBlob = curVersion ? curVersion.blob : selected.file;
-      const faces = await detectFacesNative(srcBlob, redactStyle);
-      if (faces.length === 0) {
+      const { detectFacesUniversal } = await import("../engine/autodetect");
+      const { boxes, engine } = await detectFacesUniversal(srcBlob, redactStyle, redactEmoji);
+      if (boxes.length === 0) {
         onToast("Tidak ada wajah terdeteksi — seret manual di atas gambar.");
       } else {
-        setRedactBoxes(prev => [...prev, ...faces]);
-        onToast(`${faces.length} wajah ditandai untuk disensor ✓`);
+        setRedactBoxes(prev => [...prev, ...boxes]);
+        onToast(`${boxes.length} wajah ditandai (${engine === "native" ? "native" : "lokal"}) · ketuk kotak untuk buka ✓`);
       }
     } catch {
       onToast("Deteksi wajah gagal — gunakan seret manual.");
     } finally {
-      setFaceScanning(false);
+      setAutoScanMode(null);
+    }
+  };
+
+  const handleAutoQr = async () => {
+    if (selected.kind !== "image") return;
+    setAutoScanMode("qr");
+    try {
+      const srcBlob = curVersion ? curVersion.blob : selected.file;
+      const { detectQrCodesUniversal } = await import("../engine/autodetect");
+      const boxes = await detectQrCodesUniversal(srcBlob, redactStyle, redactEmoji);
+      if (boxes.length === 0) {
+        onToast("Tidak ditemukan QR code pada gambar ini.");
+      } else {
+        setRedactBoxes(prev => [...prev, ...boxes]);
+        onToast(`${boxes.length} QR code ditandai untuk disensor ✓`);
+      }
+    } catch {
+      onToast("Gagal memindai QR code.");
+    } finally {
+      setAutoScanMode(null);
+    }
+  };
+
+  const handleAutoOcr = async () => {
+    if (selected.kind !== "image") return;
+    setAutoScanMode("ocr");
+    try {
+      const srcBlob = curVersion ? curVersion.blob : selected.file;
+      const { detectSensitiveTextOcr } = await import("../engine/autodetect");
+      const boxes = await detectSensitiveTextOcr(srcBlob, redactStyle, redactEmoji);
+      if (boxes.length === 0) {
+        onToast("Tidak ditemukan NIK, nomor HP, email, atau plat nomor.");
+      } else {
+        setRedactBoxes(prev => [...prev, ...boxes]);
+        onToast(`${boxes.length} teks sensitif ditandai · ketuk kotak untuk buka ✓`);
+      }
+    } catch {
+      onToast("Gagal memindai teks sensitif.");
+    } finally {
+      setAutoScanMode(null);
     }
   };
 
@@ -417,6 +465,16 @@ export function Workbench({
                   {curVersion?.note || "Pembersihan metadata audio lossless (tanpa re-encode)."}
                 </p>
                 <audio controls src={displayUrl} className="mt-4 w-full" />
+                <button
+                  type="button"
+                  id="anonymizeVoiceBtn"
+                  disabled={redacting}
+                  onClick={() => void onAnonymizeVoice()}
+                  className="mt-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg)] px-4 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                >
+                  <MicOff className="h-3.5 w-3.5" />
+                  {redacting ? "Menyamarkan suara…" : "Samarkan suara (anonim)"}
+                </button>
               </div>
             ) : selected.kind === "pdf" || selected.kind === "office" ? (
               <div className="w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 text-center shadow-lg">
@@ -461,8 +519,18 @@ export function Workbench({
                       {selected.docMeta?.hasEmbeddedFiles
                         ? "PDF memuat lampiran tertanam (EmbeddedFiles). "
                         : ""}
-                      Periksa kembali sebelum dibagikan.
                     </p>
+                    {selected.kind === "pdf" && (selected.docMeta?.annotationCount ?? 0) > 0 && (
+                      <button
+                        type="button"
+                        id="stripPdfAnnotBtn"
+                        disabled={redacting}
+                        onClick={() => void onStripPdfAnnotations()}
+                        className="mt-2 inline-flex h-8 items-center justify-center rounded-lg bg-[var(--warn)] px-3 text-[11px] font-bold text-white hover:opacity-90"
+                      >
+                        {redacting ? "Menghapus anotasi…" : "Hapus semua anotasi & komentar"}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -474,6 +542,7 @@ export function Workbench({
                 emoji={redactEmoji}
                 boxes={redactBoxes}
                 onAddBox={box => setRedactBoxes(prev => [...prev, box])}
+                onRemoveBox={id => setRedactBoxes(prev => prev.filter(b => b.id !== id))}
               />
             ) : (
               <div className="relative inline-flex max-h-full max-w-full items-center justify-center">
@@ -935,6 +1004,21 @@ export function Workbench({
                 ))}
               </div>
 
+              {selected.file.size > 1.5 * 1024 * 1024 && options.targetSizeKB === 0 && (
+                <button
+                  type="button"
+                  id="smartCompressSuggestBtn"
+                  onClick={() => {
+                    onUpdateOptions({ targetSizeKB: 500, format: "image/webp" });
+                    onToast("Target < 500 KB (WebP) dipilih — klik Terapkan perubahan ✓");
+                  }}
+                  className="inline-flex h-8 items-center justify-between gap-2 rounded-lg border border-[var(--brand)]/30 bg-[var(--brand-soft)] px-2.5 text-[11px] font-bold text-[var(--brand)] hover:opacity-90"
+                >
+                  <span>File besar ({formatBytes(selected.file.size)}) — kompres ke &lt; 500 KB?</span>
+                  <span>Pilih</span>
+                </button>
+              )}
+
               <details id="advancedSettings" className="group">
                 <summary className="flex h-9 cursor-pointer list-none items-center justify-between text-xs font-bold">
                   <span>Format, ukuran &amp; nama file</span>
@@ -1138,17 +1222,69 @@ export function Workbench({
                 </div>
               )}
 
-              {canAutoFace && (
+              <p className="text-[11.5px] leading-relaxed text-[var(--muted)]">
+                Pilih deteksi otomatis 1-klik atau seret manual. Ketuk kotak untuk membuka satu area.
+              </p>
+
+              {/* 1-Click Universal Local Auto-Detection Grid */}
+              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Deteksi otomatis lokal">
                 <button
                   type="button"
-                  disabled={faceScanning}
-                  onClick={() => void handleAutoDetectFaces()}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+                  id="autoFaceBtn"
+                  disabled={autoScanMode !== null || redacting}
+                  onClick={() => void handleAutoFaces()}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                 >
-                  <ScanFace className="h-3.5 w-3.5" />
-                  {faceScanning ? "Mendeteksi wajah…" : "Deteksi wajah otomatis (0 KB)"}
+                  {autoScanMode === "face" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ScanFace className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <span className="truncate">{autoScanMode === "face" ? "Memindai…" : "Auto-Wajah"}</span>
                 </button>
-              )}
+                <button
+                  type="button"
+                  id="autoQrBtn"
+                  disabled={autoScanMode !== null || redacting}
+                  onClick={() => void handleAutoQr()}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                >
+                  {autoScanMode === "qr" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <QrCode className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <span className="truncate">{autoScanMode === "qr" ? "Memindai…" : "Auto-QR"}</span>
+                </button>
+                <button
+                  type="button"
+                  id="autoOcrBtn"
+                  disabled={autoScanMode !== null || redacting}
+                  onClick={() => void handleAutoOcr()}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                >
+                  {autoScanMode === "ocr" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ScanText className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <span className="truncate">{autoScanMode === "ocr" ? "Memindai…" : "Auto-NIK/HP"}</span>
+                </button>
+                <button
+                  type="button"
+                  id="autoBgBlurBtn"
+                  disabled={autoScanMode !== null || redacting}
+                  onClick={() => void onBlurBackground()}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                >
+                  {redacting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <UserRoundCheck className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <span className="truncate">{redacting ? "Memblur…" : "Blur Latar"}</span>
+                </button>
+              </div>
 
               <div className="flex items-center gap-1.5">
                 <button

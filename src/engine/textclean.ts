@@ -109,3 +109,39 @@ export function cleanInvisibleText(input: string): TextCleanResult {
     findings: Array.from(counts.values()).sort((a, b) => b.count - a.count),
   };
 }
+
+export interface TextPiiResult {
+  redacted: string;
+  totalMasked: number;
+  categories: Array<{ label: string; count: number }>;
+}
+
+/** Auto-redact Indonesian PII (NIK, Phone, Email, Card/Account, API Keys) 100% locally (0 KB). */
+export function redactSensitiveText(input: string): TextPiiResult {
+  const rules: Array<{ label: string; re: RegExp; mask: string }> = [
+    { label: "API Key / Token", re: /\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})\b/g, mask: "[TOKEN-DISENSOR]" },
+    { label: "Email", re: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, mask: "[EMAIL-DISENSOR]" },
+    { label: "NPWP", re: /\b\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3}\b/g, mask: "[NPWP-DISENSOR]" },
+    { label: "NIK (16 digit)", re: /\b\d{16}\b/g, mask: "[NIK-DISENSOR]" },
+    { label: "Kartu / Rekening", re: /\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b/g, mask: "[KARTU-DISENSOR]" },
+    { label: "No. HP", re: /(?:\+62|62|0)8\d{2}[\s-]?\d{3,4}[\s-]?\d{3,5}\b/g, mask: "[HP-DISENSOR]" },
+  ];
+
+  let text = input;
+  const categories: Array<{ label: string; count: number }> = [];
+  let totalMasked = 0;
+
+  for (const r of rules) {
+    let count = 0;
+    text = text.replace(r.re, () => {
+      count++;
+      return r.mask;
+    });
+    if (count > 0) {
+      totalMasked += count;
+      categories.push({ label: r.label, count });
+    }
+  }
+
+  return { redacted: text, totalMasked, categories };
+}

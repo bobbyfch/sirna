@@ -359,3 +359,85 @@ export async function cleanAudioBlob(file: File): Promise<AudioCleanResult> {
       : "Tidak ada atom metadata tambahan yang ditemukan.",
   };
 }
+
+function encodeAudioBufferToWav(buffer: AudioBuffer): Blob {
+  const numCh = Math.min(2, buffer.numberOfChannels);
+  const sampleRate = buffer.sampleRate;
+  const length = buffer.length;
+  const bytesPerSample = 2;
+  const dataSize = length * numCh * bytesPerSample;
+  const out = new Uint8Array(44 + dataSize);
+  const dv = new DataView(out.buffer);
+  const enc = new TextEncoder();
+
+  out.set(enc.encode("RIFF"), 0);
+  dv.setUint32(4, 36 + dataSize, true);
+  out.set(enc.encode("WAVE"), 8);
+  out.set(enc.encode("fmt "), 12);
+  dv.setUint32(16, 16, true);
+  dv.setUint16(20, 1, true);
+  dv.setUint16(22, numCh, true);
+  dv.setUint32(24, sampleRate, true);
+  dv.setUint32(28, sampleRate * numCh * bytesPerSample, true);
+  dv.setUint16(32, numCh * bytesPerSample, true);
+  dv.setUint16(34, 16, true);
+  out.set(enc.encode("data"), 36);
+  dv.setUint32(40, dataSize, true);
+
+  const channels: Float32Array[] = [];
+  for (let c = 0; c < numCh; c++) channels.push(buffer.getChannelData(c));
+  let off = 44;
+  for (let i = 0; i < length; i++) {
+    for (let c = 0; c < numCh; c++) {
+      const s = Math.max(-1, Math.min(1, channels[c][i]));
+      dv.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      off += 2;
+    }
+  }
+  return new Blob([out.buffer as ArrayBuffer], { type: "audio/wav" });
+}
+
+/**
+ * 100% browser-local voice privacy disguise (0 KB dependencies via Web Audio OfflineAudioContext).
+ * Shifts pitch & applies subtle bandpass formant shaping, outputting a metadata-free WAV.
+ */
+export async function anonymizeVoiceWav(blob: Blob, semitones = -3.2): Promise<Blob> {
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx || typeof OfflineAudioContext === "undefined") {
+    throw new Error("Web Audio API tidak tersedia di browser ini.");
+  }
+  const tmpCtx = new AudioCtx();
+  let decoded: AudioBuffer;
+  try {
+    decoded = await tmpCtx.decodeAudioData(await blob.arrayBuffer());
+  } finally {
+    await tmpCtx.close();
+  }
+
+  const rate = Math.pow(2, semitones / 12);
+  const outLength = Math.max(1, Math.ceil(decoded.length / rate));
+  const offline = new OfflineAudioContext(
+    Math.min(2, decoded.numberOfChannels),
+    outLength,
+    decoded.sampleRate,
+  );
+
+  const src = offline.createBufferSource();
+  src.buffer = decoded;
+  src.playbackRate.value = rate;
+
+  const filter = offline.createBiquadFilter();
+  filter.type = "peaking";
+  filter.frequency.value = 1100;
+  filter.Q.value = 1.2;
+  filter.gain.value = -4;
+
+  src.connect(filter);
+  filter.connect(offline.destination);
+  src.start(0);
+
+  const rendered = await offline.startRendering();
+  return encodeAudioBufferToWav(rendered);
+}

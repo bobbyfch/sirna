@@ -21,7 +21,10 @@ export interface PdfCleanResult {
 
 const MAX_PDF_BYTES = 80 * 1024 * 1024;
 
-export async function cleanPdfBlob(file: Blob): Promise<PdfCleanResult> {
+export async function cleanPdfBlob(
+  file: Blob,
+  opts: { stripAnnotations?: boolean } = {},
+): Promise<PdfCleanResult> {
   if (file.size > MAX_PDF_BYTES) {
     throw new Error("File PDF terlalu besar untuk diproses di memori browser (maks ~80 MB).");
   }
@@ -72,12 +75,18 @@ export async function cleanPdfBlob(file: Blob): Promise<PdfCleanResult> {
     removedFields.push("XMP");
   }
 
-  /* Detect annotations & embedded attachments (read-only privacy warning) */
+  /* Detect (and optionally strip) annotations & embedded attachments */
   let annotationCount = 0;
   for (const page of doc.getPages()) {
     const annots = page.node.lookup(PDFName.of("Annots"));
     if (annots instanceof PDFArray) {
-      annotationCount += annots.size();
+      const sz = annots.size();
+      if (opts.stripAnnotations && sz > 0) {
+        page.node.delete(PDFName.of("Annots"));
+        removedFields.push("Anotasi PDF");
+      } else {
+        annotationCount += sz;
+      }
     }
   }
   const namesDict = doc.catalog.lookup(PDFName.of("Names"));

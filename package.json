@@ -6,7 +6,7 @@
   "name": "sirna",
   "private": true,
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && node scripts/copy-ml-assets.mjs",
     "check": "node scripts/check.mjs && npm run typecheck && npm test",
     "deploy:ci": "npm run predeploy && npx --yes wrangler@4.153.0 deploy",
     "dev": "vite",
@@ -35,11 +35,14 @@
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
+    "@mediapipe/tasks-vision": "^1.2.3",
     "heic-to": "^1.6.7",
+    "jsqr": "^1.4.0",
     "jszip": "3.10.1",
     "lucide-react": "^1.85.0",
     "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
   }
 }

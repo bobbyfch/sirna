@@ -48,30 +48,32 @@ Setiap kali kamu membagikan foto, dokumen, atau rekaman suara, sering kali ada i
 - **Dukungan HEIC/HEIF iPhone universal** — foto dari iPhone bisa langsung dibuka dan dibersihkan di Chrome, Edge, Firefox, maupun Safari.
 - **Otomatis lewati file yang sudah bersih** — jika tidak ditemukan label AI maupun metadata privasi, file aslimu tidak disentuh atau dikompres ulang.
 
-### 2. Sensor Privasi Instan
-- Tutup **wajah, plat nomor, NIK, alamat, atau potongan chat sensitif** cukup dengan menyeret area di atas gambar.
-- Pilih 3 gaya sensor: **Blur**, **Pixelate**, atau **Hitamkan** — lengkap dengan **Undo (`⌘Z`)**, **Reset**, dan tombol **Deteksi Wajah Otomatis** (bila didukung browser).
-- Hasil sensor langsung digabung permanen dan diekspor bersih tanpa metadata.
+### 2. Sensor Privasi Otomatis & Manual
+- **Deteksi otomatis 1-klik (100% lokal di browser)**:
+  - **Auto-Wajah**: otomatis menandai semua wajah di semua browser (Chrome, Safari iOS, Firefox, Edge) — tinggal **ketuk kotak** untuk membuka wajah tertentu.
+  - **Blur Latar Belakang**: 1-klik blur kamar/meja kerja di belakang subjek.
+  - **Auto-QR**: otomatis mendeteksi & menyensor QR code di foto resi paket, tiket pesawat, atau e-wallet.
+  - **Auto-NIK / HP (OCR)**: otomatis membaca & mem-blur NIK 16 digit, nomor HP, email, dan plat nomor di foto KTP/struk/screenshot.
+- Pilih 4 gaya sensor: **Blur**, **Pixel**, **Hitam**, atau **Emoji (`🙈`, `😎`, `⭐`, `🔒`)** — atau seret manual dengan **Undo (`⌘Z`)** & **Reset**.
 
 ### 3. C2PA X-Ray (Cek Asal-Usul File)
 - Membedakan secara jujur antara **tangkapan kamera asli** vs **konten buatan AI** atau hasil suntingan.
 - Menampilkan aplikasi penandatangan (mis. ChatGPT/OpenAI, Gemini/Imagen, Adobe Firefly, Leica, dll.) serta riwayat aksi edit yang tertanam di file.
 
 ### 4. Pembersih Dokumen & Audio
-- **PDF**: hapus nama *Author*, *Creator*, *Producer*, judul, tanggal, dan metadata XMP — plus peringatan otomatis bila PDF masih memuat komentar/anotasi atau lampiran tersembunyi.
-- **Office (`DOCX`, `XLSX`, `PPTX`)**: bersihkan nama penulis, editor terakhir, nama perusahaan, dan riwayat revisi sebelum mengirim dokumen ke klien atau publik.
-- **Audio (`MP3`, `WAV`, `M4A`)**: hapus tag ID3, informasi perangkat rekam, dan wadah C2PA tanpa mengurangi kualitas suara sedikit pun.
+- **PDF**: hapus *Author*, *Creator*, *Producer*, judul, tanggal, XMP, serta **hapus semua komentar/anotasi PDF** dalam 1 klik.
+- **Office (`DOCX`, `XLSX`, `PPTX`)**: bersihkan nama penulis, perusahaan, revisi, **komentar dokumen**, dan anonimkan nama penulis **Track Changes**.
+- **Audio (`MP3`, `WAV`, `M4A`)**: hapus tag ID3/C2PA tanpa mengurangi kualitas suara, plus tombol opsional **Samarkan Suara (anonim)** secara lokal via Web Audio.
 
 ### 5. Smart Compress (Target Ukuran 1-Klik)
-- Perlu unggah foto dengan batas ukuran tertentu? Pilih langsung target **`< 1 MB`**, **`< 500 KB`**, atau **`< 200 KB`** — Sirna otomatis mencari kualitas terbaik agar file tetap tajam di bawah batas ukuran.
+- Pilih langsung target **`< 1 MB`**, **`< 500 KB`**, atau **`< 200 KB`** (dengan saran otomatis untuk foto besar) — Sirna otomatis mencari kualitas terbaik di bawah batas ukuran.
 
-### 6. Pembersih Teks AI (Karakter Tak Terlihat)
-- Tempel teks dari ChatGPT, Claude, atau dokumen lain untuk mendeteksi dan menghapus karakter tak terlihat (*zero-width space*, spasi khusus, dan tag Unicode tersembunyi) dalam satu klik **Bersihkan & Salin**.
+### 6. Pembersih & Sensor Teks AI
+- Hapus karakter Unicode tak terlihat (*zero-width space*, spasi khusus, tag tersembunyi) sekaligus **Auto-Sensor NIK, No. HP, Email, NPWP, Kartu & API Key** sebelum ditempel ke ChatGPT/Claude atau dibagikan.
 
-### 7. Alat Pendukung Lengkap
-- **Edit Metadata** foto langsung di tempat (ubah atau hapus tag tertentu saja).
-- **Hapus Sparkle Gemini** otomatis tanpa coret manual.
-- **Bandingkan Sebelum & Sesudah** (split-curtain), **Zoom 100%**, **Tempel dari Clipboard (`⌘V`)**, **Unduh Batch ZIP**, **File Contoh 1-Klik** (Foto, PDF, DOCX, Audio, & Teks), serta **History Lokal** yang hanya tersimpan di perangkatmu.
+### 7. Alat Pendukung & Bagikan Langsung
+- **Bagikan File Bersih Langsung** ke WhatsApp, Instagram, X, Telegram, atau AirDrop (Web Share API) + **Bagikan Ringkasan Privasi Anonim** (0% data pribadi).
+- **Edit Metadata** in-place, **Hapus Sparkle Gemini**, **Bandingkan Sebelum & Sesudah**, **Zoom 100%**, **Batch ZIP**, **File Contoh 1-Klik** (Foto, PDF, DOCX, Audio, & Teks), **Statistik Privasi Lokal**, & **History Lokal**.
 
 ---
 
@@ -79,7 +81,7 @@ Setiap kali kamu membagikan foto, dokumen, atau rekaman suara, sering kali ada i
 
 1. **Pilih alat** di beranda (*Bersihkan*, *Sensor*, *Dokumen & Audio*, atau *Teks AI*) — atau langsung taruh file apa saja.
 2. **Periksa hasilnya** — Sirna otomatis menampilkan apa saja yang ditemukan dan dibersihkan (atau memberi tahu jika file sudah bersih).
-3. **Unduh atau Salin** — file aslimu tetap aman tidak berubah; hasil bersih tersimpan sebagai file baru.
+3. **Unduh, Salin, atau Bagikan** — file aslimu tetap aman tidak berubah; hasil bersih tersimpan sebagai file baru.
 
 ---
 
@@ -91,13 +93,13 @@ Setiap kali kamu membagikan foto, dokumen, atau rekaman suara, sering kali ada i
 | **Video** | `MP4` · `MOV` · `WebM` |
 | **Dokumen** | `PDF` · `DOCX` · `XLSX` · `PPTX` |
 | **Audio** | `MP3` · `WAV` · `M4A` |
-| **Teks** | Teks langsung (pembersih karakter Unicode tak terlihat) |
+| **Teks** | Teks langsung (Unicode Cleaner + Auto-Sensor PII) |
 
 ---
 
 > [!NOTE]
 > **Transparansi Privasi & Batas Teknis (2 Lapis Deteksi AI)**
-> - **100% di perangkatmu**: 0 KB file diunggah ke server, tanpa akun, dan tanpa pelacakan/analitik.
+> - **100% di perangkatmu**: 0 KB file diunggah ke server, tanpa akun, dan tanpa pelacakan/analitik. Semua model deteksi lokal (wajah, latar belakang, OCR) di-host sendiri (*self-hosted*) dan hanya dimuat saat kamu mengklik tombolnya.
 > - **Lapis 1 (Metadata & C2PA/EXIF)**: dideteksi dan dihapus tuntas oleh Sirna.
 > - **Lapis 2 (Watermark piksel/gelombang seperti SynthID)**: tertanam di dalam sinyal gambar/audio sehingga tidak dapat dideteksi dari metadata dan **tidak dijamin hilang 100%**.
 
@@ -115,11 +117,13 @@ Setiap kali kamu membagikan foto, dokumen, atau rekaman suara, sering kali ada i
 </p>
 
 <p align="left">
+  <img src="https://img.shields.io/badge/MediaPipe_WASM_(lazy)-2C2B28?style=flat-square" alt="MediaPipe" />
+  <img src="https://img.shields.io/badge/Tesseract.js_OCR_(lazy)-2C2B28?style=flat-square" alt="Tesseract.js" />
+  <img src="https://img.shields.io/badge/jsQR_(lazy)-2C2B28?style=flat-square" alt="jsQR" />
   <img src="https://img.shields.io/badge/pdf--lib_(lazy)-2C2B28?style=flat-square" alt="pdf-lib" />
   <img src="https://img.shields.io/badge/JSZip_(lazy)-2C2B28?style=flat-square" alt="JSZip" />
   <img src="https://img.shields.io/badge/heic--to_WASM_(lazy)-2C2B28?style=flat-square" alt="heic-to" />
-  <img src="https://img.shields.io/badge/Lucide_Icons-2C2B28?style=flat-square" alt="Lucide Icons" />
-  <img src="https://img.shields.io/badge/Canvas_2D_%26_Binary_Engine_(0_KB)-158059?style=flat-square" alt="Pure Canvas & Binary Engine" />
+  <img src="https://img.shields.io/badge/Canvas_2D_%26_Web_Audio_(0_KB)-158059?style=flat-square" alt="Canvas & Web Audio" />
 </p>
 
 ---

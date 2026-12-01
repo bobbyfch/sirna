@@ -563,6 +563,152 @@ export function App() {
     [inspectSafe, options.format, options.quality, selected, showToast],
   );
 
+  const handleBlurBackground = useCallback(async () => {
+    if (!selected || selected.kind !== "image") return;
+    setRedacting(true);
+    try {
+      const curV = selected.versions.find(v => v.label === selected.currentVersion);
+      const srcBlob = curV ? curV.blob : selected.file;
+      const targetMime =
+        options.format === "same"
+          ? curV?.mime === "image/png" || curV?.mime === "image/webp"
+            ? curV.mime
+            : "image/jpeg"
+          : options.format;
+      const { blurBackgroundAuto } = await import("./engine/autodetect");
+      const { blob: outBlob, mime } = await blurBackgroundAuto(srcBlob, targetMime, options.quality);
+      const url = URL.createObjectURL(outBlob);
+      const scan = await scanMediaBlob(outBlob, "image");
+      const insp = await inspectSafe(outBlob, selected.file.name);
+
+      setItems(prev =>
+        prev.map(x => {
+          if (x.id !== selected.id) return x;
+          const prevSensor = x.versions.find(v => v.label === "Sensor");
+          if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
+          const others = x.versions.filter(v => v.label !== "Sensor");
+          return {
+            ...x,
+            alreadyClean: false,
+            versions: [
+              ...others,
+              {
+                label: "Sensor",
+                blob: outBlob,
+                url,
+                mime,
+                scan,
+                lossless: false,
+                note: "Latar belakang diblur otomatis lokal (0 metadata).",
+              },
+            ],
+            currentVersion: "Sensor",
+            currentInspection: insp,
+          };
+        }),
+      );
+      showToast("Latar belakang diblur otomatis ✓");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal memblur latar belakang.");
+    } finally {
+      setRedacting(false);
+    }
+  }, [inspectSafe, options.format, options.quality, selected, showToast]);
+
+  const handleStripPdfAnnotations = useCallback(async () => {
+    if (!selected || selected.kind !== "pdf") return;
+    setRedacting(true);
+    try {
+      const { cleanPdfBlob } = await import("./engine/pdf");
+      const res = await cleanPdfBlob(selected.file, { stripAnnotations: true });
+      const url = URL.createObjectURL(res.blob);
+      const scan = await scanMediaBlob(res.blob, "pdf");
+      const insp = await inspectSafe(res.blob, selected.file.name);
+      setItems(prev =>
+        prev.map(x => {
+          if (x.id !== selected.id) return x;
+          const prevClean = x.versions.find(v => v.label === "Bersih");
+          if (prevClean && prevClean.url !== x.origUrl) URL.revokeObjectURL(prevClean.url);
+          const others = x.versions.filter(v => v.label !== "Bersih");
+          return {
+            ...x,
+            alreadyClean: false,
+            docMeta: {
+              pageCount: res.summary.pageCount,
+              removedFields: res.removedFields,
+              annotationCount: res.summary.annotationCount,
+              hasEmbeddedFiles: res.summary.hasEmbeddedFiles,
+            },
+            versions: [
+              ...others,
+              {
+                label: "Bersih",
+                blob: res.blob,
+                url,
+                mime: res.mime,
+                scan,
+                lossless: true,
+                note: res.note,
+              },
+            ],
+            currentVersion: "Bersih",
+            currentInspection: insp,
+          };
+        }),
+      );
+      showToast("Anotasi & komentar PDF dihapus ✓");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal menghapus anotasi PDF.");
+    } finally {
+      setRedacting(false);
+    }
+  }, [inspectSafe, selected, showToast]);
+
+  const handleAnonymizeVoice = useCallback(async () => {
+    if (!selected || selected.kind !== "audio") return;
+    setRedacting(true);
+    try {
+      const curV = selected.versions.find(v => v.label === selected.currentVersion);
+      const srcBlob = curV ? curV.blob : selected.file;
+      const { anonymizeVoiceWav } = await import("./engine/audio");
+      const outBlob = await anonymizeVoiceWav(srcBlob, -3.2);
+      const url = URL.createObjectURL(outBlob);
+      const scan = await scanMediaBlob(outBlob, "audio");
+      const insp = await inspectSafe(outBlob, selected.file.name);
+      setItems(prev =>
+        prev.map(x => {
+          if (x.id !== selected.id) return x;
+          const prevSensor = x.versions.find(v => v.label === "Sensor");
+          if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
+          const others = x.versions.filter(v => v.label !== "Sensor");
+          return {
+            ...x,
+            alreadyClean: false,
+            versions: [
+              ...others,
+              {
+                label: "Sensor",
+                blob: outBlob,
+                url,
+                mime: "audio/wav",
+                scan,
+                lossless: false,
+                note: "Suara disamarkan lokal via Web Audio (WAV bersih tanpa metadata).",
+              },
+            ],
+            currentVersion: "Sensor",
+            currentInspection: insp,
+          };
+        }),
+      );
+      showToast("Suara disamarkan secara lokal ✓");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal menyamarkan suara.");
+    } finally {
+      setRedacting(false);
+    }
+  }, [inspectSafe, selected, showToast]);
+
   const handleDownload = useCallback(async () => {
     if (!selected) return;
     const ready = items
@@ -817,6 +963,9 @@ export function App() {
           onChangeProfile={p => void handleChangeProfile(p)}
           onApplyChanges={() => void handleApplyChanges()}
           onApplyRedactions={boxes => handleApplyRedactions(boxes)}
+          onBlurBackground={() => handleBlurBackground()}
+          onStripPdfAnnotations={() => handleStripPdfAnnotations()}
+          onAnonymizeVoice={() => handleAnonymizeVoice()}
           onDownload={() => void handleDownload()}
           onShareFile={() => void handleShareFile()}
           onCopyResult={() => void handleCopyResult()}

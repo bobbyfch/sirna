@@ -22,6 +22,7 @@ const compile = spawnSync(
     'src/engine/audio.ts',
     'src/engine/redact.ts',
     'src/engine/textclean.ts',
+    'src/engine/autodetect.ts',
     'src/engine/pdf.ts',
     'src/engine/office.ts',
     'src/engine/cleaner.ts',
@@ -45,7 +46,8 @@ function fixImports(relPath) {
     .replaceAll('from "./jejak"', 'from "./jejak.js"')
     .replaceAll('from "./brands"', 'from "./brands.js"')
     .replaceAll('from "./heic"', 'from "./heic.js"')
-    .replaceAll('from "./media"', 'from "./media.js"');
+    .replaceAll('from "./media"', 'from "./media.js"')
+    .replaceAll('from "./redact"', 'from "./redact.js"');
   writeFileSync(full, src);
   return pathToFileURL(full).href;
 }
@@ -53,7 +55,8 @@ function fixImports(relPath) {
 const { inspectFile, parseC2paSummary, computeAiVerdict, shouldSkipImageCleaning } = await import(fixImports('inspection.js'));
 const { stripMp3Meta, stripWavMeta, stripM4aMeta } = await import(fixImports('engine/audio.js'));
 const { clampBox } = await import(fixImports('engine/redact.js'));
-const { cleanInvisibleText } = await import(fixImports('engine/textclean.js'));
+const { cleanInvisibleText, redactSensitiveText } = await import(fixImports('engine/textclean.js'));
+const { isSensitiveOcrToken, isSensitiveOcrLine } = await import(fixImports('engine/autodetect.js'));
 const { cleanPdfBlob } = await import(fixImports('engine/pdf.js'));
 const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
 const { scanBuffer } = await import(fixImports('engine/brands.js'));
@@ -265,4 +268,24 @@ test('Social share summary is anonymous, informative, and includes sirna.limaray
   assert.match(txt, /40 → 100/);
   assert.match(txt, /https:\/\/sirna\.limaraya\.com\//);
   assert.match(txt, /0 KB diunggah/);
+});
+
+test('Auto PII text redactor masks Indonesian NIK, phone, email, and API tokens locally', () => {
+  const raw = 'NIK 3171051203900001 HP 0812-3456-7890 email budi@contoh.id key sk-proj_1234567890abcdef1234';
+  const res = redactSensitiveText(raw);
+  assert.equal(res.totalMasked, 4);
+  assert.match(res.redacted, /\[NIK-DISENSOR\]/);
+  assert.match(res.redacted, /\[HP-DISENSOR\]/);
+  assert.match(res.redacted, /\[EMAIL-DISENSOR\]/);
+  assert.match(res.redacted, /\[TOKEN-DISENSOR\]/);
+  assert.doesNotMatch(res.redacted, /3171051203900001|0812-3456-7890|budi@contoh\.id/);
+});
+
+test('OCR PII matchers accurately flag NIK, phone, email, and Indonesian license plates', () => {
+  assert.equal(isSensitiveOcrToken('3171051203900001'), true);
+  assert.equal(isSensitiveOcrToken('081234567890'), true);
+  assert.equal(isSensitiveOcrToken('budi@contoh.id'), true);
+  assert.equal(isSensitiveOcrToken('Halo'), false);
+  assert.equal(isSensitiveOcrLine('Plat B 1234 ABC'), true);
+  assert.equal(isSensitiveOcrLine('Selamat pagi'), false);
 });
