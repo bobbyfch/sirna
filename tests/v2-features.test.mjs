@@ -522,6 +522,40 @@ test('Document scan enhancer turns shadowed yellow paper into crisp white while 
   assert.ok(bwOut[inkIdx] <= 55);
 });
 
+test('Dec 2026 AI generator signatures & China AIGC metadata standard are detected cleanly', () => {
+  const nbBuf = new TextEncoder().encode('c2pa claim_generator Google AI nano-banana-2.1 trainedAlgorithmicMedia');
+  const nbScan = scanBuffer(nbBuf, 'image');
+  assert.ok(nbScan.hasAI);
+  assert.ok(nbScan.found.includes('Gemini / Nano Banana'));
+  assert.equal(nbScan.modelHint, 'nano-banana-2.1');
+  const nbOrigin = detectOriginSummary(nbScan, null, nbScan.found);
+  assert.ok(nbOrigin);
+  assert.equal(nbOrigin.headline, 'Dibuat dengan Google Gemini');
+  assert.ok(nbOrigin.subtitle?.includes('nano-banana-2.1'));
+
+  const wanBuf = new TextEncoder().encode('{"AIGC":{"Label":"1","ContentProducer":"Alibaba Cloud","ProduceID":"wan-3.0-991"}}');
+  const wanScan = scanBuffer(wanBuf, 'image');
+  assert.ok(wanScan.hasAI);
+  assert.ok(wanScan.found.includes('Qwen / Wan (Alibaba)'));
+  assert.ok(wanScan.found.includes('Penanda resmi konten AI'));
+  assert.equal(wanScan.modelHint, 'wan-3.0');
+  const wanOrigin = detectOriginSummary(wanScan, null, wanScan.found);
+  assert.ok(wanOrigin);
+  assert.equal(wanOrigin.logo.svgId, 'wan');
+
+  const maiBuf = new TextEncoder().encode('c2pa claim_generator Microsoft Designer mai-image-2.6');
+  const maiScan = scanBuffer(maiBuf, 'image');
+  assert.ok(maiScan.hasAI);
+  assert.ok(maiScan.found.includes('Microsoft MAI / Designer'));
+  assert.equal(maiScan.modelHint, 'mai-image-2.6');
+
+  const falBuf = new TextEncoder().encode('c2pa claim_generator fal.ai flux-3-pro');
+  const falScan = scanBuffer(falBuf, 'image');
+  assert.ok(falScan.hasAI);
+  assert.ok(falScan.found.includes('fal.ai'));
+  assert.ok(falScan.found.includes('FLUX'));
+});
+
 
 
 

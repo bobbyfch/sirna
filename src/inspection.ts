@@ -406,7 +406,7 @@ export async function inspectFile(blob: Blob, name: string): Promise<Inspection>
   const hints: string[] = [];
   for (const tr of traces) {
     if (/pngtext|xmp|iptc|exif|comment/i.test(tr.kind)
-      && /openai|dall.?e|gpt.?image|gemini|imagen|prompt|seed|midjourney|stable diffusion|comfyui|firefly|flux|grok|aurora|recraft|seedream|ideogram|leonardo|sora|veo|runway|kling|luma/i.test(tr.detail))
+      && /openai|dall.?e|gpt.?image|gemini|imagen|nano.?banana|prompt|seed|midjourney|stable diffusion|comfyui|firefly|flux|grok|aurora|recraft|seedream|seedance|dreamina|ideogram|leonardo|sora|veo|runway|kling|luma|mai.?image|muse|qwen|wanx|wan.?[23]|fal\.ai|pixverse|hailuo|minimax|aigc|contentproducer|produceid/i.test(tr.detail))
       hints.push(tr.label);
   }
   if (promptHint && !hints.includes("Prompt AI")) hints.push("Prompt AI");

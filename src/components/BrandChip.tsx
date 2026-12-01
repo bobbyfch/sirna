@@ -59,6 +59,28 @@ function BrandInlineSvg({ svgId, className }: { svgId: NonNullable<BrandLogo["sv
           <path d="M8 13.5c1.5-3.2 6.5-3.2 8 0" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
         </svg>
       );
+    case "wan":
+      /* Alibaba Wan / Qwen geometric mark */
+      return (
+        <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="5" fill="#635BFF" />
+          <path d="M6.8 8.5L9.4 16l2.6-5.5 2.6 5.5 2.6-7.5" fill="none" stroke="#FFFFFF" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "fal":
+      return (
+        <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="5" fill="#111113" />
+          <circle cx="12" cy="12" r="4.5" fill="#FFFFFF" />
+        </svg>
+      );
+    case "pixverse":
+      return (
+        <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="5" fill="#1D5BFF" />
+          <polygon points="10,8 17,12 10,16" fill="#FFFFFF" />
+        </svg>
+      );
     case "c2pa":
       /* Content Credentials "cr" pin badge */
       return (
