@@ -12,6 +12,9 @@ import {
   Image as ImageIcon,
   Moon,
   Plus,
+  QrCode,
+  ScanFace,
+  ScanText,
   Sparkles,
   Sun,
   Trash2,
@@ -37,6 +40,8 @@ interface HomeViewProps {
   sampleLoading: number | null;
   onTryDocSample: (kind: "pdf" | "docx" | "wav") => void;
   docSampleLoading: "pdf" | "docx" | "wav" | null;
+  onTryRedactSample: (kind: "pii" | "qr") => void;
+  redactSampleLoading: "pii" | "qr" | null;
   localStats: LocalPrivacyStats;
   onResetStats: () => void;
   queueCount: number;
@@ -131,9 +136,9 @@ const DOC_SAMPLES: Array<{
   hint: string;
   icon: typeof FileText;
 }> = [
-  { kind: "pdf", label: "PDF Rahasia", hint: "Author · Creator · Producer", icon: FileText },
-  { kind: "docx", label: "DOCX Internal", hint: "Penulis · Perusahaan · Revisi", icon: FileSpreadsheet },
-  { kind: "wav", label: "Audio WAV", hint: "LIST/INFO · C2PA X-Ray", icon: FileAudio },
+  { kind: "pdf", label: "PDF Rahasia", hint: "Author · 1 Anotasi/Komentar", icon: FileText },
+  { kind: "docx", label: "DOCX Internal", hint: "Penulis · Komentar · Revisi", icon: FileSpreadsheet },
+  { kind: "wav", label: "Audio WAV", hint: "C2PA · Samarkan Suara", icon: FileAudio },
 ];
 
 const SAMPLE_DIRTY_TEXT =
@@ -152,6 +157,8 @@ export function HomeView({
   sampleLoading,
   onTryDocSample,
   docSampleLoading,
+  onTryRedactSample,
+  redactSampleLoading,
   localStats,
   onResetStats,
   queueCount,
@@ -516,11 +523,11 @@ export function HomeView({
             )}
           </div>
 
-          {/* Contextual Sample Try-Out Rows (Photos + PDF/DOCX/Audio) */}
-          {(homeMode === "all" || homeMode === "redact") && (
+          {/* Contextual Sample Try-Out Rows */}
+          {homeMode === "all" && (
             <div id="sampleRow" className="mx-auto mt-5 max-w-[640px]">
               <p className="mb-2.5 text-xs font-semibold text-[var(--muted)]">
-                {homeMode === "redact" ? "Coba sensor pada foto contoh" : "Coba foto contoh (AI & C2PA)"}
+                Coba foto contoh (AI &amp; C2PA)
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="group" aria-label="Foto contoh berlabel AI">
                 {SAMPLES.map(s => (
@@ -528,7 +535,7 @@ export function HomeView({
                     key={s.idx}
                     type="button"
                     id={s.idx === 0 ? "sampleBtn" : undefined}
-                    disabled={sampleLoading !== null || docSampleLoading !== null}
+                    disabled={sampleLoading !== null || docSampleLoading !== null || redactSampleLoading !== null}
                     onClick={() => onTrySample(s.idx)}
                     className="group relative aspect-[4/3] overflow-hidden rounded-[13px] border border-[var(--line)] bg-[var(--subtle)] text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)]"
                   >
@@ -550,6 +557,73 @@ export function HomeView({
                     </span>
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {homeMode === "redact" && (
+            <div id="redactSampleRow" className="mx-auto mt-5 max-w-[640px]">
+              <p className="mb-2.5 text-xs font-semibold text-[var(--muted)]">
+                Coba sensor otomatis pada contoh yang cocok
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="group" aria-label="Contoh uji Sensor Privasi">
+                <button
+                  type="button"
+                  id="sampleBtn"
+                  disabled={sampleLoading !== null || redactSampleLoading !== null}
+                  onClick={() => onTrySample(0)}
+                  className="flex items-center gap-2.5 rounded-[14px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)]"
+                >
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--brand-soft)] text-[var(--brand)]">
+                    <ScanFace className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <strong className="block truncate text-xs font-bold text-[var(--ink)]">
+                      {sampleLoading === 0 ? "Memuat…" : "Potret Wajah"}
+                    </strong>
+                    <span className="block truncate text-[10.5px] text-[var(--muted)]">
+                      Uji Auto-Wajah &amp; Blur Latar
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  data-redact-sample="pii"
+                  disabled={sampleLoading !== null || redactSampleLoading !== null}
+                  onClick={() => onTryRedactSample("pii")}
+                  className="flex items-center gap-2.5 rounded-[14px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)]"
+                >
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--brand-soft)] text-[var(--brand)]">
+                    <ScanText className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <strong className="block truncate text-xs font-bold text-[var(--ink)]">
+                      {redactSampleLoading === "pii" ? "Membuat…" : "Kartu NIK & HP"}
+                    </strong>
+                    <span className="block truncate text-[10.5px] text-[var(--muted)]">
+                      Uji Auto-NIK/HP &amp; Plat (OCR)
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  data-redact-sample="qr"
+                  disabled={sampleLoading !== null || redactSampleLoading !== null}
+                  onClick={() => onTryRedactSample("qr")}
+                  className="flex items-center gap-2.5 rounded-[14px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand)]"
+                >
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[var(--brand-soft)] text-[var(--brand)]">
+                    <QrCode className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <strong className="block truncate text-xs font-bold text-[var(--ink)]">
+                      {redactSampleLoading === "qr" ? "Membuat…" : "Resi + QR Code"}
+                    </strong>
+                    <span className="block truncate text-[10.5px] text-[var(--muted)]">
+                      Uji Auto-QR &amp; Sensor HP
+                    </span>
+                  </span>
+                </button>
               </div>
             </div>
           )}

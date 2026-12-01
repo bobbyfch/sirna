@@ -85,6 +85,7 @@ export function App() {
   });
   const [sampleLoading, setSampleLoading] = useState<number | null>(null);
   const [docSampleLoading, setDocSampleLoading] = useState<"pdf" | "docx" | "wav" | null>(null);
+  const [redactSampleLoading, setRedactSampleLoading] = useState<"pii" | "qr" | null>(null);
   const [watermarkRunning, setWatermarkRunning] = useState(false);
   const [redacting, setRedacting] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
@@ -482,6 +483,22 @@ export function App() {
         showToast("Gagal membuat file contoh.");
       } finally {
         setDocSampleLoading(null);
+      }
+    },
+    [ingestFiles, showToast],
+  );
+
+  const handleTryRedactSample = useCallback(
+    async (kind: "pii" | "qr") => {
+      setRedactSampleLoading(kind);
+      try {
+        const mod = await import("./sample");
+        const file = await mod.makeSampleRedactFile(kind);
+        await ingestFiles([file]);
+      } catch {
+        showToast("Gagal membuat contoh sensor.");
+      } finally {
+        setRedactSampleLoading(null);
       }
     },
     [ingestFiles, showToast],
@@ -990,6 +1007,8 @@ export function App() {
           sampleLoading={sampleLoading}
           onTryDocSample={kind => void handleTryDocSample(kind)}
           docSampleLoading={docSampleLoading}
+          onTryRedactSample={kind => void handleTryRedactSample(kind)}
+          redactSampleLoading={redactSampleLoading}
           localStats={localStats}
           onResetStats={() => {
             setLocalStats(resetLocalStats());

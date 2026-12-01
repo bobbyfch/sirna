@@ -237,29 +237,40 @@ function buildSampleWav(): File {
   return new File([out], "contoh-rekaman-suara.wav", { type: "audio/wav" });
 }
 
-/** Generate valid 1-page PDF with Author/Creator/Producer/Title/Dates locally via lazy pdf-lib. */
+/** Generate valid 1-page PDF with Author/Creator/Producer/Title/Dates AND 1 annotation locally via lazy pdf-lib. */
 async function buildSamplePdf(): Promise<File> {
-  const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+  const { PDFDocument, PDFName, PDFString, StandardFonts, rgb } = await import("pdf-lib");
   const doc = await PDFDocument.create();
   const page = doc.addPage([595, 420]);
   const font = await doc.embedFont(StandardFonts.HelveticaBold);
   const bodyFont = await doc.embedFont(StandardFonts.Helvetica);
 
   page.drawText("Dokumen Contoh Sirna v2", { x: 48, y: 350, size: 22, font, color: rgb(0.08, 0.08, 0.08) });
-  page.drawText("File ini dibuat lokal di browser dengan metadata Author, Creator, dan Producer.", {
+  page.drawText("File ini memuat metadata Author/Creator/Producer serta 1 komentar/anotasi tersembunyi.", {
     x: 48,
     y: 315,
-    size: 12,
+    size: 11.5,
     font: bodyFont,
     color: rgb(0.35, 0.34, 0.32),
   });
-  page.drawText("Sirna menghapus seluruh metadata tersebut tanpa mengunggah 1 byte pun.", {
+  page.drawText("Sirna menghapus metadata otomatis & menyediakan tombol 1-klik hapus anotasi.", {
     x: 48,
     y: 295,
-    size: 12,
+    size: 11.5,
     font: bodyFont,
     color: rgb(0.35, 0.34, 0.32),
   });
+
+  /* Embed 1 real PDF Text annotation so annotation warning & 1-click removal can be tested */
+  const annot = doc.context.obj({
+    Type: "Annot",
+    Subtype: "Text",
+    Rect: [48, 240, 72, 264],
+    Contents: PDFString.of("Catatan internal: jangan kirim harga modal ke klien."),
+    T: PDFString.of("Budi Santoso"),
+  });
+  const annotRef = doc.context.register(annot);
+  page.node.set(PDFName.of("Annots"), doc.context.obj([annotRef]));
 
   doc.setTitle("Draft Kontrak Klien Rahasia");
   doc.setAuthor("Budi Santoso (Internal)");
@@ -275,7 +286,7 @@ async function buildSamplePdf(): Promise<File> {
   });
 }
 
-/** Generate valid minimal DOCX with Author/LastModifiedBy/Company metadata via lazy JSZip. */
+/** Generate valid minimal DOCX with Author/Company + comments.xml + Track Changes author via lazy JSZip. */
 async function buildSampleDocx(): Promise<File> {
   const mod = await import("jszip");
   const JSZip = mod.default;
@@ -298,8 +309,12 @@ async function buildSampleDocx(): Promise<File> {
     '<?xml version="1.0" encoding="UTF-8"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Office Word</Application><Company>PT Contoh Nusantara Tbk</Company><Manager>Direktur Operasional</Manager></Properties>',
   );
   zip.file(
+    "word/comments.xml",
+    '<?xml version="1.0" encoding="UTF-8"?><w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:comment w:id="0" w:author="Rina Wijaya"><w:p><w:r><w:t>Komentar internal sebelum revisi final.</w:t></w:r></w:p></w:comment></w:comments>',
+  );
+  zip.file(
     "word/document.xml",
-    '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Dokumen contoh DOCX dari Sirna v2 — 100% lokal.</w:t></w:r></w:p></w:body></w:document>',
+    '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="Rina Wijaya"><w:r><w:t>Dokumen contoh DOCX dari Sirna v2 — 100% lokal.</w:t></w:r></w:ins></w:p></w:body></w:document>',
   );
 
   const blob = await zip.generateAsync({
@@ -315,4 +330,130 @@ export async function makeSampleDocumentFile(kind: SampleDocKind): Promise<File>
   if (kind === "pdf") return buildSamplePdf();
   if (kind === "docx") return buildSampleDocx();
   return buildSampleWav();
+}
+
+export type SampleRedactKind = "pii" | "qr";
+
+/* Valid QR Version 1-L matrix encoding "SIRNA-DEMO-2026" (verified with jsQR) */
+const DEMO_QR_ROWS = [
+  "111111100100101111111",
+  "100000100111001000001",
+  "101110101100001011101",
+  "101110100100001011101",
+  "101110100011001011101",
+  "100000100001001000001",
+  "111111101010101111111",
+  "000000001101100000000",
+  "111011111110111000100",
+  "110001010100100101110",
+  "000110110110111111111",
+  "011100010101000100001",
+  "000001101000101111101",
+  "000000001000101101000",
+  "111111101010111110011",
+  "100000101011100000001",
+  "101110101010101100110",
+  "101110100100101110110",
+  "101110101100110010001",
+  "100000101010010000010",
+  "111111101101000010111",
+];
+
+/** Generate crisp high-contrast synthetic PNGs tailored for testing Auto-NIK/HP OCR and Auto-QR. */
+export async function makeSampleRedactFile(kind: SampleRedactKind): Promise<File> {
+  const W = 960;
+  const H = 620;
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const ctx = cv.getContext("2d");
+  if (!ctx) throw new Error("Canvas tidak tersedia");
+
+  /* Clean warm card background */
+  ctx.fillStyle = "#FAF9F6";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.strokeStyle = "#E6E2D9";
+  ctx.lineWidth = 3;
+  ctx.fillRect(48, 48, W - 96, H - 96);
+  ctx.strokeRect(48, 48, W - 96, H - 96);
+
+  /* Header strip */
+  ctx.fillStyle = "#141413";
+  ctx.fillRect(48, 48, W - 96, 84);
+  ctx.fillStyle = "#FAF9F6";
+  ctx.font = "700 28px system-ui, -apple-system, sans-serif";
+  ctx.fillText(
+    kind === "pii" ? "CONTOH KARTU & DATA PRIBADI (FIKTIF)" : "CONTOH RESI PENGIRIMAN + QR (FIKTIF)",
+    84,
+    100,
+  );
+
+  if (kind === "pii") {
+    ctx.fillStyle = "#63605A";
+    ctx.font = "600 20px system-ui, sans-serif";
+    ctx.fillText("Gunakan tombol Auto-NIK/HP di panel kanan untuk sensor otomatis:", 84, 184);
+
+    const rows = [
+      ["NIK", "3171051203900001"],
+      ["NO. HP", "081234567890"],
+      ["EMAIL", "budi@contoh.id"],
+      ["PLAT", "B 1234 ABC"],
+    ];
+    let y = 255;
+    for (const [label, val] of rows) {
+      ctx.fillStyle = "#63605A";
+      ctx.font = "700 24px monospace";
+      ctx.fillText(label, 84, y);
+      ctx.fillStyle = "#141413";
+      ctx.font = "700 34px monospace";
+      ctx.fillText(val, 240, y);
+      y += 82;
+    }
+  } else {
+    ctx.fillStyle = "#63605A";
+    ctx.font = "600 20px system-ui, sans-serif";
+    ctx.fillText("Gunakan Auto-QR atau Auto-NIK/HP di panel kanan:", 84, 184);
+
+    ctx.fillStyle = "#141413";
+    ctx.font = "700 26px system-ui, sans-serif";
+    ctx.fillText("Penerima: Budi Santoso", 84, 255);
+    ctx.font = "700 30px monospace";
+    ctx.fillText("HP: 081298765432", 84, 315);
+    ctx.font = "600 24px system-ui, sans-serif";
+    ctx.fillStyle = "#63605A";
+    ctx.fillText("Jl. Merdeka No. 10, Jakarta", 84, 370);
+    ctx.fillText("Resi: SRN-2026-00991", 84, 420);
+
+    /* Draw crisp 21x21 QR Code with 4-module quiet zone */
+    const modSize = 10;
+    const qrX = 610;
+    const qrY = 210;
+    const boxSize = (21 + 8) * modSize;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(qrX, qrY, boxSize, boxSize);
+    ctx.strokeStyle = "#E6E2D9";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(qrX, qrY, boxSize, boxSize);
+
+    ctx.fillStyle = "#141413";
+    for (let r = 0; r < 21; r++) {
+      for (let c = 0; c < 21; c++) {
+        if (DEMO_QR_ROWS[r][c] === "1") {
+          ctx.fillRect(qrX + (c + 4) * modSize, qrY + (r + 4) * modSize, modSize, modSize);
+        }
+      }
+    }
+  }
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    cv.toBlob(b => (b ? resolve(b) : reject(new Error("Gagal membuat gambar contoh"))), "image/png");
+  });
+  const ab = await blob.arrayBuffer();
+  const tagged = injectChunks(ab, [textChunk("Comment", "Contoh uji Sensor Privasi Sirna v2")]);
+  return new File(
+    [tagged],
+    kind === "pii" ? "contoh-kartu-nik-hp.png" : "contoh-resi-paket-qr.png",
+    { type: "image/png" },
+  );
 }
