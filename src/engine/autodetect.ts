@@ -664,4 +664,271 @@ export async function extractPlainTextOcr(blob: Blob): Promise<string> {
     .trim();
 }
 
+export interface BodyZoneMaskInput {
+  /** Foreground person probability mask (0..1), row-major length = maskW * maskH */
+  mask: Float32Array;
+  maskW: number;
+  maskH: number;
+  /** Optional detected faces in normalized [0..1] coordinates */
+  faces?: Array<{ x: number; y: number; w: number; h: number }>;
+}
 
+export interface EstimatedBodyZone {
+  kind: "chest-left" | "chest-right" | "chest" | "genital";
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Pure geometric estimator for sensitive body zones (chest/nipples & genital/pelvic)
+ * from a person foreground mask and optional face boxes. 100% local & deterministic.
+ */
+export function estimateSensitiveBodyZones(input: BodyZoneMaskInput): EstimatedBodyZone[] {
+  const { mask, maskW, maskH, faces = [] } = input;
+  if (maskW < 8 || maskH < 8 || mask.length < maskW * maskH) return [];
+
+  const thresh = 0.45;
+  let minX = maskW;
+  let maxX = -1;
+  let minY = maskH;
+  let maxY = -1;
+  let fgCount = 0;
+
+  for (let y = 0; y < maskH; y++) {
+    const rowOff = y * maskW;
+    for (let x = 0; x < maskW; x++) {
+      if (mask[rowOff + x] >= thresh) {
+        fgCount++;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  /* Require at least 1.5% person coverage */
+  if (fgCount < maskW * maskH * 0.015 || maxX <= minX || maxY <= minY) return [];
+
+  const pTop = minY / maskH;
+  const pBottom = (maxY + 1) / maskH;
+  const personH = pBottom - pTop;
+
+  const rowSpanAt = (yNorm: number, hintCx?: number) => {
+    const y0 = Math.max(0, Math.floor((yNorm - 0.025) * maskH));
+    const y1 = Math.min(maskH - 1, Math.ceil((yNorm + 0.025) * maskH));
+    let leftSum = 0;
+    let rightSum = 0;
+    let rowsHit = 0;
+    let totalCells = 0;
+    let fgCells = 0;
+
+    for (let y = y0; y <= y1; y++) {
+      const rowOff = y * maskW;
+      let bestL = -1;
+      let bestR = -1;
+      let bestScore = -1;
+      let x = 0;
+      while (x < maskW) {
+        totalCells++;
+        if (mask[rowOff + x] >= thresh) {
+          const segL = x;
+          while (x < maskW && mask[rowOff + x] >= thresh) {
+            fgCells++;
+            totalCells++;
+            x++;
+          }
+          const segR = x - 1;
+          const segW = segR - segL + 1;
+          const segCx = (segL + segR) / (2 * maskW);
+          const distPenalty = hintCx !== undefined ? Math.max(0.25, 1 - Math.abs(segCx - hintCx) * 1.4) : 1;
+          const score = segW * distPenalty;
+          if (score > bestScore) {
+            bestScore = score;
+            bestL = segL;
+            bestR = segR;
+          }
+        } else {
+          x++;
+        }
+      }
+      if (bestL >= 0 && bestR > bestL) {
+        leftSum += bestL / maskW;
+        rightSum += (bestR + 1) / maskW;
+        rowsHit++;
+      }
+    }
+
+    if (rowsHit === 0) return { left: 0, right: 0, center: hintCx ?? 0.5, width: 0, coverage: 0 };
+    const left = leftSum / rowsHit;
+    const right = rightSum / rowsHit;
+    return {
+      left,
+      right,
+      center: (left + right) / 2,
+      width: Math.max(0, right - left),
+      coverage: totalCells > 0 ? fgCells / totalCells : 0,
+    };
+  };
+
+  const out: EstimatedBodyZone[] = [];
+  const pushZone = (kind: EstimatedBodyZone["kind"], label: string, cx: number, cy: number, w: number, h: number) => {
+    const norm = clampBox({ x: cx - w / 2, y: cy - h / 2, w, h });
+    if (norm) out.push({ kind, label, ...norm });
+  };
+
+  if (faces.length > 0) {
+    /* Face-anchored anatomical estimation (up to 3 people) */
+    const sortedFaces = [...faces].sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 3);
+    for (const face of sortedFaces) {
+      const headH = Math.max(0.04, face.h);
+      const headW = Math.max(0.04, face.w);
+      const faceBot = face.y + face.h;
+      const faceCx = face.x + face.w / 2;
+
+      /* Chest / nipple zone (~0.98 head heights below chin) */
+      const chestY = faceBot + headH * 0.98;
+      if (chestY > 0.04 && chestY < 0.95 && pBottom >= faceBot + headH * 0.65) {
+        const span = rowSpanAt(chestY, faceCx);
+        if (span.width >= 0.06) {
+          const torsoW = Math.min(span.width * 0.92, Math.max(headW * 2.1, span.width * 0.78));
+          const cx = span.center * 0.65 + faceCx * 0.35;
+          if (torsoW >= 0.14) {
+            const boxW = Math.max(0.075, torsoW * 0.31);
+            const boxH = Math.max(0.065, headH * 0.56);
+            pushZone("chest-left", "Dada kiri", cx - torsoW * 0.23, chestY, boxW, boxH);
+            pushZone("chest-right", "Dada kanan", cx + torsoW * 0.23, chestY, boxW, boxH);
+          } else {
+            pushZone("chest", "Area dada", cx, chestY, Math.max(0.09, torsoW * 0.85), Math.max(0.065, headH * 0.58));
+          }
+        }
+      }
+
+      /* Genital / pelvic zone (~3.05 head heights below chin) */
+      const pelvicY = faceBot + headH * 3.05;
+      if (pelvicY > 0.12 && pelvicY < 0.96 && pBottom >= faceBot + headH * 2.6) {
+        const hipSpan = rowSpanAt(pelvicY, faceCx);
+        if (hipSpan.width >= 0.06) {
+          const hipW = Math.min(hipSpan.width * 0.9, Math.max(headW * 2.0, hipSpan.width * 0.78));
+          const cx = hipSpan.center * 0.75 + faceCx * 0.25;
+          pushZone(
+            "genital",
+            "Area intim",
+            cx,
+            pelvicY,
+            Math.max(0.09, hipW * 0.5),
+            Math.max(0.09, headH * 0.88),
+          );
+        }
+      }
+    }
+  } else if (personH >= 0.25) {
+    /* Headless / torso-cropped silhouette estimation */
+    const chestY = pTop + personH * 0.27;
+    const chestSpan = rowSpanAt(chestY);
+    if (chestSpan.width >= 0.12) {
+      const torsoW = chestSpan.width * 0.84;
+      const boxW = Math.max(0.08, torsoW * 0.3);
+      const boxH = Math.max(0.07, personH * 0.14);
+      pushZone("chest-left", "Dada kiri", chestSpan.center - torsoW * 0.23, chestY, boxW, boxH);
+      pushZone("chest-right", "Dada kanan", chestSpan.center + torsoW * 0.23, chestY, boxW, boxH);
+    }
+
+    if (personH >= 0.45) {
+      const pelvicY = pTop + personH * 0.68;
+      const hipSpan = rowSpanAt(pelvicY);
+      if (hipSpan.width >= 0.1) {
+        pushZone(
+          "genital",
+          "Area intim",
+          hipSpan.center,
+          pelvicY,
+          Math.max(0.1, hipSpan.width * 0.46),
+          Math.max(0.1, personH * 0.2),
+        );
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
+ * 8. 100% Browser-Local Auto-Blur for Sensitive Body Areas (chest/nipples & genital/pelvic zones).
+ * Reuses self-hosted MediaPipe SelfieSegmenter + FaceDetector with zero extra model downloads.
+ */
+export async function detectSensitiveBodyUniversal(
+  blob: Blob,
+  style: RedactStyle,
+  emoji?: string,
+  strength = 0.85,
+): Promise<{ boxes: RedactBox[]; chestCount: number; genitalCount: number }> {
+  const vision = await import("@mediapipe/tasks-vision");
+  const fileset = await vision.FilesetResolver.forVisionTasks("/assets/ml/mediapipe");
+
+  const [segmenter, faceRes] = await Promise.all([
+    vision.ImageSegmenter.createFromOptions(fileset, {
+      baseOptions: {
+        modelAssetPath: "/assets/ml/selfie_segmenter.tflite",
+      },
+      runningMode: "IMAGE",
+      outputCategoryMask: false,
+      outputConfidenceMasks: true,
+    }),
+    detectFacesUniversal(blob, style, emoji).catch(() => ({ boxes: [] as RedactBox[], engine: "mediapipe" as const })),
+  ]);
+
+  const bmp = await createImageBitmap(blob);
+  try {
+    const cv = document.createElement("canvas");
+    cv.width = bmp.width;
+    cv.height = bmp.height;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return { boxes: [], chestCount: 0, genitalCount: 0 };
+    ctx.drawImage(bmp, 0, 0);
+
+    const segResult = segmenter.segment(cv);
+    const mask = segResult.confidenceMasks?.[0];
+    if (!mask) {
+      segResult.close();
+      return { boxes: [], chestCount: 0, genitalCount: 0 };
+    }
+
+    const maskW = mask.width;
+    const maskH = mask.height;
+    const probs = new Float32Array(mask.getAsFloat32Array());
+    segResult.close();
+
+    const zones = estimateSensitiveBodyZones({
+      mask: probs,
+      maskW,
+      maskH,
+      faces: faceRes.boxes.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
+    });
+
+    const ts = Date.now();
+    const boxes: RedactBox[] = zones.map((z, i) => ({
+      id: `body-${z.kind}-${ts}-${i}`,
+      x: z.x,
+      y: z.y,
+      w: z.w,
+      h: z.h,
+      style,
+      emoji,
+      strength,
+      label: z.label,
+    }));
+
+    return {
+      boxes,
+      chestCount: zones.filter(z => z.kind.startsWith("chest")).length,
+      genitalCount: zones.filter(z => z.kind === "genital").length,
+    };
+  } finally {
+    bmp.close();
+    segmenter.close();
+  }
+}

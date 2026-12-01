@@ -59,7 +59,7 @@ const { stripMp3Meta, stripWavMeta, stripM4aMeta } = await import(fixImports('en
 const { clampBox, buildRedactTemplate, isPhysicalDocumentTemplate } = await import(fixImports('engine/redact.js'));
 const { detectDocumentBounds, enhanceDocumentScanPixels } = await import(fixImports('engine/docscan.js'));
 const { cleanInvisibleText, redactSensitiveText, stripTrackingUrls, inspectUrlSafety } = await import(fixImports('engine/textclean.js'));
-const { isSensitiveOcrToken, isSensitiveOcrLine } = await import(fixImports('engine/autodetect.js'));
+const { isSensitiveOcrToken, isSensitiveOcrLine, estimateSensitiveBodyZones } = await import(fixImports('engine/autodetect.js'));
 const { cleanPdfBlob, addWatermarkToPdfBlob, mergeFilesToCleanPdf, parsePageRanges, extractPdfPages, rotatePdfPages, signPdfBlob } = await import(fixImports('engine/pdf.js'));
 const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
 const { scanBuffer, detectOriginSummary } = await import(fixImports('engine/brands.js'));
@@ -554,6 +554,38 @@ test('Dec 2026 AI generator signatures & China AIGC metadata standard are detect
   assert.ok(falScan.hasAI);
   assert.ok(falScan.found.includes('fal.ai'));
   assert.ok(falScan.found.includes('FLUX'));
+});
+
+test('estimateSensitiveBodyZones places chest/nipple and genital boxes for face-anchored and headless silhouettes', () => {
+  const w = 100;
+  const h = 100;
+  const mask = new Float32Array(w * h);
+  for (let y = 8; y < 92; y++) {
+    for (let x = 32; x < 68; x++) {
+      mask[y * w + x] = 0.95;
+    }
+  }
+
+  /* Face-anchored full body */
+  const anchored = estimateSensitiveBodyZones({
+    mask,
+    maskW: w,
+    maskH: h,
+    faces: [{ x: 0.43, y: 0.08, w: 0.14, h: 0.14 }],
+  });
+  assert.ok(anchored.some(z => z.kind === 'chest-left' || z.kind === 'chest'));
+  assert.ok(anchored.some(z => z.kind === 'chest-right' || z.kind === 'chest'));
+  assert.ok(anchored.some(z => z.kind === 'genital'));
+
+  /* Headless / torso-cropped silhouette */
+  const headless = estimateSensitiveBodyZones({ mask, maskW: w, maskH: h, faces: [] });
+  assert.ok(headless.some(z => z.kind === 'chest-left'));
+  assert.ok(headless.some(z => z.kind === 'chest-right'));
+  assert.ok(headless.some(z => z.kind === 'genital'));
+
+  /* Empty scene returns no boxes */
+  const empty = estimateSensitiveBodyZones({ mask: new Float32Array(w * h), maskW: w, maskH: h });
+  assert.equal(empty.length, 0);
 });
 
 
