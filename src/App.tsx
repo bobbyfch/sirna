@@ -525,7 +525,7 @@ export function App() {
   }, [cleanOneItem, items, options, showToast]);
 
   const handleApplyRedactions = useCallback(
-    async (boxes: RedactBox[], watermarkText = "") => {
+    async (boxes: RedactBox[], watermarkText = "", watermarkOpacity = 0.36) => {
       if (!selected || selected.kind !== "image" || (!boxes.length && !watermarkText.trim())) return;
       setRedacting(true);
       try {
@@ -543,6 +543,7 @@ export function App() {
           targetMime,
           options.quality,
           watermarkText,
+          watermarkOpacity,
         );
         const url = URL.createObjectURL(outBlob);
         const scan = await scanMediaBlob(outBlob, "image");
@@ -761,6 +762,99 @@ export function App() {
       setRedacting(false);
     }
   }, [inspectSafe, selected, showToast]);
+
+  const handleWatermarkPdf = useCallback(
+    async (text: string, opacity = 0.28) => {
+      if (!selected || selected.kind !== "pdf") return;
+      setRedacting(true);
+      try {
+        const curV = selected.versions.find(v => v.label === selected.currentVersion);
+        const srcBlob = curV ? curV.blob : selected.file;
+        const { addWatermarkToPdfBlob } = await import("./engine/pdf");
+        const res = await addWatermarkToPdfBlob(srcBlob, text, opacity);
+        const url = URL.createObjectURL(res.blob);
+        const scan = await scanMediaBlob(res.blob, "pdf");
+        const insp = await inspectSafe(res.blob, selected.file.name);
+        setItems(prev =>
+          prev.map(x => {
+            if (x.id !== selected.id) return x;
+            const prevSensor = x.versions.find(v => v.label === "Sensor");
+            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
+            const others = x.versions.filter(v => v.label !== "Sensor");
+            return {
+              ...x,
+              alreadyClean: false,
+              versions: [
+                ...others,
+                {
+                  label: "Sensor",
+                  blob: res.blob,
+                  url,
+                  mime: res.mime,
+                  scan,
+                  lossless: false,
+                  note: res.note,
+                },
+              ],
+              currentVersion: "Sensor",
+              currentInspection: insp,
+            };
+          }),
+        );
+        showToast(`Watermark ditambahkan ke ${res.pageCount} halaman PDF ✓`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Gagal menambah watermark PDF.");
+      } finally {
+        setRedacting(false);
+      }
+    },
+    [inspectSafe, selected, showToast],
+  );
+
+  const handleExportImageAsPdf = useCallback(async () => {
+    if (!selected || selected.kind !== "image") return;
+    setRedacting(true);
+    try {
+      const curV = selected.versions.find(v => v.label === selected.currentVersion);
+      const srcBlob = curV ? curV.blob : selected.file;
+      const { imageBlobToCleanPdf } = await import("./engine/pdf");
+      const { blob } = await imageBlobToCleanPdf(srcBlob);
+      const base = selected.file.name.replace(/\.[^.]+$/, "");
+      downloadBlob(blob, `${base}-clean.pdf`);
+      showToast("Diekspor ke PDF bersih (0 metadata) ✓");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal mengekspor gambar ke PDF.");
+    } finally {
+      setRedacting(false);
+    }
+  }, [selected, showToast]);
+
+  const handleMergeQueueToPdf = useCallback(async () => {
+    const mergeable = items
+      .filter(it => it.kind === "pdf" || it.kind === "image")
+      .map(it => {
+        const curV = it.versions.find(v => v.label === it.currentVersion);
+        return {
+          blob: curV ? curV.blob : it.file,
+          kind: it.kind as "pdf" | "image",
+        };
+      });
+    if (mergeable.length < 2) {
+      showToast("Tambahkan minimal 2 file PDF atau gambar untuk digabung.");
+      return;
+    }
+    setRedacting(true);
+    try {
+      const { mergeFilesToCleanPdf } = await import("./engine/pdf");
+      const res = await mergeFilesToCleanPdf(mergeable);
+      downloadBlob(res.blob, `sirna-gabungan-${res.pageCount}hal.pdf`);
+      showToast(`${mergeable.length} file digabung jadi 1 PDF bersih (${res.pageCount} halaman) ✓`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal menggabungkan PDF.");
+    } finally {
+      setRedacting(false);
+    }
+  }, [items, showToast]);
 
   const handleAnonymizeVoice = useCallback(async (semitones = -3.2) => {
     if (!selected || selected.kind !== "audio") return;
@@ -1060,10 +1154,13 @@ export function App() {
           onUpdateOptions={patch => setOptions(prev => ({ ...prev, ...patch }))}
           onChangeProfile={p => void handleChangeProfile(p)}
           onApplyChanges={() => void handleApplyChanges()}
-          onApplyRedactions={(boxes, wm) => handleApplyRedactions(boxes, wm)}
+          onApplyRedactions={(boxes, wm, op) => handleApplyRedactions(boxes, wm, op)}
           onAutoCropStraighten={silent => handleAutoCropStraighten(silent)}
           onBlurBackground={() => handleBlurBackground()}
           onStripPdfAnnotations={() => handleStripPdfAnnotations()}
+          onWatermarkPdf={(txt, op) => handleWatermarkPdf(txt, op)}
+          onExportImageAsPdf={() => handleExportImageAsPdf()}
+          onMergeQueueToPdf={() => handleMergeQueueToPdf()}
           onAnonymizeVoice={st => handleAnonymizeVoice(st)}
           onDownload={() => void handleDownload()}
           onShareFile={() => void handleShareFile()}

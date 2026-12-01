@@ -21,7 +21,12 @@ export interface RedactBox {
   label?: string;
 }
 
-export type RedactTemplateId = "ktp" | "card" | "resi";
+export type RedactTemplateId = "ktp" | "card" | "resi" | "transfer" | "chat";
+
+/** Physical documents benefit from auto-crop & auto-straighten; phone screenshots should keep full frame. */
+export function isPhysicalDocumentTemplate(template: RedactTemplateId): boolean {
+  return template === "ktp" || template === "card" || template === "resi";
+}
 
 export function buildRedactTemplate(
   template: RedactTemplateId,
@@ -44,6 +49,20 @@ export function buildRedactTemplate(
     return [
       { id: `tpl-card-num-${ts}`, x: 0.08, y: 0.50, w: 0.84, h: 0.14, style, emoji, strength, label: "Nomor Kartu" },
       { id: `tpl-card-exp-${ts}`, x: 0.36, y: 0.67, w: 0.34, h: 0.11, style, emoji, strength, label: "Masa Berlaku" },
+    ];
+  }
+  if (template === "transfer") {
+    /* Indonesian mobile banking / e-wallet transfer receipt: No. Ref, Rekening, Saldo */
+    return [
+      { id: `tpl-tf-ref-${ts}`, x: 0.38, y: 0.24, w: 0.54, h: 0.08, style, emoji, strength, label: "No. Referensi" },
+      { id: `tpl-tf-rek-${ts}`, x: 0.34, y: 0.42, w: 0.58, h: 0.12, style, emoji, strength, label: "Rekening / Nama" },
+      { id: `tpl-tf-nom-${ts}`, x: 0.34, y: 0.62, w: 0.58, h: 0.10, style, emoji, strength, label: "Nominal / Saldo" },
+    ];
+  }
+  if (template === "chat") {
+    /* WhatsApp / DM screenshot: top contact avatar + name + status bar */
+    return [
+      { id: `tpl-chat-hdr-${ts}`, x: 0.09, y: 0.015, w: 0.66, h: 0.095, style, emoji, strength, label: "Kontak Chat" },
     ];
   }
   /* Indonesian shipping label (resi): recipient phone/address + QR area */
@@ -154,9 +173,11 @@ export function paintVerificationWatermark(
   width: number,
   height: number,
   text: string,
+  opacity = 0.36,
 ): void {
   const clean = text.trim();
   if (!clean) return;
+  const alpha = Math.max(0.14, Math.min(0.65, opacity));
   ctx.save();
   const fontSize = Math.max(14, Math.round(Math.min(width, height) * 0.042));
   ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif`;
@@ -170,19 +191,31 @@ export function paintVerificationWatermark(
   for (let y = -height; y <= height; y += stepY) {
     for (let x = -width; x <= width; x += stepX) {
       ctx.lineWidth = Math.max(2, fontSize * 0.12);
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.6, alpha + 0.06)})`;
       ctx.strokeText(clean, x, y);
-      ctx.fillStyle = "rgba(232, 69, 44, 0.36)";
+      ctx.fillStyle = `rgba(232, 69, 44, ${alpha})`;
       ctx.fillText(clean, x, y);
     }
   }
   ctx.restore();
 }
 
-export function defaultKtpWatermarkText(): string {
+export const WATERMARK_PRESETS = [
+  { id: "verif", label: "Verifikasi", prefix: "HANYA UNTUK VERIFIKASI" },
+  { id: "kerja", label: "Lamar Kerja", prefix: "HANYA UNTUK LAMARAN KERJA" },
+  { id: "bank", label: "Bank", prefix: "HANYA UNTUK BUKA REKENING" },
+  { id: "kos", label: "Sewa Kos", prefix: "HANYA UNTUK SEWA KOS" },
+  { id: "cpns", label: "CPNS", prefix: "HANYA UNTUK VERIFIKASI CPNS" },
+] as const;
+
+export function buildVerificationWatermarkText(prefix = "HANYA UNTUK VERIFIKASI"): string {
   const d = new Date();
   const formatted = d.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase();
-  return `HANYA UNTUK VERIFIKASI · ${formatted}`;
+  return `${prefix} · ${formatted}`;
+}
+
+export function defaultKtpWatermarkText(): string {
+  return buildVerificationWatermarkText("HANYA UNTUK VERIFIKASI");
 }
 
 /** Permanently bake redaction boxes & optional verification watermark into a fresh metadata-free image Blob. */
@@ -192,6 +225,7 @@ export async function applyRedactionsToBlob(
   targetMime = "image/jpeg",
   quality = 92,
   watermarkText = "",
+  watermarkOpacity = 0.36,
 ): Promise<{ blob: Blob; mime: string }> {
   const bmp = await createImageBitmap(blob);
   const cv = document.createElement("canvas");
@@ -207,7 +241,7 @@ export async function applyRedactionsToBlob(
     paintRedactionRegion(ctx, bmp, bmp.width, bmp.height, cv.width, cv.height, box);
   }
   if (watermarkText.trim()) {
-    paintVerificationWatermark(ctx, cv.width, cv.height, watermarkText);
+    paintVerificationWatermark(ctx, cv.width, cv.height, watermarkText, watermarkOpacity);
   }
   bmp.close();
 

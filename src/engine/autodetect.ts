@@ -441,8 +441,52 @@ export async function detectDocumentTemplateSmart(
       return { boxes: fallback, anchored: false };
     }
 
+    if (template === "chat") {
+      /* Mask top contact header bar + any phone/email/NIK found inside chat bubbles */
+      const ocrBoxes = await detectSensitiveTextOcr(blob, style, emoji).catch(() => [] as RedactBox[]);
+      const headerBox = fallback[0];
+      const combined: RedactBox[] = [
+        headerBox,
+        ...ocrBoxes
+          .filter(b => b.y > 0.11)
+          .map((b, i) => ({ ...b, strength, label: `Info ${i + 1}` })),
+      ];
+      return { boxes: combined, anchored: ocrBoxes.length > 0 };
+    }
+
     const lines = await extractOcrLines(blob);
     if (lines.length === 0) return { boxes: fallback, anchored: false };
+
+    if (template === "transfer") {
+      const tfBoxes: RedactBox[] = [];
+      for (const ln of lines) {
+        const digits = ln.text.replace(/[\s.-]/g, "");
+        const isNominal = /\b(?:rp\.?\s*[\d.,]{3,}|saldo|nominal|total\s+bayar)\b/i.test(ln.text);
+        const isRefOrRek =
+          /\b(?:no\.?\s*ref|referensi|rekening|tujuan|pengirim|virtual|transaksi)\b/i.test(ln.text) ||
+          /\d{10,20}/.test(digits);
+        if (isNominal || isRefOrRek) {
+          const norm = clampBox({
+            x: Math.max(0.02, ln.x0 - 0.015),
+            y: Math.max(0, ln.y0 - 0.008),
+            w: Math.min(0.96, ln.x1 - ln.x0 + 0.03),
+            h: Math.max(0.032, ln.y1 - ln.y0 + 0.016),
+          });
+          if (norm) {
+            tfBoxes.push({
+              id: `tpl-tf-${ts}-${tfBoxes.length}`,
+              ...norm,
+              style,
+              emoji,
+              strength,
+              label: isNominal ? "Nominal / Saldo" : "Rekening / Ref",
+            });
+          }
+        }
+      }
+      if (tfBoxes.length > 0) return { boxes: tfBoxes.slice(0, 8), anchored: true };
+      return { boxes: fallback, anchored: false };
+    }
 
     if (template === "card") {
       const cardBoxes: RedactBox[] = [];

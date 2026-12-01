@@ -55,11 +55,11 @@ function fixImports(relPath) {
 
 const { inspectFile, parseC2paSummary, computeAiVerdict, shouldSkipImageCleaning } = await import(fixImports('inspection.js'));
 const { stripMp3Meta, stripWavMeta, stripM4aMeta } = await import(fixImports('engine/audio.js'));
-const { clampBox, buildRedactTemplate } = await import(fixImports('engine/redact.js'));
+const { clampBox, buildRedactTemplate, isPhysicalDocumentTemplate } = await import(fixImports('engine/redact.js'));
 const { detectDocumentBounds } = await import(fixImports('engine/docscan.js'));
-const { cleanInvisibleText, redactSensitiveText } = await import(fixImports('engine/textclean.js'));
+const { cleanInvisibleText, redactSensitiveText, stripTrackingUrls } = await import(fixImports('engine/textclean.js'));
 const { isSensitiveOcrToken, isSensitiveOcrLine } = await import(fixImports('engine/autodetect.js'));
-const { cleanPdfBlob } = await import(fixImports('engine/pdf.js'));
+const { cleanPdfBlob, addWatermarkToPdfBlob, mergeFilesToCleanPdf } = await import(fixImports('engine/pdf.js'));
 const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
 const { scanBuffer } = await import(fixImports('engine/brands.js'));
 fixImports('engine/heic.js');
@@ -343,3 +343,49 @@ test('detectDocumentBounds accurately finds crop bounds and tilt angle of a rota
   assert.ok(Math.abs(res.boxW - 120 / W) <= 0.06, `Unexpected boxW ${res.boxW}`);
   assert.ok(Math.abs(res.boxH - 76 / H) <= 0.06, `Unexpected boxH ${res.boxH}`);
 });
+
+test('stripTrackingUrls removes IG/YT/Shopee/X trackers while preserving essential query params', () => {
+  const input =
+    'Lihat https://www.instagram.com/p/abc/?igsh=xyz&utm_source=ig_web dan https://www.youtube.com/watch?v=abc123&si=track99 serta https://x.com/sirna/status/1?s=20&t=tok';
+  const res = stripTrackingUrls(input);
+  assert.equal(res.urlsCleaned, 3);
+  assert.equal(res.paramsRemoved, 5);
+  assert.doesNotMatch(res.cleaned, /igsh|utm_source|si=track99|[?&]s=20|[?&]t=tok/);
+  assert.match(res.cleaned, /watch\?v=abc123/);
+});
+
+test('Screenshot templates (transfer, chat) skip physical auto-crop and produce valid boxes', () => {
+  assert.equal(isPhysicalDocumentTemplate('ktp'), true);
+  assert.equal(isPhysicalDocumentTemplate('transfer'), false);
+  assert.equal(isPhysicalDocumentTemplate('chat'), false);
+  assert.equal(buildRedactTemplate('transfer', 'blur').length, 3);
+  assert.equal(buildRedactTemplate('chat', 'blur').length, 1);
+});
+
+test('Local PDF merge and verification watermarking produce clean zero-metadata PDFs', async () => {
+  const d1 = await PDFDocument.create();
+  d1.addPage([400, 300]);
+  d1.setAuthor('Rahasia 1');
+  const b1 = new Blob([await d1.save()], { type: 'application/pdf' });
+
+  const d2 = await PDFDocument.create();
+  d2.addPage([400, 300]);
+  d2.setAuthor('Rahasia 2');
+  const b2 = new Blob([await d2.save()], { type: 'application/pdf' });
+
+  const merged = await mergeFilesToCleanPdf([
+    { blob: b1, kind: 'pdf' },
+    { blob: b2, kind: 'pdf' },
+  ]);
+  assert.equal(merged.pageCount, 2);
+  const reloaded = await PDFDocument.load(await merged.blob.arrayBuffer(), { updateMetadata: false });
+  assert.equal(reloaded.getPageCount(), 2);
+  assert.equal(reloaded.getAuthor(), undefined);
+
+  const wmed = await addWatermarkToPdfBlob(merged.blob, 'HANYA UNTUK LAMARAN KERJA · 01 DES 2026', 0.25);
+  assert.equal(wmed.pageCount, 2);
+  const reloadedWm = await PDFDocument.load(await wmed.blob.arrayBuffer(), { updateMetadata: false });
+  assert.equal(reloadedWm.getPageCount(), 2);
+  assert.equal(reloadedWm.getAuthor(), undefined);
+});
+

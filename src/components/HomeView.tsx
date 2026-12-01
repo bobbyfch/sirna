@@ -24,7 +24,7 @@ import {
 import type { HistoryEntry } from "../history";
 import { formatBytes } from "../engine/media";
 import type { LocalPrivacyStats } from "../engine/stats";
-import { cleanInvisibleText, redactSensitiveText } from "../engine/textclean";
+import { cleanInvisibleText, redactSensitiveText, stripTrackingUrls } from "../engine/textclean";
 import type { HomeMode } from "../types";
 
 interface HomeViewProps {
@@ -102,10 +102,10 @@ const HOME_MODES: Array<{
   },
   {
     id: "text",
-    label: "Teks AI",
+    label: "Teks & Link",
     icon: Type,
-    title: "Hapus karakter tak terlihat",
-    subtitle: "Deteksi & bersihkan zero-width space, bidi & Unicode tag tersembunyi",
+    title: "Bersihkan teks AI & link pelacak",
+    subtitle: "Hapus karakter tak terlihat, sensor NIK/HP/plat & buang parameter pelacak IG/TikTok/YT/Shopee",
     formats: "100% lokal di browser · 0 KB diunggah",
     cta: "Bersihkan & Salin",
   },
@@ -142,7 +142,7 @@ const DOC_SAMPLES: Array<{
 ];
 
 const SAMPLE_DIRTY_TEXT =
-  "Laporan\u200B ini\u202Fdisusun\u200D otomatis\u200B oleh AI\u{E0061}. Hubungi Budi (NIK 3171051203900001, HP 0812-3456-7890, budi@contoh.id)\u202Fsegera.";
+  "Laporan\u200B ini\u202Fdisusun\u200D otomatis\u200B oleh AI\u{E0061}. Hubungi Budi (NIK 3171051203900001, HP 0812-3456-7890, budi@contoh.id)\u202Fatau lihat https://www.instagram.com/p/sirna2026/?igsh=abc123&utm_source=ig_web";
 
 export function HomeView({
   dark,
@@ -179,6 +179,7 @@ export function HomeView({
 
   const activeCfg = HOME_MODES.find(m => m.id === homeMode) ?? HOME_MODES[0];
   const textResult = homeMode === "text" && rawText ? cleanInvisibleText(rawText) : null;
+  const urlResult = homeMode === "text" && rawText ? stripTrackingUrls(rawText) : null;
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -194,19 +195,20 @@ export function HomeView({
 
   const handleCleanAndCopyText = async () => {
     if (!rawText) return;
-    const res = cleanInvisibleText(rawText);
-    setRawText(res.cleaned);
+    const inv = cleanInvisibleText(rawText);
+    const url = stripTrackingUrls(inv.cleaned);
+    setRawText(url.cleaned);
+    const invTotal = inv.removedCount + inv.normalizedSpaces;
+    const parts: string[] = [];
+    if (invTotal > 0) parts.push(`${invTotal} karakter tersembunyi`);
+    if (url.paramsRemoved > 0) parts.push(`${url.paramsRemoved} pelacak link`);
     try {
-      await navigator.clipboard.writeText(res.cleaned);
+      await navigator.clipboard.writeText(url.cleaned);
       setCopiedText(true);
       setTimeout(() => setCopiedText(false), 1800);
-      onToast(
-        res.removedCount + res.normalizedSpaces > 0
-          ? `${res.removedCount + res.normalizedSpaces} karakter tersembunyi dibersihkan & disalin ✓`
-          : "Teks sudah bersih & disalin ✓",
-      );
+      onToast(parts.length > 0 ? `${parts.join(" & ")} dibersihkan & disalin ✓` : "Teks & link sudah bersih & disalin ✓");
     } catch {
-      onToast("Teks dibersihkan ✓");
+      onToast(parts.length > 0 ? `${parts.join(" & ")} dibersihkan ✓` : "Teks sudah bersih ✓");
     }
   };
 
@@ -374,20 +376,27 @@ export function HomeView({
                   rows={5}
                   value={rawText}
                   onChange={e => setRawText(e.target.value)}
-                  placeholder="Tempel teks dari ChatGPT, Claude, atau dokumen di sini…"
-                  aria-label="Teks untuk dibersihkan dari karakter Unicode tak terlihat"
+                  placeholder="Tempel teks AI atau link IG, TikTok, YouTube, Shopee di sini…"
+                  aria-label="Teks atau link untuk dibersihkan dari karakter tak terlihat dan parameter pelacak"
                   className="w-full resize-y rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 text-[13.5px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--muted)]/70"
                 />
 
                 {textResult && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs">
-                    {textResult.removedCount + textResult.normalizedSpaces > 0 ? (
+                    {textResult.removedCount + textResult.normalizedSpaces + (urlResult?.paramsRemoved ?? 0) > 0 ? (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-bold text-[var(--brand)]">
-                          {textResult.removedCount} tak terlihat
-                          {textResult.normalizedSpaces > 0 ? ` · ${textResult.normalizedSpaces} spasi khusus` : ""}
-                        </span>
-                        {textResult.findings.slice(0, 3).map(f => (
+                        {textResult.removedCount + textResult.normalizedSpaces > 0 && (
+                          <span className="font-bold text-[var(--brand)]">
+                            {textResult.removedCount} tak terlihat
+                            {textResult.normalizedSpaces > 0 ? ` · ${textResult.normalizedSpaces} spasi` : ""}
+                          </span>
+                        )}
+                        {(urlResult?.paramsRemoved ?? 0) > 0 && (
+                          <span className="rounded-md bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--brand)]">
+                            {urlResult!.paramsRemoved} pelacak link
+                          </span>
+                        )}
+                        {textResult.findings.slice(0, 2).map(f => (
                           <span
                             key={f.codePoint}
                             className="rounded-md bg-[var(--subtle)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--muted)]"
@@ -399,7 +408,7 @@ export function HomeView({
                     ) : (
                       <span className="inline-flex items-center gap-1 font-bold text-[var(--clean)]">
                         <Check className="h-3.5 w-3.5" />
-                        Tidak ditemukan karakter Unicode tersembunyi
+                        Teks &amp; link bersih (0 karakter tersembunyi, 0 pelacak)
                       </span>
                     )}
                   </div>

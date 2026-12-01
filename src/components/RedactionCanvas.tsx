@@ -14,6 +14,7 @@ interface RedactionCanvasProps {
   emoji?: string;
   strength?: number;
   watermarkText?: string;
+  watermarkOpacity?: number;
   boxes: RedactBox[];
   selectedBoxId: string | null;
   onSelectBox: (id: string | null) => void;
@@ -36,6 +37,7 @@ export function RedactionCanvas({
   emoji = "🙈",
   strength = 0.75,
   watermarkText = "",
+  watermarkOpacity = 0.36,
   boxes,
   selectedBoxId,
   onSelectBox,
@@ -134,9 +136,9 @@ export function RedactionCanvas({
     }
 
     if (watermarkText.trim()) {
-      paintVerificationWatermark(ctx, w, h, watermarkText);
+      paintVerificationWatermark(ctx, w, h, watermarkText, watermarkOpacity);
     }
-  }, [boxes, draft, emoji, imageUrl, imgLoadTick, selectedBoxId, strength, style, watermarkText]);
+  }, [boxes, draft, emoji, imageUrl, imgLoadTick, selectedBoxId, strength, style, watermarkOpacity, watermarkText]);
 
   /* Re-render overlay on window resize */
   useEffect(() => {

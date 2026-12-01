@@ -139,3 +139,152 @@ export async function cleanPdfBlob(
     note,
   };
 }
+
+function wipePdfMetadata(
+  doc: Awaited<ReturnType<(typeof import("pdf-lib"))["PDFDocument"]["create"]>>,
+  PDFName: (typeof import("pdf-lib"))["PDFName"],
+  PDFDict: (typeof import("pdf-lib"))["PDFDict"],
+) {
+  doc.setTitle("");
+  doc.setAuthor("");
+  doc.setSubject("");
+  doc.setKeywords([]);
+  doc.setCreator("");
+  doc.setProducer("");
+  const epoch = new Date(0);
+  doc.setCreationDate(epoch);
+  doc.setModificationDate(epoch);
+  if (doc.catalog.has(PDFName.of("Metadata"))) {
+    doc.catalog.delete(PDFName.of("Metadata"));
+  }
+  const infoRef = doc.context.trailerInfo.Info;
+  if (infoRef) {
+    const infoDict = doc.context.lookup(infoRef);
+    if (infoDict instanceof PDFDict) {
+      for (const k of ["Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate"]) {
+        infoDict.delete(PDFName.of(k));
+      }
+    }
+    doc.context.trailerInfo.Info = undefined;
+  }
+}
+
+/** Stamp a diagonal anti-misuse verification watermark across every page of a PDF (100% local, 0 metadata). */
+export async function addWatermarkToPdfBlob(
+  file: Blob,
+  text: string,
+  opacity = 0.28,
+): Promise<{ blob: Blob; mime: string; pageCount: number; note: string }> {
+  const cleanText = text.trim();
+  if (!cleanText) throw new Error("Teks watermark tidak boleh kosong.");
+  if (file.size > MAX_PDF_BYTES) {
+    throw new Error("File PDF terlalu besar untuk diproses di memori browser (maks ~80 MB).");
+  }
+  const { PDFDocument, PDFName, PDFDict, StandardFonts, degrees, rgb } = await import("pdf-lib");
+  const doc = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: false, updateMetadata: false });
+  const font = await doc.embedFont(StandardFonts.HelveticaBold);
+  const safeAscii = cleanText.replace(/[^\x20-\x7E]/g, "-");
+  const pages = doc.getPages();
+
+  for (const page of pages) {
+    const { width, height } = page.getSize();
+    const fontSize = Math.max(14, Math.min(28, Math.round(Math.min(width, height) * 0.032)));
+    const textWidth = font.widthOfTextAtSize(safeAscii, fontSize);
+    const stepX = Math.max(textWidth + 70, width * 0.62);
+    const stepY = Math.max(fontSize * 5.2, height * 0.26);
+    for (let y = -height * 0.1; y <= height * 1.1; y += stepY) {
+      for (let x = -width * 0.2; x <= width * 1.1; x += stepX) {
+        page.drawText(safeAscii, {
+          x,
+          y,
+          size: fontSize,
+          font,
+          color: rgb(0.91, 0.27, 0.17),
+          opacity: Math.max(0.12, Math.min(0.65, opacity)),
+          rotate: degrees(28),
+        });
+      }
+    }
+  }
+
+  wipePdfMetadata(doc, PDFName, PDFDict);
+  const bytes = await doc.save({ useObjectStreams: true });
+  return {
+    blob: new Blob([bytes.buffer as ArrayBuffer], { type: "application/pdf" }),
+    mime: "application/pdf",
+    pageCount: pages.length,
+    note: `Watermark verifikasi diterapkan ke ${pages.length} halaman PDF (0 metadata).`,
+  };
+}
+
+async function normalizeImageBytesForPdf(blob: Blob): Promise<{ bytes: Uint8Array; isPng: boolean }> {
+  const mime = (blob.type || "").toLowerCase();
+  if (mime === "image/jpeg" || mime === "image/jpg") {
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), isPng: false };
+  }
+  if (mime === "image/png") {
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), isPng: true };
+  }
+  /* Convert WebP / other browser-decodable image formats to JPEG via Canvas */
+  const bmp = await createImageBitmap(blob);
+  try {
+    const cv = document.createElement("canvas");
+    cv.width = bmp.width;
+    cv.height = bmp.height;
+    const ctx = cv.getContext("2d");
+    if (!ctx) throw new Error("Canvas tidak tersedia.");
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(bmp, 0, 0);
+    const jpg = await new Promise<Blob>((resolve, reject) => {
+      cv.toBlob(b => (b ? resolve(b) : reject(new Error("Gagal konversi gambar ke PDF."))), "image/jpeg", 0.92);
+    });
+    return { bytes: new Uint8Array(await jpg.arrayBuffer()), isPng: false };
+  } finally {
+    bmp.close();
+  }
+}
+
+/** Convert a single clean/redacted image into a zero-metadata PDF (ideal for HRD / SSCASN / CPNS). */
+export async function imageBlobToCleanPdf(blob: Blob): Promise<{ blob: Blob; mime: string }> {
+  const { PDFDocument, PDFName, PDFDict } = await import("pdf-lib");
+  const doc = await PDFDocument.create();
+  const { bytes, isPng } = await normalizeImageBytesForPdf(blob);
+  const img = isPng ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+  const page = doc.addPage([img.width, img.height]);
+  page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+  wipePdfMetadata(doc, PDFName, PDFDict);
+  const out = await doc.save({ useObjectStreams: true });
+  return { blob: new Blob([out.buffer as ArrayBuffer], { type: "application/pdf" }), mime: "application/pdf" };
+}
+
+/** Merge multiple PDFs and/or images into a single clean, zero-metadata PDF locally (e.g. CV + KTP + Ijazah). */
+export async function mergeFilesToCleanPdf(
+  inputs: Array<{ blob: Blob; kind: "pdf" | "image" }>,
+): Promise<{ blob: Blob; mime: string; pageCount: number }> {
+  if (inputs.length < 2) throw new Error("Pilih minimal 2 file PDF atau gambar untuk digabung.");
+  const { PDFDocument, PDFName, PDFDict } = await import("pdf-lib");
+  const merged = await PDFDocument.create();
+
+  for (const item of inputs) {
+    if (item.kind === "pdf") {
+      const src = await PDFDocument.load(await item.blob.arrayBuffer(), { ignoreEncryption: false, updateMetadata: false });
+      const copied = await merged.copyPages(src, src.getPageIndices());
+      for (const p of copied) merged.addPage(p);
+    } else {
+      const { bytes, isPng } = await normalizeImageBytesForPdf(item.blob);
+      const img = isPng ? await merged.embedPng(bytes) : await merged.embedJpg(bytes);
+      const page = merged.addPage([img.width, img.height]);
+      page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+    }
+  }
+
+  wipePdfMetadata(merged, PDFName, PDFDict);
+  const out = await merged.save({ useObjectStreams: true });
+  return {
+    blob: new Blob([out.buffer as ArrayBuffer], { type: "application/pdf" }),
+    mime: "application/pdf",
+    pageCount: merged.getPageCount(),
+  };
+}
+

@@ -146,3 +146,80 @@ export function redactSensitiveText(input: string): TextPiiResult {
 
   return { redacted: text, totalMasked, categories };
 }
+
+export interface TrackingUrlCleanResult {
+  cleaned: string;
+  urlsCleaned: number;
+  paramsRemoved: number;
+}
+
+const GLOBAL_TRACKING_PARAMS = new Set([
+  "fbclid",
+  "gclid",
+  "dclid",
+  "gbraid",
+  "wbraid",
+  "msclkid",
+  "yclid",
+  "mc_cid",
+  "mc_eid",
+  "igsh",
+  "igshid",
+  "ig_rid",
+  "si",
+  "feature",
+  "pp",
+  "is_from_webapp",
+  "sender_device",
+  "sender_web_id",
+  "_r",
+  "_t",
+  "sec_uid",
+  "u_code",
+  "share_item_id",
+  "share_app_id",
+  "sp_atk",
+  "xptdk",
+  "extparam",
+  "whid",
+  "aff_short_key",
+  "publish_id",
+  "ref_src",
+  "ref_url",
+]);
+
+/** Strip tracking query parameters (UTM, IG igsh, YouTube si, TikTok, Shopee, Tokopedia, X, FB) locally. */
+export function stripTrackingUrls(input: string): TrackingUrlCleanResult {
+  let urlsCleaned = 0;
+  let paramsRemoved = 0;
+  const urlRe = /https?:\/\/[^\s<>"')]+/gi;
+
+  const cleaned = input.replace(urlRe, rawUrl => {
+    /* Preserve trailing sentence punctuation */
+    const trailMatch = rawUrl.match(/[.,!?;:]+$/);
+    const trail = trailMatch ? trailMatch[0] : "";
+    const core = trail ? rawUrl.slice(0, -trail.length) : rawUrl;
+    try {
+      const parsed = new URL(core);
+      const host = parsed.hostname.toLowerCase();
+      const isX = host === "x.com" || host.endsWith(".x.com") || host === "twitter.com" || host.endsWith(".twitter.com");
+      const toDelete: string[] = [];
+      for (const key of parsed.searchParams.keys()) {
+        const lower = key.toLowerCase();
+        if (lower.startsWith("utm_") || GLOBAL_TRACKING_PARAMS.has(lower) || (isX && (lower === "s" || lower === "t"))) {
+          toDelete.push(key);
+        }
+      }
+      if (toDelete.length === 0) return rawUrl;
+      for (const k of toDelete) parsed.searchParams.delete(k);
+      urlsCleaned++;
+      paramsRemoved += toDelete.length;
+      return parsed.toString() + trail;
+    } catch {
+      return rawUrl;
+    }
+  });
+
+  return { cleaned, urlsCleaned, paramsRemoved };
+}
+

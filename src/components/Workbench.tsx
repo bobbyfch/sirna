@@ -43,8 +43,11 @@ import {
 } from "../engine/media";
 import type { CleanProfile } from "../engine/cleaner";
 import {
+  buildVerificationWatermarkText,
   defaultKtpWatermarkText,
+  isPhysicalDocumentTemplate,
   REDACT_EMOJIS,
+  WATERMARK_PRESETS,
   type RedactBox,
   type RedactStyle,
   type RedactTemplateId,
@@ -74,7 +77,7 @@ interface WorkbenchProps {
   onUpdateOptions: (patch: Partial<ExportOptions>) => void;
   onChangeProfile: (profile: CleanProfile) => void;
   onApplyChanges: () => void;
-  onApplyRedactions: (boxes: RedactBox[], watermarkText?: string) => Promise<void>;
+  onApplyRedactions: (boxes: RedactBox[], watermarkText?: string, watermarkOpacity?: number) => Promise<void>;
   onAutoCropStraighten: (silent?: boolean) => Promise<{
     blob: Blob | null;
     changed: boolean;
@@ -84,6 +87,9 @@ interface WorkbenchProps {
   }>;
   onBlurBackground: () => Promise<void>;
   onStripPdfAnnotations: () => Promise<void>;
+  onWatermarkPdf: (text: string, opacity?: number) => Promise<void>;
+  onExportImageAsPdf: () => Promise<void>;
+  onMergeQueueToPdf: () => Promise<void>;
   onAnonymizeVoice: (semitones: number) => Promise<void>;
   onDownload: () => void;
   onShareFile: () => void;
@@ -120,6 +126,9 @@ export function Workbench({
   onAutoCropStraighten,
   onBlurBackground,
   onStripPdfAnnotations,
+  onWatermarkPdf,
+  onExportImageAsPdf,
+  onMergeQueueToPdf,
   onAnonymizeVoice,
   onDownload,
   onShareFile,
@@ -141,8 +150,11 @@ export function Workbench({
   const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null);
   const [wmEnabled, setWmEnabled] = useState(false);
   const [wmText, setWmText] = useState<string>(() => defaultKtpWatermarkText());
+  const [wmOpacity, setWmOpacity] = useState<number>(0.36);
   const [voicePitch, setVoicePitch] = useState<number>(-3.2);
   const [autoScanMode, setAutoScanMode] = useState<"all" | "face" | "qr" | "ocr" | RedactTemplateId | null>(null);
+
+  const mergeablePdfCount = items.filter(it => it.kind === "pdf" || it.kind === "image").length;
 
   const canNativeShare = canShareFilesNatively();
 
@@ -340,11 +352,13 @@ export function Workbench({
     if (selected.kind !== "image") return;
     setAutoScanMode(tpl);
     try {
-      /* Step 1: Auto-detect card edges, crop padding & straighten tilt first */
-      const prep = await onAutoCropStraighten(true);
+      /* Step 1: Physical documents get Auto-Crop & Auto-Straighten; phone screenshots stay full-frame */
+      const prep = isPhysicalDocumentTemplate(tpl)
+        ? await onAutoCropStraighten(true)
+        : { blob: null as Blob | null, changed: false, cropped: false, straightened: false, angleDeg: 0 };
       const workingBlob = prep.blob ?? (curVersion ? curVersion.blob : selected.file);
 
-      /* Step 2: Smart OCR/QR-anchored alignment onto the straightened document */
+      /* Step 2: Smart OCR/QR-anchored alignment */
       const { detectDocumentTemplateSmart } = await import("../engine/autodetect");
       const { boxes, anchored } = await detectDocumentTemplateSmart(
         workingBlob,
@@ -357,13 +371,19 @@ export function Workbench({
       setSelectedBoxId(boxes[0]?.id ?? null);
       if (tpl === "ktp") setWmEnabled(true);
 
-      const label = tpl === "ktp" ? "e-KTP" : tpl === "card" ? "Kartu Bank" : "Resi Paket";
+      const labelMap: Record<RedactTemplateId, string> = {
+        ktp: "e-KTP",
+        card: "Kartu Bank",
+        resi: "Resi Paket",
+        transfer: "Bukti Transfer",
+        chat: "Chat WA",
+      };
       const steps: string[] = [];
       if (prep.cropped) steps.push("auto-crop");
       if (prep.straightened) steps.push(`luruskan ${Math.abs(prep.angleDeg)}°`);
       if (anchored) steps.push("pas OCR");
       const detail = steps.length > 0 ? ` (${steps.join(" + ")})` : "";
-      onToast(`${label}${detail} siap — klik kotak untuk geser/resize jika perlu ✓`);
+      onToast(`${labelMap[tpl]}${detail} siap — klik kotak untuk geser/resize jika perlu ✓`);
     } catch {
       onToast("Gagal menyiapkan template otomatis.");
     } finally {
@@ -374,7 +394,7 @@ export function Workbench({
   const handleCommitRedactions = async () => {
     const activeWm = wmEnabled ? wmText.trim() : "";
     if (!redactBoxes.length && !activeWm) return;
-    await onApplyRedactions(redactBoxes, activeWm);
+    await onApplyRedactions(redactBoxes, activeWm, wmOpacity);
     setRedactBoxes([]);
     setSelectedBoxId(null);
     setWmEnabled(false);
@@ -644,6 +664,40 @@ export function Workbench({
                     )}
                   </div>
                 )}
+
+                {selected.kind === "pdf" && (
+                  <div className="mt-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3 text-left flex flex-col gap-2">
+                    <span className="text-[11px] font-bold text-[var(--ink)]">Watermark verifikasi ke semua halaman PDF</span>
+                    <div className="flex flex-wrap gap-1">
+                      {WATERMARK_PRESETS.slice(0, 4).map(pr => (
+                        <button
+                          key={pr.id}
+                          type="button"
+                          onClick={() => setWmText(buildVerificationWatermarkText(pr.prefix))}
+                          className="h-6 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-bold text-[var(--muted)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                        >
+                          {pr.label}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      value={wmText}
+                      onChange={e => setWmText(e.target.value)}
+                      aria-label="Teks watermark PDF"
+                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--ink)]"
+                    />
+                    <button
+                      type="button"
+                      id="applyPdfWatermarkBtn"
+                      disabled={redacting || !wmText.trim()}
+                      onClick={() => void onWatermarkPdf(wmText, wmOpacity)}
+                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[var(--brand)] px-3 text-[11.5px] font-bold text-white hover:opacity-90"
+                    >
+                      {redacting ? "Menerapkan watermark…" : "Terapkan Watermark ke PDF"}
+                    </button>
+                  </div>
+                )}
               </div>
             ) : activeTool === "redact" ? (
               <RedactionCanvas
@@ -653,6 +707,7 @@ export function Workbench({
                 emoji={redactEmoji}
                 strength={redactStrength}
                 watermarkText={wmEnabled ? wmText : ""}
+                watermarkOpacity={wmOpacity}
                 boxes={redactBoxes}
                 selectedBoxId={selectedBoxId}
                 onSelectBox={setSelectedBoxId}
@@ -955,6 +1010,36 @@ export function Workbench({
               {curVersion?.note && !settingsOutdated && (
                 <p className="text-[11px] leading-relaxed text-[var(--muted)]">{curVersion.note}</p>
               )}
+              {!settingsOutdated && (selected.kind === "image" || mergeablePdfCount >= 2) && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {selected.kind === "image" && (
+                    <button
+                      type="button"
+                      id="exportImgPdfBtn"
+                      disabled={isWorking}
+                      onClick={() => void onExportImageAsPdf()}
+                      title="Ekspor gambar bersih/bersensor ini langsung jadi PDF tanpa metadata (siap kirim ke HRD/SSCASN)"
+                      className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                    >
+                      <FileText className="h-3.5 w-3.5 shrink-0" />
+                      <span>Simpan jadi PDF</span>
+                    </button>
+                  )}
+                  {mergeablePdfCount >= 2 && (
+                    <button
+                      type="button"
+                      id="mergePdfBtn"
+                      disabled={isWorking}
+                      onClick={() => void onMergeQueueToPdf()}
+                      title="Gabungkan semua PDF & gambar di antrean jadi 1 file PDF bersih (0 metadata)"
+                      className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--brand)]/35 bg-[var(--brand-soft)] px-2.5 text-[11px] font-bold text-[var(--brand)] hover:opacity-90"
+                    >
+                      <FileText className="h-3.5 w-3.5 shrink-0" />
+                      <span>Gabung {mergeablePdfCount} file → 1 PDF</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -1171,10 +1256,10 @@ export function Workbench({
                     </div>
                   </div>
 
-                  {/* Smart Compress Target Size (1-Click) */}
+                  {/* Smart Compress Target Size (1-Click — Indonesian Portal Limits) */}
                   <div>
                     <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">
-                      Target ukuran (Smart Compress)
+                      Target ukuran (SSCASN · WA · Lamaran)
                     </span>
                     <div
                       role="group"
@@ -1183,25 +1268,27 @@ export function Workbench({
                     >
                       {(
                         [
-                          { v: 0, l: "Asli" },
-                          { v: 1024, l: "< 1 MB" },
-                          { v: 500, l: "< 500 KB" },
-                          { v: 200, l: "< 200 KB" },
-                        ] as Array<{ v: TargetSizeKB; l: string }>
+                          { v: 0, l: "Asli", hint: "Tanpa batas" },
+                          { v: 1024, l: "< 1 MB", hint: "Portal Kerja" },
+                          { v: 500, l: "< 500 KB", hint: "WA / Kampus" },
+                          { v: 200, l: "< 200 KB", hint: "SSCASN / CPNS" },
+                        ] as Array<{ v: TargetSizeKB; l: string; hint: string }>
                       ).map(t => (
                         <button
                           key={t.v}
                           type="button"
                           data-target-kb={t.v}
+                          title={t.hint}
                           aria-pressed={options.targetSizeKB === t.v}
                           onClick={() => onUpdateOptions({ targetSizeKB: t.v })}
-                          className={`h-8 rounded-lg text-[11px] font-bold ${
+                          className={`flex h-10 flex-col items-center justify-center rounded-lg leading-tight ${
                             options.targetSizeKB === t.v
                               ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                               : "text-[var(--muted)]"
                           }`}
                         >
-                          {t.l}
+                          <span className="text-[11px] font-bold">{t.l}</span>
+                          <span className="text-[9px] font-semibold opacity-75">{t.hint.split(" ")[0]}</span>
                         </button>
                       ))}
                     </div>
@@ -1322,15 +1409,15 @@ export function Workbench({
                 </button>
               </div>
 
-              {/* Step 2: Smart Indonesian Document Templates (Auto-Crop + Straighten + OCR Align) */}
-              <div>
-                <span className="mb-1.5 block text-[11px] font-semibold text-[var(--muted)]">
-                  Dokumen otomatis (auto-crop, luruskan &amp; pas)
+              {/* Step 2: Smart Indonesian Document & Screenshot Presets */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-semibold text-[var(--muted)]">
+                  Dokumen fisik (auto-crop, luruskan &amp; pas)
                 </span>
-                <div className="grid grid-cols-3 gap-1" role="group" aria-label="Template sensor dokumen Indonesia">
+                <div className="grid grid-cols-3 gap-1" role="group" aria-label="Template dokumen fisik Indonesia">
                   {(
                     [
-                      { id: "ktp", label: "e-KTP Indo" },
+                      { id: "ktp", label: "e-KTP" },
                       { id: "card", label: "Kartu Bank" },
                       { id: "resi", label: "Resi Paket" },
                     ] as Array<{ id: RedactTemplateId; label: string }>
@@ -1342,6 +1429,26 @@ export function Workbench({
                       disabled={autoScanMode !== null || redacting}
                       onClick={() => void applyRedactTemplate(tpl.id)}
                       className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-1.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                    >
+                      {autoScanMode === tpl.id && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                      <span className="truncate">{tpl.label}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-1" role="group" aria-label="Template screenshot HP Indonesia">
+                  {(
+                    [
+                      { id: "transfer", label: "Bukti Transfer" },
+                      { id: "chat", label: "Chat WA / DM" },
+                    ] as Array<{ id: RedactTemplateId; label: string }>
+                  ).map(tpl => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      data-redact-template={tpl.id}
+                      disabled={autoScanMode !== null || redacting}
+                      onClick={() => void applyRedactTemplate(tpl.id)}
+                      className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                     >
                       {autoScanMode === tpl.id && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
                       <span className="truncate">{tpl.label}</span>
@@ -1521,7 +1628,7 @@ export function Workbench({
               {/* Anti-Misuse Verification Watermark (Ideal for e-KTP / ID) */}
               <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 flex flex-col gap-1.5">
                 <label className="flex cursor-pointer items-center justify-between gap-2 text-[11.5px] font-bold text-[var(--ink)]">
-                  <span>Watermark verifikasi KTP</span>
+                  <span>Watermark verifikasi</span>
                   <input
                     id="ktpWatermarkToggle"
                     type="checkbox"
@@ -1531,15 +1638,52 @@ export function Workbench({
                   />
                 </label>
                 {wmEnabled && (
-                  <input
-                    id="ktpWatermarkInput"
-                    type="text"
-                    value={wmText}
-                    onChange={e => setWmText(e.target.value)}
-                    placeholder="HANYA UNTUK VERIFIKASI…"
-                    aria-label="Teks watermark verifikasi KTP"
-                    className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--ink)]"
-                  />
+                  <>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {WATERMARK_PRESETS.map(pr => (
+                        <button
+                          key={pr.id}
+                          type="button"
+                          onClick={() => setWmText(buildVerificationWatermarkText(pr.prefix))}
+                          className="h-6 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2 text-[10px] font-bold text-[var(--muted)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                        >
+                          {pr.label}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      id="ktpWatermarkInput"
+                      type="text"
+                      value={wmText}
+                      onChange={e => setWmText(e.target.value)}
+                      placeholder="HANYA UNTUK VERIFIKASI…"
+                      aria-label="Teks watermark verifikasi KTP"
+                      className="w-full rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 py-1.5 text-[11.5px] font-semibold text-[var(--ink)]"
+                    />
+                    <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                      <span className="font-semibold text-[var(--muted)]">Tebal watermark:</span>
+                      <div className="inline-flex items-center gap-1" role="group" aria-label="Ketebalan watermark">
+                        {[
+                          { v: 0.22, l: "Tipis" },
+                          { v: 0.36, l: "Sedang" },
+                        ].map(op => (
+                          <button
+                            key={op.l}
+                            type="button"
+                            aria-pressed={wmOpacity === op.v}
+                            onClick={() => setWmOpacity(op.v)}
+                            className={`h-6 rounded-md border px-2 font-bold ${
+                              wmOpacity === op.v
+                                ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
+                                : "border-[var(--line)] bg-[var(--bg)] text-[var(--muted)]"
+                            }`}
+                          >
+                            {op.l}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
                 )}
               </div>
 
