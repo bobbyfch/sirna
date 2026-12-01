@@ -544,7 +544,7 @@ export function Workbench({
             className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-3 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
           >
             <History className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t("Terakhir", "Recent")}</span>
+            <span className="hidden sm:inline">{t("Riwayat", "Recent")}</span>
           </button>
           <button
             type="button"
@@ -1511,16 +1511,16 @@ export function Workbench({
                 <p className="px-0.5 text-[11px] leading-snug text-[var(--muted)]">
                   {options.profile === "label"
                     ? t(
-                        "Hapus label AI & C2PA saja, piksel foto asli 100% utuh.",
+                        "Cuma hapus label AI & C2PA, kualitas foto tetap utuh 100%.",
                         "Strip AI labels & C2PA only, keeping original pixels 100% untouched.",
                       )
                     : options.profile === "privacy"
                       ? t(
-                          "Hapus lokasi GPS, info kamera & label AI tanpa mengurangi ketajaman.",
+                          "Hapus lokasi GPS, info HP/kamera & label AI tanpa bikin foto buram.",
                           "Remove GPS location, camera info & AI labels with zero quality loss.",
                         )
                       : t(
-                          "Simpan ulang piksel dari nol agar benar-benar bersih dari semua jejak tersembunyi.",
+                          "Simpan ulang foto dari awal biar beneran bersih dari semua jejak tersembunyi.",
                           "Re-encode pixels from scratch to wipe every hidden container trace.",
                         )}
                 </p>
@@ -1543,7 +1543,7 @@ export function Workbench({
 
               <details id="advancedSettings" className="group">
                 <summary className="flex h-9 cursor-pointer list-none items-center justify-between text-xs font-bold">
-                  <span>{t("Format, ukuran & nama file", "Format, size & filename")}</span>
+                  <span>{t("Atur ukuran, format & nama file", "Format, size & filename")}</span>
                   <span className="text-base text-[var(--brand)] transition-transform group-open:rotate-45">+</span>
                 </summary>
                 <div className="mt-2.5 flex flex-col gap-3 pb-1">
@@ -1757,8 +1757,8 @@ export function Workbench({
                       )}
                       <span>
                         {autoScanMode === "all"
-                          ? t("Memindai wajah, QR & NIK…", "Scanning faces, QR & PII…")
-                          : t("Pindai Otomatis (Wajah · QR · NIK)", "Auto-Scan (Faces · QR · PII)")}
+                          ? t("Lagi cari wajah, QR & NIK…", "Scanning faces, QR & PII…")
+                          : t("Deteksi Otomatis (Wajah · QR · NIK)", "Auto-Scan (Faces · QR · PII)")}
                       </span>
                     </button>
 
@@ -2281,8 +2281,8 @@ export function Workbench({
               >
                 <Wand2 className="h-3.5 w-3.5 text-[var(--brand)]" />
                 {watermarkRunning
-                  ? t("Memindai ikon Gemini…", "Scanning Gemini sparkle…")
-                  : t("Pindai & hapus bintang Gemini", "Scan & remove Gemini sparkle")}
+                  ? t("Lagi cari bintang Gemini…", "Scanning Gemini sparkle…")
+                  : t("Hapus bintang Gemini", "Scan & remove Gemini sparkle")}
               </button>
             </div>
           )}
@@ -2302,9 +2302,9 @@ export function Workbench({
           {/* Collapsible Technical X-Ray (C2PA X-Ray + 2-Layer 2026 Honesty Note) */}
           <details id="inspectorDisclosure" className="group border-b border-[var(--line)] pb-2.5">
             <summary className="flex h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold">
-              <span>{t("Rincian teknis file", "Technical file details")}</span>
+              <span>{t("Info teknis file", "Technical file details")}</span>
               <span className="text-[11px] font-medium text-[var(--muted)]">
-                {t("Asal C2PA & metadata", "C2PA origin & metadata")}
+                {t("Metadata & asal C2PA", "C2PA origin & metadata")}
               </span>
             </summary>
             {curInsp ? (
@@ -2406,7 +2406,7 @@ export function Workbench({
               className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--danger-soft)] px-3 text-xs font-bold text-[var(--danger)]"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              {t("Buang", "Remove")}
+              {t("Hapus file", "Remove")}
             </button>
             <button
               type="button"
@@ -2415,7 +2415,7 @@ export function Workbench({
               className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--line)] px-3 text-xs font-bold text-[var(--muted)] hover:text-[var(--ink)]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              {t("Mulai ulang", "Start over")}
+              {t("Reset semua", "Start over")}
             </button>
           </div>
         </aside>
