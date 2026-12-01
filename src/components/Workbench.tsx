@@ -4,8 +4,6 @@ import {
   ArrowLeft,
   Check,
   Copy,
-  Crop,
-  Download,
   EyeOff,
   FileAudio,
   FileCode2,
@@ -21,7 +19,6 @@ import {
   RotateCcw,
   ScanFace,
   ScanText,
-  Share2,
   ShieldAlert,
   SlidersHorizontal,
   Sparkles,
@@ -31,6 +28,17 @@ import {
   UserRoundCheck,
   Wand2,
 } from "lucide-react";
+import {
+  CopySimple,
+  Crop as PhCrop,
+  DownloadSimple,
+  EyeSlash,
+  FilePdf,
+  Files,
+  LinkSimple,
+  ShareNetwork,
+  Sparkle,
+} from "@phosphor-icons/react";
 import type { ExportOptions, MediaItem, ToolId, VersionLabel } from "../types";
 import { optionSignature } from "../types";
 import {
@@ -1135,53 +1143,91 @@ export function Workbench({
             </div>
           )}
 
-          {/* Dominant 1-Click Action Dock */}
+          {/* Dominant Tactile Save / Share / Copy / PDF Action Dock */}
           {canDownload && (
-            <div id="saveDock" className="flex flex-col gap-1.5">
-              <div className="flex items-stretch gap-2">
+            <div id="saveDock" className="flex flex-col gap-2">
+              <button
+                type="button"
+                id="primaryBtn"
+                disabled={isWorking}
+                onClick={settingsOutdated ? onApplyChanges : onDownload}
+                className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] px-4 text-[13.5px] font-extrabold tracking-[-0.01em] ${
+                  settingsOutdated ? "btn-brand-primary" : "btn-save-primary"
+                }`}
+              >
+                {settingsOutdated ? (
+                  <>
+                    <Sparkle weight="duotone" className="h-[18px] w-[18px] shrink-0" />
+                    <span>Terapkan perubahan</span>
+                  </>
+                ) : (
+                  <>
+                    <DownloadSimple weight="duotone" className="h-[18px] w-[18px] shrink-0" />
+                    <span>{downloadableCount >= 2 ? `Unduh semua (${downloadableCount} file)` : "Unduh hasil"}</span>
+                  </>
+                )}
+              </button>
+
+              {!settingsOutdated && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  {canNativeShare && downloadableCount === 1 && (
+                    <button
+                      type="button"
+                      id="shareFileBtn"
+                      onClick={onShareFile}
+                      title="Bagikan file bersih langsung ke WhatsApp, IG, X, atau AirDrop"
+                      aria-label="Bagikan file bersih"
+                      className="btn-action-tile inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
+                    >
+                      <ShareNetwork weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
+                      <span>Bagikan</span>
+                    </button>
+                  )}
+                  {canCopy && (
+                    <button
+                      type="button"
+                      id="copyResultBtn"
+                      onClick={onCopyResult}
+                      title="Salin gambar bersih (⌘C)"
+                      aria-label="Salin gambar bersih ke clipboard"
+                      className="btn-action-tile inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
+                    >
+                      <CopySimple weight="duotone" className="h-4 w-4 shrink-0 text-[var(--ink)]" />
+                      <span>Salin</span>
+                    </button>
+                  )}
+                  {selected.kind === "image" && (
+                    <button
+                      type="button"
+                      id="exportImgPdfBtn"
+                      disabled={isWorking}
+                      onClick={() => void onExportImageAsPdf()}
+                      title="Ekspor gambar bersih/bersensor ini langsung jadi PDF tanpa metadata"
+                      className={`btn-action-tile inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold ${
+                        !canNativeShare && !canCopy ? "col-span-2 sm:col-span-3" : ""
+                      }`}
+                    >
+                      <FilePdf weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
+                      <span>Jadi PDF</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {!settingsOutdated && mergeablePdfCount >= 2 && (
                 <button
                   type="button"
-                  id="primaryBtn"
+                  id="mergePdfBtn"
                   disabled={isWorking}
-                  onClick={settingsOutdated ? onApplyChanges : onDownload}
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-4 text-[13.5px] font-bold text-[var(--bg)] transition-opacity hover:opacity-88"
+                  onClick={() => void onMergeQueueToPdf()}
+                  title="Gabungkan semua PDF & gambar di antrean jadi 1 file PDF bersih (0 metadata)"
+                  className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[var(--brand)]/35 bg-[var(--brand-soft)] px-3 text-[11.5px] font-extrabold text-[var(--brand)] hover:opacity-92"
                 >
-                  {settingsOutdated ? (
-                    <span>Terapkan perubahan</span>
-                  ) : (
-                    <>
-                      <Download className="h-4 w-4" />
-                      <span>{downloadableCount >= 2 ? `Unduh semua (${downloadableCount} file)` : "Unduh hasil"}</span>
-                    </>
-                  )}
+                  <Files weight="duotone" className="h-4 w-4 shrink-0" />
+                  <span>Gabung {mergeablePdfCount} file jadi 1 PDF Bersih</span>
                 </button>
-                {canNativeShare && !settingsOutdated && downloadableCount === 1 && (
-                  <button
-                    type="button"
-                    id="shareFileBtn"
-                    onClick={onShareFile}
-                    title="Bagikan file bersih langsung ke WhatsApp, IG, X, atau AirDrop"
-                    aria-label="Bagikan file bersih"
-                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--subtle)] px-3 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                  >
-                    <Share2 className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Bagikan</span>
-                  </button>
-                )}
-                {canCopy && !settingsOutdated && (
-                  <button
-                    type="button"
-                    id="copyResultBtn"
-                    onClick={onCopyResult}
-                    title="Salin gambar bersih (⌘C)"
-                    aria-label="Salin gambar bersih ke clipboard"
-                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--subtle)] px-3.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>Salin</span>
-                  </button>
-                )}
-              </div>
+              )}
+
               {settingsOutdated && (
                 <p className="text-[11px] font-semibold text-[var(--warn)]">
                   Format, kualitas, atau target ukuran berubah. Terapkan sebelum mengunduh.
@@ -1190,51 +1236,21 @@ export function Workbench({
               {curVersion?.note && !settingsOutdated && (
                 <p className="text-[11px] leading-relaxed text-[var(--muted)]">{curVersion.note}</p>
               )}
-              {!settingsOutdated && (selected.kind === "image" || mergeablePdfCount >= 2) && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  {selected.kind === "image" && (
-                    <button
-                      type="button"
-                      id="exportImgPdfBtn"
-                      disabled={isWorking}
-                      onClick={() => void onExportImageAsPdf()}
-                      title="Ekspor gambar bersih/bersensor ini langsung jadi PDF tanpa metadata (siap kirim ke HRD/SSCASN)"
-                      className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] px-2.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                    >
-                      <FileText className="h-3.5 w-3.5 shrink-0" />
-                      <span>Simpan jadi PDF</span>
-                    </button>
-                  )}
-                  {mergeablePdfCount >= 2 && (
-                    <button
-                      type="button"
-                      id="mergePdfBtn"
-                      disabled={isWorking}
-                      onClick={() => void onMergeQueueToPdf()}
-                      title="Gabungkan semua PDF & gambar di antrean jadi 1 file PDF bersih (0 metadata)"
-                      className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--brand)]/35 bg-[var(--brand-soft)] px-2.5 text-[11px] font-bold text-[var(--brand)] hover:opacity-90"
-                    >
-                      <FileText className="h-3.5 w-3.5 shrink-0" />
-                      <span>Gabung {mergeablePdfCount} file → 1 PDF</span>
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
           )}
 
-          {/* Anonymous Social Share Bar (zero PII / no filename shared — shown in Clean & non-image views) */}
+          {/* Anonymous Social Share Bar with crisp inline brand icons (zero PII / no filename shared) */}
           {(activeTool === "clean" || selected.kind !== "image") &&
             selected.status === "done" &&
             (!isOriginal || selected.alreadyClean) &&
             !settingsOutdated && (
               <div
                 id="socialShareBar"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--line)] bg-[var(--bg)] px-3 py-2"
               >
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--muted)]">
-                  <Share2 className="h-3 w-3" />
-                  Bagikan hasil
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
+                  <ShareNetwork weight="duotone" className="h-3.5 w-3.5 text-[var(--brand)]" />
+                  <span>Bagikan</span>
                 </span>
                 {(() => {
                   const summaryText = buildPrivacyShareText({
@@ -1246,33 +1262,43 @@ export function Workbench({
                   });
                   const encoded = encodeURIComponent(summaryText);
                   return (
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       <a
                         href={`https://x.com/intent/tweet?text=${encoded}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="Bagikan ringkasan privasi ke X"
-                        className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                        title="Bagikan ke X"
+                        className="btn-social-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold hover:border-[var(--ink)]"
                       >
-                        X
+                        <svg viewBox="0 0 24 24" className="h-3 w-3 fill-current" aria-hidden="true">
+                          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                        </svg>
+                        <span>X</span>
                       </a>
                       <a
                         href={`https://wa.me/?text=${encoded}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="Bagikan ringkasan privasi ke WhatsApp"
-                        className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--clean)] hover:text-[var(--clean)]"
+                        title="Bagikan ke WhatsApp"
+                        className="btn-social-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold hover:border-[#25D366] hover:text-[#158059]"
                       >
-                        WA
+                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current text-[#25D366]" aria-hidden="true">
+                          <path d="M12.03 2C6.5 2 2 6.48 2 12c0 1.97.57 3.81 1.56 5.36L2 22l4.79-1.52A9.96 9.96 0 0 0 12.03 22c5.52 0 10-4.48 10-10S17.55 2 12.03 2zm5.8 14.12c-.24.68-1.41 1.3-1.95 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.59.84 2.05.91 2.2.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.76 1.26 1.64 2.04 1.13 1 2.08 1.31 2.38 1.46.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.96.3.15.49.22.57.34.07.12.07.72-.17 1.4z" />
+                        </svg>
+                        <span>WA</span>
                       </a>
                       <a
                         href={`https://www.threads.net/intent/post?text=${encoded}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label="Bagikan ringkasan privasi ke Threads"
-                        className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                        title="Bagikan ke Threads"
+                        className="btn-social-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold hover:border-[var(--brand)] hover:text-[var(--brand)]"
                       >
-                        Threads
+                        <span className="text-[12px] font-black leading-none" aria-hidden="true">@</span>
+                        <span>Threads</span>
                       </a>
                       <button
                         type="button"
@@ -1286,9 +1312,10 @@ export function Workbench({
                           }
                         }}
                         aria-label="Salin ringkasan anonim"
-                        className="inline-flex h-6 items-center rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 text-[10.5px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
+                        title="Salin teks ringkasan anonim"
+                        className="btn-social-pill grid h-7 w-7 place-items-center rounded-full text-[var(--muted)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                       >
-                        <Copy className="h-3 w-3" />
+                        <LinkSimple weight="duotone" className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   );
@@ -1563,12 +1590,12 @@ export function Workbench({
                   id="autoScanAllBtn"
                   disabled={autoScanMode !== null || redacting}
                   onClick={() => void handleAutoScanAll()}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-2.5 text-[11.5px] font-bold text-[var(--bg)] hover:opacity-90"
+                  className="btn-save-primary inline-flex h-9 items-center justify-center gap-1.5 rounded-[11px] px-2.5 text-[11.5px] font-bold"
                 >
                   {autoScanMode === "all" ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
                   ) : (
-                    <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                    <Sparkle weight="duotone" className="h-4 w-4 shrink-0" />
                   )}
                   <span className="truncate">{autoScanMode === "all" ? "Memindai…" : "Pindai Otomatis"}</span>
                 </button>
@@ -1578,12 +1605,12 @@ export function Workbench({
                   disabled={autoScanMode !== null || redacting}
                   onClick={() => void onAutoCropStraighten(false)}
                   title="Deteksi tepi dokumen/kartu, potong margin & luruskan miring otomatis"
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                  className="btn-action-tile inline-flex h-9 items-center justify-center gap-1.5 rounded-[11px] px-2.5 text-[11.5px] font-bold"
                 >
                   {redacting ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
                   ) : (
-                    <Crop className="h-3.5 w-3.5 shrink-0" />
+                    <PhCrop weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
                   )}
                   <span className="truncate">Crop &amp; Luruskan</span>
                 </button>
@@ -2003,9 +2030,9 @@ export function Workbench({
                 id="applyRedactBtn"
                 disabled={(redactBoxes.length === 0 && (!wmEnabled || !wmText.trim())) || redacting || autoScanMode !== null}
                 onClick={() => void handleCommitRedactions()}
-                className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 text-xs font-bold text-white hover:opacity-92"
+                className="btn-brand-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[13px] px-4 text-[12.5px] font-extrabold"
               >
-                <EyeOff className="h-3.5 w-3.5" />
+                <EyeSlash weight="duotone" className="h-[17px] w-[17px] shrink-0" />
                 {redacting
                   ? "Memproses…"
                   : redactBoxes.length > 0 && wmEnabled

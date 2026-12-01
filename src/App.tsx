@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Toaster, toast } from "sonner";
 import { HomeView } from "./components/HomeView";
 import { Workbench } from "./components/Workbench";
 import { scanMediaBlob } from "./engine/brands";
@@ -91,8 +92,6 @@ export function App() {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyThumbs, setHistoryThumbs] = useState<Record<number, string>>({});
   const [localStats, setLocalStats] = useState<LocalPrivacyStats>(() => readLocalStats());
-  const [toastMsg, setToastMsg] = useState<string>("");
-  const toastTimer = useRef<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -106,9 +105,10 @@ export function App() {
     typeof HTMLInputElement !== "undefined" && "webkitdirectory" in document.createElement("input");
 
   const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
-    if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToastMsg(""), 2800);
+    const clean = msg.replace(/\s*✓$/, "");
+    if (/^gagal/i.test(clean)) toast.error(clean);
+    else if (msg.includes("✓")) toast.success(clean);
+    else toast(clean);
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -1436,17 +1436,20 @@ export function App() {
         }}
       />
 
-      {/* Accessible Bottom Toast */}
-      {toastMsg && (
-        <div
-          id="toast"
-          role="status"
-          aria-live="polite"
-          className="motion-toast pointer-events-none fixed bottom-[calc(20px+env(safe-area-inset-bottom))] left-1/2 z-50 max-w-[92vw] -translate-x-1/2 rounded-full bg-[var(--ink)] px-4 py-2 text-center text-[13px] font-bold text-[var(--bg)] shadow-lg"
-        >
-          {toastMsg}
-        </div>
-      )}
+      {/* Apple-style Spring Toast Stack (Sonner) */}
+      <Toaster
+        position="bottom-center"
+        theme={dark ? "dark" : "light"}
+        richColors
+        toastOptions={{
+          style: {
+            borderRadius: "16px",
+            fontFamily: "inherit",
+            fontSize: "13px",
+            fontWeight: 700,
+          },
+        }}
+      />
     </>
   );
 }

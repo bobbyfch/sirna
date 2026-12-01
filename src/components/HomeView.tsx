@@ -1,9 +1,7 @@
 import { useState, type DragEvent } from "react";
 import {
   Check,
-  Copy,
   Download,
-  EyeOff,
   FileAudio,
   FileSpreadsheet,
   FileText,
@@ -15,12 +13,17 @@ import {
   QrCode,
   ScanFace,
   ScanText,
-  Sparkles,
   Sun,
   Trash2,
-  Type,
   UploadCloud,
 } from "lucide-react";
+import {
+  CopySimple,
+  EyeSlash,
+  FilePdf,
+  Sparkle,
+  TextAa,
+} from "@phosphor-icons/react";
 import type { HistoryEntry } from "../history";
 import { formatBytes } from "../engine/media";
 import type { LocalPrivacyStats } from "../engine/stats";
@@ -67,7 +70,7 @@ const SAMPLES = [
 const HOME_MODES: Array<{
   id: HomeMode;
   label: string;
-  icon: typeof Sparkles;
+  icon: typeof Sparkle;
   title: string;
   subtitle: string;
   formats: string;
@@ -76,7 +79,7 @@ const HOME_MODES: Array<{
   {
     id: "all",
     label: "Bersihkan",
-    icon: Sparkles,
+    icon: Sparkle,
     title: "Taruh berkas di sini",
     subtitle: "Hapus label AI, C2PA, GPS, metadata & kompres otomatis (SSCASN, WA, Kerja)",
     formats: "JPG · PNG · WebP · HEIC · MP4 · PDF · DOCX · MP3/WAV/M4A",
@@ -85,7 +88,7 @@ const HOME_MODES: Array<{
   {
     id: "redact",
     label: "Sensor",
-    icon: EyeOff,
+    icon: EyeSlash,
     title: "Sensor e-KTP, bukti transfer & wajah",
     subtitle: "Auto-crop & luruskan dokumen, deteksi wajah/QR/NIK otomatis + watermark verifikasi",
     formats: "JPG · PNG · WebP · HEIC · Bisa ekspor ke PDF bersih",
@@ -94,7 +97,7 @@ const HOME_MODES: Array<{
   {
     id: "docs",
     label: "Dokumen & Audio",
-    icon: FileText,
+    icon: FilePdf,
     title: "Bersihkan, gabung & watermark PDF",
     subtitle: "Hapus penulis/anotasi PDF & Office, gabung berkas lamaran jadi 1 PDF, atau samarkan suara",
     formats: "PDF · DOCX · XLSX · PPTX · MP3 · WAV · M4A",
@@ -103,7 +106,7 @@ const HOME_MODES: Array<{
   {
     id: "text",
     label: "Teks & Link",
-    icon: Type,
+    icon: TextAa,
     title: "Bersihkan teks AI & link pelacak",
     subtitle: "Hapus karakter tak terlihat, sensor NIK/HP/plat & buang parameter pelacak IG/TikTok/YT/Shopee",
     formats: "100% lokal di browser · 0 KB diunggah",
@@ -333,7 +336,7 @@ export function HomeView({
                         : "text-[var(--muted)] hover:text-[var(--ink)]"
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <Icon weight="duotone" className="h-4 w-4 shrink-0" />
                     <span className="truncate">{m.label}</span>
                   </button>
                 );
@@ -431,9 +434,9 @@ export function HomeView({
                             : "Tidak ditemukan NIK, HP, email, atau token sensitif.",
                         );
                       }}
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-[12.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      className="btn-action-tile inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-4 text-[12.5px] font-bold"
                     >
-                      <EyeOff className="h-3.5 w-3.5" />
+                      <EyeSlash weight="duotone" className="h-4 w-4 text-[var(--brand)]" />
                       <span>Sensor NIK / HP</span>
                     </button>
                     <button
@@ -441,9 +444,9 @@ export function HomeView({
                       id="cleanTextBtn"
                       disabled={!rawText}
                       onClick={() => void handleCleanAndCopyText()}
-                      className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full bg-[var(--ink)] px-5 text-[13px] font-bold text-[var(--bg)] hover:opacity-88"
+                      className="btn-save-primary inline-flex min-h-[42px] items-center gap-1.5 rounded-full px-5 text-[13px] font-extrabold"
                     >
-                      {copiedText ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      {copiedText ? <Check className="h-4 w-4" /> : <CopySimple weight="duotone" className="h-4 w-4" />}
                       <span>{copiedText ? "Disalin ✓" : "Bersihkan & Salin"}</span>
                     </button>
                   </div>
@@ -473,9 +476,9 @@ export function HomeView({
               >
                 <div className="grid h-12 w-12 place-items-center rounded-[14px] bg-gradient-to-br from-[#F45E43] via-[#E8452C] to-[#C8311B] text-white shadow-[0_12px_26px_-12px_rgba(232,69,44,0.55)]">
                   {homeMode === "redact" ? (
-                    <EyeOff className="h-6 w-6" />
+                    <EyeSlash weight="duotone" className="h-6 w-6" />
                   ) : homeMode === "docs" ? (
-                    <FileAudio className="h-6 w-6" />
+                    <FilePdf weight="duotone" className="h-6 w-6" />
                   ) : (
                     <UploadCloud className="h-6 w-6" />
                   )}
@@ -496,7 +499,7 @@ export function HomeView({
                     type="button"
                     id="pickLabel"
                     onClick={onPickFiles}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--ink)] px-5 text-[13.5px] font-bold text-[var(--bg)] transition-opacity hover:opacity-88"
+                    className="btn-save-primary inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-[13.5px] font-extrabold"
                   >
                     <ImageIcon className="h-4 w-4" />
                     <span>{activeCfg.cta}</span>
@@ -506,7 +509,7 @@ export function HomeView({
                       type="button"
                       id="videoPickBtn"
                       onClick={onPickVideo}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-[13px] font-bold text-[var(--ink)]"
+                      className="btn-action-tile inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[13px] font-bold"
                     >
                       <Film className="h-4 w-4" />
                       <span>Video</span>
