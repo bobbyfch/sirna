@@ -661,15 +661,15 @@ export function Workbench({
                 </button>
               </div>
             ) : selected.kind === "pdf" || selected.kind === "office" ? (
-              <div className="w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 text-center shadow-lg">
-                <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
+              <div className="my-auto w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 text-center shadow-lg">
+                <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
                   {selected.kind === "pdf" ? (
-                    <FileText className="h-7 w-7" />
+                    <FilePdf weight="duotone" className="h-6 w-6" />
                   ) : (
-                    <FileSpreadsheet className="h-7 w-7" />
+                    <FileSpreadsheet className="h-6 w-6" />
                   )}
                 </div>
-                <p className="mt-3 truncate text-sm font-extrabold">{selected.file.name}</p>
+                <p className="mt-2 truncate text-sm font-extrabold">{selected.file.name}</p>
                 {selected.docMeta?.pageCount && (
                   <p className="mt-1 text-xs font-semibold text-[var(--muted)]">
                     {selected.docMeta.pageCount} halaman · {formatBytes(curVersion?.blob.size ?? selected.file.size)}
@@ -1053,7 +1053,7 @@ export function Workbench({
         {/* Right Zero-Scroll Precision Inspector */}
         <aside
           aria-label="Inspektor dan aksi"
-          className="flex flex-col gap-3.5 border-t lg:border-t-0 lg:border-l border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 pb-[calc(24px+env(safe-area-inset-bottom))] lg:h-full lg:overflow-y-auto min-w-0 text-[12.5px]"
+          className="flex flex-col gap-3.5 [&>*]:shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 pb-[calc(24px+env(safe-area-inset-bottom))] lg:h-full lg:overflow-y-auto min-w-0 text-[12.5px]"
         >
           {/* Status Row */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1151,7 +1151,7 @@ export function Workbench({
                 id="primaryBtn"
                 disabled={isWorking}
                 onClick={settingsOutdated ? onApplyChanges : onDownload}
-                className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] px-4 text-[13.5px] font-extrabold tracking-[-0.01em] ${
+                className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] px-4 text-[13.5px] font-bold ${
                   settingsOutdated ? "btn-brand-primary" : "btn-save-primary"
                 }`}
               >
@@ -1168,8 +1168,8 @@ export function Workbench({
                 )}
               </button>
 
-              {!settingsOutdated && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {!settingsOutdated && (canNativeShare || canCopy || selected.kind === "image") && (
+                <div className="flex items-center gap-1.5">
                   {canNativeShare && downloadableCount === 1 && (
                     <button
                       type="button"
@@ -1177,7 +1177,7 @@ export function Workbench({
                       onClick={onShareFile}
                       title="Bagikan file bersih langsung ke WhatsApp, IG, X, atau AirDrop"
                       aria-label="Bagikan file bersih"
-                      className="btn-action-tile inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
+                      className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
                     >
                       <ShareNetwork weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
                       <span>Bagikan</span>
@@ -1190,7 +1190,7 @@ export function Workbench({
                       onClick={onCopyResult}
                       title="Salin gambar bersih (⌘C)"
                       aria-label="Salin gambar bersih ke clipboard"
-                      className="btn-action-tile inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
+                      className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
                     >
                       <CopySimple weight="duotone" className="h-4 w-4 shrink-0 text-[var(--ink)]" />
                       <span>Salin</span>
@@ -1203,9 +1203,7 @@ export function Workbench({
                       disabled={isWorking}
                       onClick={() => void onExportImageAsPdf()}
                       title="Ekspor gambar bersih/bersensor ini langsung jadi PDF tanpa metadata"
-                      className={`btn-action-tile inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold ${
-                        !canNativeShare && !canCopy ? "col-span-2 sm:col-span-3" : ""
-                      }`}
+                      className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
                     >
                       <FilePdf weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
                       <span>Jadi PDF</span>
@@ -1346,8 +1344,8 @@ export function Workbench({
             </p>
           )}
 
-          {/* Real Generator Brand Logos (Removed or Detected) */}
-          {!isOriginal && removedLabels.length > 0 && (
+          {/* Real Generator Brand Logos (Removed or Detected — Clean mode) */}
+          {activeTool === "clean" && !isOriginal && removedLabels.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-semibold text-[var(--muted)]">Dihapus</span>
               {removedLabels.slice(0, 4).map(lbl => (
@@ -1356,7 +1354,7 @@ export function Workbench({
             </div>
           )}
 
-          {isOriginal && origScan && origScan.found.length > 0 && (
+          {activeTool === "clean" && isOriginal && origScan && origScan.found.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-semibold text-[var(--muted)]">Terdeteksi</span>
               {origScan.found.slice(0, 3).map(lbl => (
@@ -1365,8 +1363,8 @@ export function Workbench({
             </div>
           )}
 
-          {/* Prompt AI Extractor (1-Click Copy) */}
-          {promptText && (
+          {/* Prompt AI Extractor (1-Click Copy — Clean mode) */}
+          {activeTool === "clean" && promptText && (
             <div id="promptCard" className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-2.5">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">

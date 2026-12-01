@@ -105,9 +105,10 @@ export function App() {
     typeof HTMLInputElement !== "undefined" && "webkitdirectory" in document.createElement("input");
 
   const showToast = useCallback((msg: string) => {
-    const clean = msg.replace(/\s*✓$/, "");
+    const isSuccess = msg.includes("✓");
+    const clean = msg.replace(/\s*✓\s*/g, " ").replace(/\s+/g, " ").trim();
     if (/^gagal/i.test(clean)) toast.error(clean);
-    else if (msg.includes("✓")) toast.success(clean);
+    else if (isSuccess) toast.success(clean);
     else toast(clean);
   }, []);
 
@@ -1438,7 +1439,8 @@ export function App() {
 
       {/* Apple-style Spring Toast Stack (Sonner) */}
       <Toaster
-        position="bottom-center"
+        position="top-center"
+        offset={62}
         theme={dark ? "dark" : "light"}
         richColors
         toastOptions={{

@@ -485,10 +485,13 @@ export function HomeView({
                 </div>
                 <h2 className="mt-3.5 text-[20px] font-bold tracking-[-0.03em]">{activeCfg.title}</h2>
                 <p className="mt-1 text-[13.5px] text-[var(--muted)]">
-                  {activeCfg.subtitle} · tempel{" "}
-                  <kbd className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
-                    ⌘V
-                  </kbd>
+                  {activeCfg.subtitle}{" "}
+                  <span className="whitespace-nowrap">
+                    · tempel{" "}
+                    <kbd className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
+                      ⌘V
+                    </kbd>
+                  </span>
                 </p>
 
                 <div
