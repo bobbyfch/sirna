@@ -63,7 +63,7 @@ import {
   type RedactTemplateId,
 } from "../engine/redact";
 import { detectOriginSummary } from "../engine/brands";
-import { redactSensitiveText } from "../engine/textclean";
+import { inspectUrlSafety, redactSensitiveText } from "../engine/textclean";
 import { integrityOf } from "../inspection";
 import { LangToggle, useI18n } from "../i18n";
 import { BrandChip, BrandLogoMark, OriginCard } from "./BrandChip";
@@ -182,12 +182,14 @@ export function Workbench({
   const [autoScanMode, setAutoScanMode] = useState<"all" | "face" | "qr" | "ocr" | "ocr-copy" | RedactTemplateId | null>(null);
   const [sensorTab, setSensorTab] = useState<"redact" | "scan" | "bg">("redact");
   const [ocrCopiedText, setOcrCopiedText] = useState<string>("");
+  const [qrPayloads, setQrPayloads] = useState<string[]>([]);
   const [pdfTab, setPdfTab] = useState<"watermark" | "sign" | "pages">("watermark");
   const [pdfPageSpec, setPdfPageSpec] = useState<string>("1");
   const [sigPageTarget, setSigPageTarget] = useState<"last" | "first">("last");
   const [sigCorner, setSigCorner] = useState<"bottom-right" | "bottom-center" | "bottom-left">("bottom-right");
 
   const mergeablePdfCount = items.filter(it => it.kind === "pdf" || it.kind === "image").length;
+  const batchImageCount = items.filter(it => it.kind === "image").length;
 
   const canNativeShare = canShareFilesNatively();
 
@@ -198,6 +200,7 @@ export function Workbench({
     setWmEnabled(false);
     setSensorTab("redact");
     setOcrCopiedText("");
+    setQrPayloads([]);
     setComparing(false);
     setZoomed(false);
   }, [selected.id]);
@@ -328,16 +331,40 @@ export function Workbench({
     setAutoScanMode("qr");
     try {
       const srcBlob = curVersion ? curVersion.blob : selected.file;
-      const { detectQrCodesUniversal } = await import("../engine/autodetect");
-      const boxes = await detectQrCodesUniversal(srcBlob, redactStyle, redactEmoji);
+      const { detectQrCodesUniversal, decodeQrPayloadsUniversal } = await import("../engine/autodetect");
+      const [boxes, decoded] = await Promise.all([
+        detectQrCodesUniversal(srcBlob, redactStyle, redactEmoji),
+        decodeQrPayloadsUniversal(srcBlob).catch(() => [] as string[]),
+      ]);
+      if (decoded.length > 0) setQrPayloads(decoded);
       if (boxes.length === 0) {
-        onToast("Tidak ditemukan QR code pada gambar ini.");
+        onToast(t("Tidak ditemukan QR code pada gambar ini.", "No QR code found in this image."));
       } else {
         setRedactBoxes(prev => [...prev, ...boxes]);
-        onToast(`${boxes.length} QR code ditandai untuk disensor ✓`);
+        onToast(t(`${boxes.length} QR code ditandai untuk disensor ✓`, `${boxes.length} QR code(s) marked for redaction ✓`));
       }
     } catch {
-      onToast("Gagal memindai QR code.");
+      onToast(t("Gagal memeriksa QR code.", "Failed to scan QR code."));
+    } finally {
+      setAutoScanMode(null);
+    }
+  };
+
+  const handleDecodeQr = async () => {
+    if (selected.kind !== "image") return;
+    setAutoScanMode("qr");
+    try {
+      const srcBlob = curVersion ? curVersion.blob : selected.file;
+      const { decodeQrPayloadsUniversal } = await import("../engine/autodetect");
+      const decoded = await decodeQrPayloadsUniversal(srcBlob);
+      setQrPayloads(decoded);
+      if (decoded.length === 0) {
+        onToast(t("Tidak ada QR code yang terbaca di gambar ini.", "No readable QR code found."));
+      } else {
+        onToast(t(`${decoded.length} isi QR code berhasil dibaca secara offline ✓`, `Decoded ${decoded.length} QR payload(s) offline ✓`));
+      }
+    } catch {
+      onToast(t("Gagal membaca isi QR code.", "Failed to decode QR code."));
     } finally {
       setAutoScanMode(null);
     }
@@ -1259,12 +1286,41 @@ export function Workbench({
                   id="mergePdfBtn"
                   disabled={isWorking}
                   onClick={() => void onMergeQueueToPdf()}
-                  title="Gabungkan semua PDF & gambar di antrean jadi 1 file PDF bersih (0 metadata)"
+                  title={t("Gabungkan semua PDF & gambar di antrean jadi 1 file PDF bersih (0 metadata)", "Merge all queued PDFs & images into 1 clean PDF")}
                   className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[var(--brand)]/35 bg-[var(--brand-soft)] px-3 text-[11.5px] font-extrabold text-[var(--brand)] hover:opacity-92"
                 >
                   <Files weight="duotone" className="h-4 w-4 shrink-0" />
-                  <span>Gabung {mergeablePdfCount} file jadi 1 PDF Bersih</span>
+                  <span>
+                    {t(`Gabung ${mergeablePdfCount} file jadi 1 PDF`, `Merge ${mergeablePdfCount} files into 1 PDF`)}
+                  </span>
                 </button>
+              )}
+
+              {!settingsOutdated && batchImageCount >= 2 && (
+                <div id="batchCompressRow" className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isWorking}
+                    onClick={() => {
+                      onUpdateOptions({ targetSizeKB: 200, format: "image/jpeg" });
+                      onToast(t("Target batch < 200 KB (CPNS) dipilih. Klik Terapkan perubahan ✓", "Batch < 200 KB selected. Click Apply changes ✓"));
+                    }}
+                    className="btn-action-tile inline-flex h-8 items-center justify-center rounded-xl px-2 text-[11px] font-bold"
+                  >
+                    {t(`Batch < 200 KB (${batchImageCount})`, `Batch < 200 KB (${batchImageCount})`)}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isWorking}
+                    onClick={() => {
+                      onUpdateOptions({ targetSizeKB: 500, format: "image/webp" });
+                      onToast(t("Target batch < 500 KB (WA) dipilih. Klik Terapkan perubahan ✓", "Batch < 500 KB selected. Click Apply changes ✓"));
+                    }}
+                    className="btn-action-tile inline-flex h-8 items-center justify-center rounded-xl px-2 text-[11px] font-bold"
+                  >
+                    {t(`Batch < 500 KB (${batchImageCount})`, `Batch < 500 KB (${batchImageCount})`)}
+                  </button>
+                </div>
               )}
 
               {settingsOutdated && (
@@ -2079,24 +2135,95 @@ export function Workbench({
                       </button>
                     </div>
 
-                    <button
-                      type="button"
-                      id="ocrCopyTextBtn"
-                      disabled={autoScanMode !== null || redacting}
-                      onClick={() => void handleCopyOcrText()}
-                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11.5px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                    >
-                      {autoScanMode === "ocr-copy" ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5 shrink-0" />
-                      )}
-                      <span>
-                        {autoScanMode === "ocr-copy"
-                          ? t("Membaca teks lokal…", "Reading text locally…")
-                          : t("Salin Teks dari Gambar (OCR)", "Extract Text from Image (OCR)")}
-                      </span>
-                    </button>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        id="ocrCopyTextBtn"
+                        disabled={autoScanMode !== null || redacting}
+                        onClick={() => void handleCopyOcrText()}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      >
+                        {autoScanMode === "ocr-copy" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                        <span className="truncate">
+                          {autoScanMode === "ocr-copy" ? t("Membaca…", "Reading…") : t("Ambil Teks (OCR)", "Extract Text")}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        id="decodeQrBtn"
+                        disabled={autoScanMode !== null || redacting}
+                        onClick={() => void handleDecodeQr()}
+                        title={t("Baca isi link QR code & cek phishing secara offline sebelum di-scan HP", "Read QR code link & check phishing offline before scanning")}
+                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-2 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                      >
+                        {autoScanMode === "qr" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                        ) : (
+                          <QrCode className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
+                        )}
+                        <span className="truncate">{t("Cek Isi QR", "Inspect QR")}</span>
+                      </button>
+                    </div>
+
+                    {qrPayloads.length > 0 && (
+                      <div id="qrDecodedBox" className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2.5 flex flex-col gap-2">
+                        <span className="text-[10.5px] font-bold text-[var(--muted)]">
+                          {t("Isi QR Code (cek offline)", "QR Code Content (offline check)")}
+                        </span>
+                        {qrPayloads.map((qrText, idx) => {
+                          const safety = inspectUrlSafety(qrText);
+                          return (
+                            <div key={idx} className="rounded-md border border-[var(--line)] bg-[var(--bg)] p-2 flex flex-col gap-1.5">
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span
+                                  className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    safety.urlsFound === 0
+                                      ? "bg-[var(--subtle)] text-[var(--muted)]"
+                                      : safety.level === "danger"
+                                        ? "bg-[var(--danger-soft)] text-[var(--danger)]"
+                                        : safety.level === "warn"
+                                          ? "bg-[var(--warn-soft)] text-[var(--warn)]"
+                                          : "bg-[var(--clean-soft)] text-[var(--clean)]"
+                                  }`}
+                                >
+                                  {safety.urlsFound === 0
+                                    ? t("Teks / QRIS", "Text / Data")
+                                    : safety.level === "danger"
+                                      ? t("Waspada Phishing / .APK", "Phishing / .APK Risk")
+                                      : safety.level === "warn"
+                                        ? t("Hati-hati", "Caution")
+                                        : t("Link Aman (HTTPS)", "Safe Link (HTTPS)")}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      await navigator.clipboard.writeText(qrText);
+                                      onToast(t("Isi QR disalin ✓", "QR content copied ✓"));
+                                    } catch {
+                                      onToast(t("Gagal menyalin.", "Failed to copy."));
+                                    }
+                                  }}
+                                  className="h-6 rounded-md bg-[var(--ink)] px-2 text-[10px] font-bold text-[var(--bg)]"
+                                >
+                                  {t("Salin", "Copy")}
+                                </button>
+                              </div>
+                              <p className="telemetry-mono break-all text-[10.5px] leading-snug text-[var(--ink)]">{qrText}</p>
+                              {(isEn ? safety.reasonsEn : safety.reasonsId).length > 0 && (
+                                <p className="text-[10.5px] font-semibold text-[var(--danger)]">
+                                  {(isEn ? safety.reasonsEn : safety.reasonsId).join(" · ")}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {ocrCopiedText && (
                       <div id="ocrPreviewBox" className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2 flex flex-col gap-1.5">

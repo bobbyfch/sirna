@@ -307,6 +307,43 @@ export async function detectQrCodesUniversal(
   }
 }
 
+/** 3b. Decode QR code text/URL safely offline (without scanning with phone camera). */
+export async function decodeQrPayloadsUniversal(blob: Blob): Promise<string[]> {
+  const bmp = await createImageBitmap(blob);
+  try {
+    if (typeof window !== "undefined" && "BarcodeDetector" in window) {
+      try {
+        const Ctor = (window as unknown as { BarcodeDetector: new () => NativeBarcodeDetector }).BarcodeDetector;
+        const det = new Ctor();
+        const codes = await det.detect(bmp);
+        const vals = codes
+          .map(c => (c as { rawValue?: string }).rawValue?.trim() ?? "")
+          .filter(Boolean);
+        if (vals.length > 0) return [...new Set(vals)];
+      } catch {
+        /* fallback to jsQR */
+      }
+    }
+
+    const mod = await import("jsqr");
+    const jsQR = mod.default;
+    const scale = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+    const sw = Math.max(1, Math.round(bmp.width * scale));
+    const sh = Math.max(1, Math.round(bmp.height * scale));
+    const cv = document.createElement("canvas");
+    cv.width = sw;
+    cv.height = sh;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return [];
+    ctx.drawImage(bmp, 0, 0, sw, sh);
+    const imgData = ctx.getImageData(0, 0, sw, sh);
+    const hit = jsQR(imgData.data, sw, sh, { inversionAttempts: "attemptBoth" });
+    return hit?.data?.trim() ? [hit.data.trim()] : [];
+  } finally {
+    bmp.close();
+  }
+}
+
 /** 4. Auto-Sensor Sensitive Text (NIK, Phone, Email, Card, Plate) via self-hosted lazy Tesseract.js OCR. */
 export async function detectSensitiveTextOcr(
   blob: Blob,

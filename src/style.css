@@ -244,10 +244,6 @@ html.dark .btn-save-primary {
   from { opacity: 0; transform: scale(0.985); }
   to { opacity: 1; transform: scale(1); }
 }
-@keyframes toastIn {
-  from { opacity: 0; transform: translate(-50%, 10px) scale(0.96); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
-}
 @keyframes disclosureIn {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -259,7 +255,6 @@ html.dark .btn-save-primary {
 
 .motion-view { animation: viewEnter 260ms var(--ease-spring) both; }
 .motion-media { animation: mediaReveal 300ms var(--ease-spring) both; }
-.motion-toast { animation: toastIn 220ms var(--ease-spring) both; }
 
 .scan-beam-bar {
   position: absolute;
@@ -286,7 +281,7 @@ html.dark .btn-save-primary {
 .erase-btn.primary { background: var(--ink); color: var(--bg); border-color: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
-  body, button, .scan-beam-bar, .local-pulse, .motion-view, .motion-media, .motion-toast, details[open] > *:not(summary) {
+  body, button, .scan-beam-bar, .local-pulse, .motion-view, .motion-media, details[open] > *:not(summary) {
     animation: none !important;
     transition: none !important;
   }
