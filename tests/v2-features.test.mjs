@@ -31,6 +31,7 @@ const compile = spawnSync(
     'src/engine/heic.ts',
     'src/engine/media.ts',
     'src/engine/receipt.ts',
+    'src/engine/nudenet.ts',
     '--ignoreConfig',
     '--module', 'esnext',
     '--moduleResolution', 'bundler',
@@ -67,6 +68,7 @@ fixImports('engine/heic.js');
 const { buildPrivacyShareText } = await import(fixImports('engine/media.js'));
 const { computeShortSha256, buildReceiptData } = await import(fixImports('engine/receipt.js'));
 const { binarySearchQuality } = await import(fixImports('engine/cleaner.js'));
+const { decodeNudeNetOutput } = await import(fixImports('engine/nudenet.js'));
 
 function png(extra = []) {
   const raw = encodePng({ width: 1, height: 1, data: Buffer.from([1, 2, 3, 255]) });
@@ -626,6 +628,53 @@ test('estimateBodyZonesFromPose accurately tracks chest & genital across upright
   const upperZones = estimateBodyZonesFromPose([upperOnly]);
   assert.ok(upperZones.some(z => z.kind.startsWith('chest')));
   assert.equal(upperZones.some(z => z.kind === 'genital'), false);
+});
+
+test('decodeNudeNetOutput decodes exposed chest & genital boxes with NMS, un-letterboxing, and ignores non-target classes', () => {
+  const channels = 22;
+  const anchors = 4;
+  const data = new Float32Array(channels * anchors);
+
+  /* Anchor 0: FEMALE_BREAST_EXPOSED (class 3), score 0.85, center (100, 140), size (40, 36) in 320x320 padded space */
+  data[0 * anchors + 0] = 100;
+  data[1 * anchors + 0] = 140;
+  data[2 * anchors + 0] = 40;
+  data[3 * anchors + 0] = 36;
+  data[(4 + 3) * anchors + 0] = 0.85;
+
+  /* Anchor 1: Overlapping duplicate FEMALE_BREAST_EXPOSED (class 3), lower score 0.60 -> should be suppressed by NMS */
+  data[0 * anchors + 1] = 102;
+  data[1 * anchors + 1] = 141;
+  data[2 * anchors + 1] = 40;
+  data[3 * anchors + 1] = 36;
+  data[(4 + 3) * anchors + 1] = 0.60;
+
+  /* Anchor 2: FEMALE_GENITALIA_EXPOSED (class 4), score 0.78, center (120, 230), size (48, 44) */
+  data[0 * anchors + 2] = 120;
+  data[1 * anchors + 2] = 230;
+  data[2 * anchors + 2] = 48;
+  data[3 * anchors + 2] = 44;
+  data[(4 + 4) * anchors + 2] = 0.78;
+
+  /* Anchor 3: FACE_FEMALE (class 1), score 0.95 -> non-target class, must be ignored */
+  data[0 * anchors + 3] = 120;
+  data[1 * anchors + 3] = 60;
+  data[2 * anchors + 3] = 50;
+  data[3 * anchors + 3] = 50;
+  data[(4 + 1) * anchors + 3] = 0.95;
+
+  /* Original portrait image: 600x800 (maxSide = 800, scaleToOrig = 800/320 = 2.5) */
+  const dets = decodeNudeNetOutput(data, [1, channels, anchors], 600, 800, 320);
+  assert.equal(dets.length, 2, 'Should keep 1 breast + 1 genital after NMS & class filter');
+  const breast = dets.find(d => d.group === 'chest');
+  const genital = dets.find(d => d.group === 'genital');
+  assert.ok(breast && genital);
+  /* Breast center in orig px = (250, 350) -> normalized (0.417, 0.4375) */
+  assert.ok(Math.abs(breast.x + breast.w / 2 - 250 / 600) < 0.02);
+  assert.ok(Math.abs(breast.y + breast.h / 2 - 350 / 800) < 0.02);
+  /* Genital center in orig px = (300, 575) -> normalized (0.5, 0.71875) */
+  assert.ok(Math.abs(genital.x + genital.w / 2 - 0.5) < 0.02);
+  assert.ok(Math.abs(genital.y + genital.h / 2 - 575 / 800) < 0.02);
 });
 
 

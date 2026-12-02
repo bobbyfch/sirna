@@ -69,8 +69,6 @@ const ACCEPT_ALL =
   "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,.heic,.heif,.tif,.tiff,video/mp4,video/quicktime,video/webm,application/pdf,.pdf,audio/mpeg,audio/wav,audio/mp4,.mp3,.wav,.m4a,.docx,.xlsx,.pptx";
 const ACCEPT_IMAGES =
   "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,.heic,.heif,.tif,.tiff";
-const ACCEPT_DOCS_AUDIO =
-  "application/pdf,.pdf,.docx,.xlsx,.pptx,audio/mpeg,audio/wav,audio/mp4,.mp3,.wav,.m4a";
 
 export function App() {
   const [dark, setDark] = useState<boolean>(() =>
@@ -1350,8 +1348,7 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [activeTool, handleCopyResult, handleDownload, selected]);
 
-  const pickerAccept =
-    homeMode === "redact" ? ACCEPT_IMAGES : homeMode === "docs" ? ACCEPT_DOCS_AUDIO : ACCEPT_ALL;
+  const pickerAccept = homeMode === "redact" ? ACCEPT_IMAGES : ACCEPT_ALL;
 
   return (
     <I18nProvider>

@@ -22,15 +22,19 @@ test('Production build exposes only public static assets under 25 MiB', async ()
   assert.ok((await stat(new URL('assets/logo.svg', dir))).size > 100);
   assert.ok((await stat(new URL('assets/og-image.png', dir))).size > 1000);
   assert.ok((await stat(new URL('assets/manifest.webmanifest', dir))).size > 100);
-  assert.equal(names.includes('ort'), false, 'No WASM ORT runtime');
+  const nudenetStat = await stat(new URL('assets/ml/nudenet_320n.onnx', dir));
+  assert.ok(nudenetStat.size > 1_000_000 && nudenetStat.size < 25 * 1024 * 1024, 'NudeNet model under 25 MiB');
+  const ortWasmStat = await stat(new URL('assets/ml/ort/ort-wasm-simd-threaded.wasm', dir));
+  assert.ok(ortWasmStat.size > 1_000_000 && ortWasmStat.size < 25 * 1024 * 1024, 'ORT WASM under 25 MiB');
 });
 
-test('Sirna v2 remains 100% browser-local with zero AI model downloads or external CDNs', async () => {
+test('Sirna v2 remains 100% browser-local with zero external CDNs', async () => {
   const { out, js } = await allJs();
-  assert.doesNotMatch(out, /onnxruntime|huggingface\.co|cdn\.tailwindcss\.com|cdnjs\.cloudflare\.com/);
+  assert.doesNotMatch(out, /huggingface\.co|cdn\.tailwindcss\.com|cdnjs\.cloudflare\.com/);
   assert.ok(js.some(n => n.startsWith('watermark-')), 'Lazy watermark chunk preserved');
   assert.ok(js.some(n => n.startsWith('sample-')), 'Lazy sample chunk preserved');
   assert.ok(js.some(n => n.startsWith('jszip')), 'Lazy JSZip chunk preserved');
+  assert.ok(js.some(n => n.startsWith('nudenet-')), 'Lazy NudeNet chunk preserved');
   const html = await readFile(new URL('index.html', dir), 'utf8');
   assert.match(html, /<div id="root"><\/div>/);
   assert.match(html, /application\/ld\+json/);

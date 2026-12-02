@@ -44,6 +44,7 @@
     "jszip": "3.10.1",
     "lucide-react": "^1.85.0",
     "motion": "^14.14.0",
+    "onnxruntime-web": "^1.31.1",
     "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

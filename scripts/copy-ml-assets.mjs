@@ -30,4 +30,12 @@ for (const [srcRel, dstName] of tessMap) {
   const src = resolve(srcRel);
   if (existsSync(src)) copyFileSync(src, resolve(tessDir, dstName));
 }
+
+const ortDir = resolve("dist/assets/ml/ort");
+mkdirSync(ortDir, { recursive: true });
+for (const f of ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) {
+  const src = resolve("node_modules/onnxruntime-web/dist", f);
+  if (existsSync(src)) copyFileSync(src, resolve(ortDir, f));
+}
+
 console.log("Self-hosted ML WASM assets copied to dist/assets/ml/");

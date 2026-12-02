@@ -1,5 +1,4 @@
 import { useState, type DragEvent } from "react";
-import { motion } from "motion/react";
 import {
   Check,
   Download,
@@ -85,27 +84,27 @@ const HOME_MODES: Array<{
 }> = [
   {
     id: "all",
-    label: "Bersihkan",
-    labelEn: "Clean",
+    label: "Posting Sosmed",
+    labelEn: "Post to Social",
     icon: Sparkle,
-    title: "Pilih atau taruh file",
-    titleEn: "Drop or choose files",
-    subtitle: "Hapus EXIF, GPS, label AI, atau kecilkan ukuran foto.",
-    subtitleEn: "Strip EXIF, GPS, AI labels, or resize photos.",
-    formats: "JPG · PNG · WebP · HEIC · MP4 · PDF · DOCX · MP3/WAV/M4A",
-    formatsEn: "JPG · PNG · WebP · HEIC · MP4 · PDF · DOCX · MP3/WAV/M4A",
+    title: "Pilih atau taruh file apa saja",
+    titleEn: "Drop or choose any file",
+    subtitle: "Hapus GPS, EXIF, label AI, atau sensor wajah dan area sensitif sebelum diunggah.",
+    subtitleEn: "Strip GPS, EXIF, AI labels, or blur faces and sensitive areas before sharing.",
+    formats: "JPG · PNG · WebP · HEIC · MP4 · PDF · DOCX · Audio",
+    formatsEn: "JPG · PNG · WebP · HEIC · MP4 · PDF · DOCX · Audio",
     cta: "Pilih File",
     ctaEn: "Choose Files",
   },
   {
     id: "redact",
-    label: "Sensor & Scan",
-    labelEn: "Redact & Scan",
+    label: "Kirim KTP & Berkas",
+    labelEn: "Send ID & Receipts",
     icon: EyeSlash,
-    title: "Sensor foto atau scan dokumen",
-    titleEn: "Redact photos or scan documents",
-    subtitle: "Tutup wajah, NIK, QR, rapikan kertas, atau ganti latar pas foto.",
-    subtitleEn: "Hide faces, IDs, QR codes, clean paper scans, or swap portrait backgrounds.",
+    title: "Sensor KTP, bukti transfer, atau scan kertas",
+    titleEn: "Redact IDs, receipts, or scan paper",
+    subtitle: "Tutup NIK, rekening, QR, pasang watermark verifikasi, atau rapikan foto kertas.",
+    subtitleEn: "Hide IDs, account numbers, QR codes, add verification watermarks, or clean scans.",
     formats: "JPG · PNG · WebP · HEIC · Ekspor PDF",
     formatsEn: "JPG · PNG · WebP · HEIC · Export PDF",
     cta: "Pilih Foto",
@@ -113,27 +112,27 @@ const HOME_MODES: Array<{
   },
   {
     id: "docs",
-    label: "PDF & Audio",
-    labelEn: "PDF & Audio",
+    label: "Lamar Kerja / CPNS",
+    labelEn: "Job & Portal Prep",
     icon: FilePdf,
-    title: "Olah PDF, Office, atau audio",
-    titleEn: "Edit PDF, Office, or audio",
-    subtitle: "Hapus metadata, gabung, pisah, tanda tangan PDF, atau ubah suara.",
-    subtitleEn: "Strip metadata, merge, split, sign PDFs, or shift voice pitch.",
-    formats: "PDF · DOCX · XLSX · PPTX · MP3 · WAV · M4A",
-    formatsEn: "PDF · DOCX · XLSX · PPTX · MP3 · WAV · M4A",
-    cta: "Pilih File",
-    ctaEn: "Choose File",
+    title: "Siapkan berkas PDF, pas foto, atau audio",
+    titleEn: "Prepare PDFs, ID photos, or audio",
+    subtitle: "Gabung & tanda tangan PDF, kompres < 200 KB, pas foto merah/biru, atau samarkan suara.",
+    subtitleEn: "Merge & sign PDFs, compress < 200 KB, make ID photos, or disguise voice.",
+    formats: "PDF · DOCX · XLSX · PPTX · Foto · MP3/WAV/M4A",
+    formatsEn: "PDF · DOCX · XLSX · PPTX · Photos · MP3/WAV/M4A",
+    cta: "Pilih Berkas",
+    ctaEn: "Choose Files",
   },
   {
     id: "text",
-    label: "Teks & Link",
-    labelEn: "Text & Links",
+    label: "Cek Link & Teks",
+    labelEn: "Check Links & Text",
     icon: TextAa,
-    title: "Bersihkan teks dan cek link",
-    titleEn: "Clean text and check links",
-    subtitle: "Hapus pelacak URL, cek link mencurigakan, atau sensor NIK dan no HP.",
-    subtitleEn: "Strip URL trackers, check suspicious links, or mask private info.",
+    title: "Cek link mencurigakan & bersihkan teks",
+    titleEn: "Check suspicious links & clean text",
+    subtitle: "Deteksi link .APK/phishing offline, hapus pelacak URL, dan sensor NIK atau no HP.",
+    subtitleEn: "Flag .APK/phishing links offline, strip URL trackers, and mask private info.",
     formats: "Proses di browser · Tanpa upload",
     formatsEn: "Browser-only · No upload",
     cta: "Bersihkan & Salin",
@@ -397,13 +396,16 @@ export function HomeView({
             </div>
           )}
 
-          {/* Apple HIG Liquid Glass Segmented Tool Picker (WWDC 2026) */}
+          {/* Goal-First Quick Intent Pills (No Rigid 4-Tab Grid) */}
           <div className="mx-auto mt-6 max-w-[640px]">
+            <p className="mb-2 text-[11.5px] font-semibold text-[var(--muted)]">
+              {t("Mau ngapain hari ini?", "What do you want to do?")}
+            </p>
             <div
               id="homeModeRail"
               role="group"
-              aria-label={t("Pilih alat privasi", "Choose privacy tool")}
-              className="grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-[18px] glass-pill p-1"
+              aria-label={t("Pilih tujuan cepat", "Choose quick goal")}
+              className="flex flex-wrap items-center justify-center gap-1.5"
             >
               {HOME_MODES.map(m => {
                 const Icon = m.icon;
@@ -415,27 +417,21 @@ export function HomeView({
                     data-home-mode={m.id}
                     aria-pressed={active}
                     onClick={() => onChangeHomeMode(m.id)}
-                    className={`relative inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[13px] px-2.5 text-[12.5px] font-bold transition-colors ${
-                      active ? "text-[var(--brand)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
+                    className={`relative inline-flex h-9 items-center justify-center gap-1.5 rounded-full border px-3.5 text-[12px] font-bold transition-all ${
+                      active
+                        ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)] shadow-2xs"
+                        : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--brand)]/50 hover:text-[var(--ink)]"
                     }`}
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="homeModePill"
-                        transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                        className="glass-pill-active absolute inset-0 rounded-[13px]"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <Icon weight="duotone" className="relative z-10 h-4 w-4 shrink-0" />
-                    <span className="relative z-10 truncate">{isEn ? m.labelEn : m.label}</span>
+                    <Icon weight="duotone" className="h-3.5 w-3.5 shrink-0" />
+                    <span>{isEn ? m.labelEn : m.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Contextual Single Stage Card */}
+          {/* Primary Universal Stage Card */}
           <div className="mx-auto mt-3.5 max-w-[640px] rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_20px_50px_-36px_rgba(11,11,13,0.18)]">
             {homeMode === "text" ? (
               <div id="textCleanerStage" className="flex flex-col gap-3 rounded-[16px] bg-[var(--bg)] p-4 sm:p-5 text-left">

@@ -331,8 +331,8 @@ export function Workbench({
     setAutoScanMode("body");
     try {
       const srcBlob = curVersion ? curVersion.blob : selected.file;
-      const { detectSensitiveBodyUniversal } = await import("../engine/autodetect");
-      const { boxes, chestCount, genitalCount } = await detectSensitiveBodyUniversal(
+      const { detectExposedBodyNudeNet } = await import("../engine/nudenet");
+      const { boxes, chestCount, genitalCount } = await detectExposedBodyNudeNet(
         srcBlob,
         redactStyle,
         redactEmoji,
@@ -341,28 +341,28 @@ export function Workbench({
       if (boxes.length === 0) {
         onToast(
           t(
-            "Area tubuh tidak terdeteksi otomatis. Seret langsung di foto untuk menutup manual.",
-            "Body area not detected automatically. Drag directly on the photo to redact manually.",
+            "Tidak ada puting atau genital terbuka terdeteksi. Seret langsung di foto jika perlu tutup manual.",
+            "No exposed chest or intimate area detected. Drag directly on the photo to redact manually.",
           ),
         );
       } else {
         setRedactBoxes(prev => [...prev, ...boxes]);
         setSelectedBoxId(boxes[0]?.id ?? null);
         const parts: string[] = [];
-        if (chestCount > 0) parts.push(t("dada/puting", "chest"));
-        if (genitalCount > 0) parts.push(t("area intim", "intimate area"));
+        if (chestCount > 0) parts.push(t(`${chestCount} puting/dada`, `${chestCount} chest`));
+        if (genitalCount > 0) parts.push(t(`${genitalCount} genital`, `${genitalCount} genital`));
         onToast(
           t(
-            `${boxes.length} area (${parts.join(" & ")}) ditandai · geser kotak jika perlu pas ✓`,
-            `${boxes.length} area(s) (${parts.join(" & ")}) marked · adjust box if needed ✓`,
+            `${parts.join(" & ")} terdeteksi otomatis · geser kotak jika perlu pas ✓`,
+            `${parts.join(" & ")} detected automatically · adjust box if needed ✓`,
           ),
         );
       }
     } catch {
       onToast(
         t(
-          "Deteksi area sensitif gagal, seret manual di atas foto.",
-          "Sensitive area detection failed, drag manually on the photo.",
+          "Deteksi visual gagal dimuat, seret manual di atas foto.",
+          "Visual detector failed to load, drag manually on the photo.",
         ),
       );
     } finally {
