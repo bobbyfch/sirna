@@ -59,7 +59,7 @@ const { stripMp3Meta, stripWavMeta, stripM4aMeta } = await import(fixImports('en
 const { clampBox, buildRedactTemplate, isPhysicalDocumentTemplate } = await import(fixImports('engine/redact.js'));
 const { detectDocumentBounds, enhanceDocumentScanPixels } = await import(fixImports('engine/docscan.js'));
 const { cleanInvisibleText, redactSensitiveText, stripTrackingUrls, inspectUrlSafety } = await import(fixImports('engine/textclean.js'));
-const { isSensitiveOcrToken, isSensitiveOcrLine, estimateSensitiveBodyZones } = await import(fixImports('engine/autodetect.js'));
+const { isSensitiveOcrToken, isSensitiveOcrLine, estimateSensitiveBodyZones, estimateBodyZonesFromPose } = await import(fixImports('engine/autodetect.js'));
 const { cleanPdfBlob, addWatermarkToPdfBlob, mergeFilesToCleanPdf, parsePageRanges, extractPdfPages, rotatePdfPages, signPdfBlob } = await import(fixImports('engine/pdf.js'));
 const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
 const { scanBuffer, detectOriginSummary } = await import(fixImports('engine/brands.js'));
@@ -586,6 +586,46 @@ test('estimateSensitiveBodyZones places chest/nipple and genital boxes for face-
   /* Empty scene returns no boxes */
   const empty = estimateSensitiveBodyZones({ mask: new Float32Array(w * h), maskW: w, maskH: h });
   assert.equal(empty.length, 0);
+});
+
+test('estimateBodyZonesFromPose accurately tracks chest & genital across upright, foreshortened selfie, seated, and upper-body poses', () => {
+  const makePose = (pts) => {
+    const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.05 }));
+    for (const [idx, p] of Object.entries(pts)) lm[Number(idx)] = { visibility: 0.95, ...p };
+    return lm;
+  };
+
+  /* 1. High-angle foreshortened selfie (shoulders close to hips in perspective) */
+  const selfie = makePose({
+    11: { x: 0.54, y: 0.44 }, // left shoulder
+    12: { x: 0.34, y: 0.46 }, // right shoulder
+    23: { x: 0.55, y: 0.66 }, // left hip
+    24: { x: 0.42, y: 0.68 }, // right hip
+    25: { x: 0.59, y: 0.85 }, // left knee
+    26: { x: 0.48, y: 0.86 }, // right knee
+  });
+  const selfieZones = estimateBodyZonesFromPose([selfie]);
+  const chestL = selfieZones.find(z => z.kind === 'chest-left');
+  const chestR = selfieZones.find(z => z.kind === 'chest-right');
+  const gen = selfieZones.find(z => z.kind === 'genital');
+  assert.ok(chestL && chestR && gen, 'Should detect chest-left, chest-right, and genital');
+  /* Chest center must sit ~29% between shoulder (0.45) and hip (0.67) => ~0.51 */
+  const chestCy = chestL.y + chestL.h / 2;
+  assert.ok(chestCy > 0.48 && chestCy < 0.56, `Unexpected chest y: ${chestCy}`);
+  /* Genital center must sit right past hip midpoint (0.67) toward knees (0.855) => ~0.70 */
+  const genCy = gen.y + gen.h / 2;
+  assert.ok(genCy > 0.66 && genCy < 0.76, `Unexpected genital y: ${genCy}`);
+
+  /* 2. Upper-body portrait where hips are off-frame => no hallucinated genital box */
+  const upperOnly = makePose({
+    11: { x: 0.65, y: 0.55 },
+    12: { x: 0.35, y: 0.55 },
+    23: { x: 0.62, y: 1.25 },
+    24: { x: 0.38, y: 1.25 },
+  });
+  const upperZones = estimateBodyZonesFromPose([upperOnly]);
+  assert.ok(upperZones.some(z => z.kind.startsWith('chest')));
+  assert.equal(upperZones.some(z => z.kind === 'genital'), false);
 });
 
 

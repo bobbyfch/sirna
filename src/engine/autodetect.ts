@@ -856,9 +856,138 @@ export function estimateSensitiveBodyZones(input: BodyZoneMaskInput): EstimatedB
   return out;
 }
 
+export interface PoseLandmarkPoint {
+  x: number;
+  y: number;
+  z?: number;
+  visibility?: number;
+}
+
+function isInFrame(p: PoseLandmarkPoint | undefined, margin = 0.03): p is PoseLandmarkPoint {
+  return !!p && p.x >= -margin && p.x <= 1 + margin && p.y >= -margin && p.y <= 1 + margin;
+}
+
+function isVisible(p: PoseLandmarkPoint | undefined, minVis = 0.3): p is PoseLandmarkPoint {
+  if (!p) return false;
+  return p.visibility === undefined ? true : p.visibility >= minVis;
+}
+
+/**
+ * Pure skeletal geometry estimator using MediaPipe PoseLandmarker 33 landmarks:
+ * 11=left_shoulder, 12=right_shoulder, 23=left_hip, 24=right_hip, 25=left_knee, 26=right_knee.
+ * Uses bilinear interpolation inside the torso quad (RS, LS, LH, RH) + hip-to-knee vector,
+ * so it stays accurate for wide-angle selfies, reclining, sitting, and foreshortened poses.
+ */
+export function estimateBodyZonesFromPose(poses: PoseLandmarkPoint[][]): EstimatedBodyZone[] {
+  const out: EstimatedBodyZone[] = [];
+  const pushZone = (kind: EstimatedBodyZone["kind"], label: string, cx: number, cy: number, w: number, h: number) => {
+    if (cx < 0.01 || cx > 0.99 || cy < 0.01 || cy > 0.99) return;
+    const norm = clampBox({ x: cx - w / 2, y: cy - h / 2, w, h });
+    if (norm) out.push({ kind, label, ...norm });
+  };
+
+  for (const lm of poses.slice(0, 3)) {
+    if (!lm || lm.length < 25) continue;
+    const ls = lm[11];
+    const rs = lm[12];
+    const lh = lm[23];
+    const rh = lm[24];
+    const lk = lm[25];
+    const rk = lm[26];
+
+    const hasShoulders = isVisible(ls, 0.3) && isVisible(rs, 0.3) && (isInFrame(ls, 0.08) || isInFrame(rs, 0.08));
+    const hasHips = isVisible(lh, 0.25) && isVisible(rh, 0.25);
+
+    const sx = hasShoulders ? (ls.x + rs.x) / 2 : 0.5;
+    const sy = hasShoulders ? (ls.y + rs.y) / 2 : 0.3;
+    const hx = hasHips ? (lh.x + rh.x) / 2 : sx;
+    const hy = hasHips ? (lh.y + rh.y) / 2 : sy + 0.3;
+
+    const shoulderW = hasShoulders ? Math.hypot(ls.x - rs.x, ls.y - rs.y) : 0;
+    const hipW = hasHips ? Math.hypot(lh.x - rh.x, lh.y - rh.y) : shoulderW * 0.82;
+    const torsoDx = hx - sx;
+    const torsoDy = hy - sy;
+    const torsoH = hasShoulders && hasHips ? Math.hypot(torsoDx, torsoDy) : Math.max(0.18, shoulderW * 1.45);
+
+    /* 1. Chest / Nipple zones via bilinear interpolation inside torso quad (RS, LS, LH, RH) */
+    if (hasShoulders && torsoH >= 0.05) {
+      const lerp2 = (a: { x: number; y: number }, b: { x: number; y: number }, t: number) => ({
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+      });
+
+      /* If hips aren't visible, project downward perpendicular to shoulder line */
+      const perpX = shoulderW > 0.01 ? -(ls.y - rs.y) / shoulderW : 0;
+      const perpY = shoulderW > 0.01 ? (ls.x - rs.x) / shoulderW : 1;
+      const downSign = perpY >= 0 ? 1 : -1;
+      const estLh = hasHips ? lh : { x: ls.x + perpX * downSign * torsoH, y: ls.y + perpY * downSign * torsoH };
+      const estRh = hasHips ? rh : { x: rs.x + perpX * downSign * torsoH, y: rs.y + perpY * downSign * torsoH };
+
+      /* Nipple line anatomically sits at ~29% from shoulder line toward hip line */
+      const beta = 0.29;
+      const leftNipple = lerp2(lerp2(rs, ls, 0.74), lerp2(estRh, estLh, 0.74), beta);
+      const rightNipple = lerp2(lerp2(rs, ls, 0.26), lerp2(estRh, estLh, 0.26), beta);
+      const centerChest = lerp2(lerp2(rs, ls, 0.5), lerp2(estRh, estLh, 0.5), beta);
+
+      const boxW = Math.min(0.24, Math.max(0.06, shoulderW * 0.36));
+      const boxH = Math.min(0.2, Math.max(0.055, torsoH * 0.24));
+
+      if (shoulderW >= 0.095) {
+        pushZone("chest-left", "Dada kiri", leftNipple.x, leftNipple.y, boxW, boxH);
+        pushZone("chest-right", "Dada kanan", rightNipple.x, rightNipple.y, boxW, boxH);
+      } else {
+        /* Side-profile or distant person: single clean chest box */
+        pushZone("chest", "Area dada", centerChest.x, centerChest.y, Math.max(0.08, shoulderW * 1.15), boxH);
+      }
+    }
+
+    /* 2. Genital / Pelvic zone anchored at hip midpoint (23, 24) + thigh/torso direction */
+    if (hasHips && (isInFrame(lh, 0.04) || isInFrame(rh, 0.04))) {
+      const hasKnees =
+        isVisible(lk, 0.3) &&
+        isVisible(rk, 0.3) &&
+        (isInFrame(lk, 0.25) || isInFrame(rk, 0.25));
+
+      let gx = hx;
+      let gy = hy;
+
+      if (hasKnees) {
+        const kx = (lk.x + rk.x) / 2;
+        const ky = (lk.y + rk.y) / 2;
+        const thighDx = kx - hx;
+        const thighDy = ky - hy;
+        const thighLen = Math.hypot(thighDx, thighDy);
+        if (thighLen >= 0.04) {
+          /* Sitting, standing, or legs raised: genital sits ~17% along hip-to-knee vector */
+          gx = hx + thighDx * 0.17;
+          gy = hy + thighDy * 0.17;
+        } else if (torsoH >= 0.05) {
+          gx = hx + torsoDx * 0.14;
+          gy = hy + torsoDy * 0.14;
+        }
+      } else if (torsoH >= 0.05) {
+        /* Knees off-frame: extend ~15% past hip midpoint along spine direction */
+        gx = hx + torsoDx * 0.15;
+        gy = hy + torsoDy * 0.15;
+      }
+
+      /* Only emit if genital center is actually visible inside the frame */
+      if (gx >= 0.02 && gx <= 0.98 && gy >= 0.02 && gy <= 0.98) {
+        const baseW = Math.max(hipW, shoulderW * 0.72, 0.11);
+        const boxW = Math.min(0.28, Math.max(0.085, baseW * 0.66));
+        const boxH = Math.min(0.26, Math.max(0.085, Math.max(torsoH * 0.28, baseW * 0.68)));
+        pushZone("genital", "Area intim", gx, gy, boxW, boxH);
+      }
+    }
+  }
+
+  return out;
+}
+
 /**
  * 8. 100% Browser-Local Auto-Blur for Sensitive Body Areas (chest/nipples & genital/pelvic zones).
- * Reuses self-hosted MediaPipe SelfieSegmenter + FaceDetector with zero extra model downloads.
+ * Primary: self-hosted MediaPipe PoseLandmarker (33 body joints — accurate for selfies, reclining, sitting, foreshortening).
+ * Fallback: self-hosted MediaPipe SelfieSegmenter + FaceDetector for extreme cropped torsos.
  */
 export async function detectSensitiveBodyUniversal(
   blob: Blob,
@@ -869,18 +998,6 @@ export async function detectSensitiveBodyUniversal(
   const vision = await import("@mediapipe/tasks-vision");
   const fileset = await vision.FilesetResolver.forVisionTasks("/assets/ml/mediapipe");
 
-  const [segmenter, faceRes] = await Promise.all([
-    vision.ImageSegmenter.createFromOptions(fileset, {
-      baseOptions: {
-        modelAssetPath: "/assets/ml/selfie_segmenter.tflite",
-      },
-      runningMode: "IMAGE",
-      outputCategoryMask: false,
-      outputConfidenceMasks: true,
-    }),
-    detectFacesUniversal(blob, style, emoji).catch(() => ({ boxes: [] as RedactBox[], engine: "mediapipe" as const })),
-  ]);
-
   const bmp = await createImageBitmap(blob);
   try {
     const cv = document.createElement("canvas");
@@ -890,24 +1007,60 @@ export async function detectSensitiveBodyUniversal(
     if (!ctx) return { boxes: [], chestCount: 0, genitalCount: 0 };
     ctx.drawImage(bmp, 0, 0);
 
-    const segResult = segmenter.segment(cv);
-    const mask = segResult.confidenceMasks?.[0];
-    if (!mask) {
-      segResult.close();
-      return { boxes: [], chestCount: 0, genitalCount: 0 };
+    let zones: EstimatedBodyZone[] = [];
+
+    /* Primary: MediaPipe PoseLandmarker (33 skeletal joints) */
+    let poseLandmarker: Awaited<ReturnType<typeof vision.PoseLandmarker.createFromOptions>> | null = null;
+    try {
+      poseLandmarker = await vision.PoseLandmarker.createFromOptions(fileset, {
+        baseOptions: {
+          modelAssetPath: "/assets/ml/pose_landmarker_lite.task",
+        },
+        runningMode: "IMAGE",
+        numPoses: 3,
+        minPoseDetectionConfidence: 0.35,
+        minPosePresenceConfidence: 0.35,
+      });
+      const poseRes = poseLandmarker.detect(cv);
+      if (poseRes.landmarks && poseRes.landmarks.length > 0) {
+        zones = estimateBodyZonesFromPose(poseRes.landmarks);
+      }
+    } catch {
+      /* fallback to silhouette estimator below */
+    } finally {
+      poseLandmarker?.close();
     }
 
-    const maskW = mask.width;
-    const maskH = mask.height;
-    const probs = new Float32Array(mask.getAsFloat32Array());
-    segResult.close();
-
-    const zones = estimateSensitiveBodyZones({
-      mask: probs,
-      maskW,
-      maskH,
-      faces: faceRes.boxes.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
-    });
+    /* Fallback: SelfieSegmenter + FaceDetector for extreme headless/close-up crops */
+    if (zones.length === 0) {
+      const [segmenter, faceRes] = await Promise.all([
+        vision.ImageSegmenter.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: "/assets/ml/selfie_segmenter.tflite",
+          },
+          runningMode: "IMAGE",
+          outputCategoryMask: false,
+          outputConfidenceMasks: true,
+        }),
+        detectFacesUniversal(blob, style, emoji).catch(() => ({ boxes: [] as RedactBox[], engine: "mediapipe" as const })),
+      ]);
+      try {
+        const segResult = segmenter.segment(cv);
+        const mask = segResult.confidenceMasks?.[0];
+        if (mask) {
+          const probs = new Float32Array(mask.getAsFloat32Array());
+          zones = estimateSensitiveBodyZones({
+            mask: probs,
+            maskW: mask.width,
+            maskH: mask.height,
+            faces: faceRes.boxes.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
+          });
+        }
+        segResult.close();
+      } finally {
+        segmenter.close();
+      }
+    }
 
     const ts = Date.now();
     const boxes: RedactBox[] = zones.map((z, i) => ({
@@ -929,6 +1082,5 @@ export async function detectSensitiveBodyUniversal(
     };
   } finally {
     bmp.close();
-    segmenter.close();
   }
 }
