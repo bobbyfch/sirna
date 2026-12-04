@@ -105,7 +105,7 @@
           "name": "Apakah aman untuk e-KTP, prompt rahasia ke AI/LLM, bukti transfer, dan PDF lamaran?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Aman. Semua proses berjalan 100% lokal di browser (0 KB diunggah), sensor e-KTP menggunakan blok Hitam Pekat yang tidak bisa direkonstruksi (berbeda dari blur/pixelate), dan tab Teks & Link menyediakan Vault RAM-only untuk menyamarkan prompt/log sebelum dikirim ke LLM cloud."
+            "text": "Aman. Semua proses berjalan 100% lokal di browser (0 KB diunggah), sensor e-KTP mendukung Blur default maupun blok Hitam Pekat (#050506) yang tidak bisa direkonstruksi untuk angka sensitif, dan tab Teks & Link menyediakan Vault RAM-only untuk menyamarkan prompt/log sebelum dikirim ke LLM cloud."
           }
         },
         {
@@ -136,19 +136,19 @@
     },
     {
       "@type": "HowTo",
-      "name": "Cara masuk ke Sirna: bersihkan jejak file, sensor e-KTP hitam pekat, atau anonimkan prompt LLM secara lokal",
+      "name": "Cara masuk ke Sirna: bersihkan jejak file, sensor e-KTP/PII, atau anonimkan prompt LLM secara lokal",
       "step": [
         {
           "@type": "HowToStep",
           "position": 1,
           "name": "Pilih ruang kerja atau taruh file",
-          "text": "Pilih Sirnakan, Sensor Pekat, Dokumen & Audio, atau Vault AI & Link di Sirna, lalu seret file dari perangkatmu (atau nyalakan Airplane Mode untuk verifikasi Airgap)."
+          "text": "Pilih Sirnakan, Sensor, Dokumen & Audio, atau Vault AI & Link di Sirna, lalu seret file dari perangkatmu (atau nyalakan Airplane Mode untuk verifikasi Airgap)."
         },
         {
           "@type": "HowToStep",
           "position": 2,
-          "name": "Hilangkan metadata, sensor hitam pekat, atau samarkan PII di RAM",
-          "text": "Sirna otomatis menyingkirkan C2PA/EXIF/GPS/moov MP4/skrip PDF/media Office, menutup area sensitif dengan blok Hitam Pekat, atau mengganti rahasia prompt dengan token RAM-only tanpa 1 byte pun keluar perangkat."
+          "name": "Hilangkan metadata, sensor area sensitif, atau samarkan PII di RAM",
+          "text": "Sirna otomatis menyingkirkan C2PA/EXIF/GPS/moov MP4/skrip PDF/media Office, menyensor area sensitif dengan Blur default atau blok Hitam Pekat, serta mengganti rahasia prompt dengan token RAM-only tanpa 1 byte pun keluar perangkat."
         },
         {
           "@type": "HowToStep",
@@ -166,21 +166,21 @@
   <div id="root"></div>
   <noscript>
     <main style="max-width:720px;margin:40px auto;padding:0 20px;font-family:system-ui,-apple-system,sans-serif;line-height:1.6">
-      <h1>Sirna: Privasi Tanpa Jejak, Pembersih Metadata, Sensor Hitam &amp; Vault LLM 100% Lokal</h1>
-      <p>Sirna (sirna.limaraya.com) adalah ruang privasi tanpa jejak open source serba-lokal di browser untuk melucuti semua jejak digital sebelum file dibagikan: hapus paksa EXIF, GPS, C2PA, AIGC, payload Motion Photo, atom moov video MP4/MOV, skrip SVG/PDF, serta metadata Office &amp; FLAC; sensor e-KTP dengan blok Hitam Pekat + watermark verifikasi; anonimkan prompt &amp; log untuk AI/LLM dengan Vault RAM-only + Restore; dan hanguskan seluruh sesi dalam 1 klik. 0 KB file diunggah ke server.</p>
+      <h1>Sirna: Privasi Tanpa Jejak, Pembersih Metadata, Sensor Lokal &amp; Vault LLM 100% Lokal</h1>
+      <p>Sirna (sirna.limaraya.com) adalah ruang privasi tanpa jejak open source serba-lokal di browser untuk melucuti semua jejak digital sebelum file dibagikan: hapus paksa EXIF, GPS, C2PA, AIGC, payload Motion Photo, atom moov video MP4/MOV, skrip SVG/PDF, serta metadata Office &amp; FLAC; sensor wajah/e-KTP dengan Blur atau Hitam Pekat + watermark verifikasi; anonimkan prompt &amp; log untuk AI/LLM dengan Vault RAM-only + Restore; dan hanguskan seluruh sesi dalam 1 klik. 0 KB file diunggah ke server.</p>
       <h2>Kenapa Memilih Sirna Dibanding Situs Upload Cloud?</h2>
       <table>
         <thead><tr><th>Aspek</th><th>Sirna (100% Lokal di Browser)</th><th>Situs Upload Cloud</th></tr></thead>
         <tbody>
           <tr><td>Upload &amp; Memori</td><td>0 KB diunggah, default RAM-only, verifikasi Airgap offline</td><td>File diunggah ke server pihak ketiga</td></tr>
-          <tr><td>Forensik &amp; Anonimitas</td><td>Nama acak hex kriptografis, scrub moov MP4, timestamp ZIP 1980, sensor hitam tak terbalikkan</td><td>Sering menyisakan filename, tanggal ZIP, atau blur rentan rekonstruksi</td></tr>
+          <tr><td>Forensik &amp; Anonimitas</td><td>Nama acak hex kriptografis, scrub moov MP4, timestamp ZIP 1980, sensor lokal Blur / Hitam anti-rekonstruksi</td><td>Sering menyisakan filename, tanggal ZIP, atau upload server</td></tr>
           <tr><td>Privasi KTP &amp; Prompt LLM</td><td>Vault RAM-only menyamarkan NIK/API key/secret sebelum ke ChatGPT/Claude</td><td>Berisiko terekam di server cloud atau training AI</td></tr>
         </tbody>
       </table>
       <h2>Fitur Utama (Zero-Trace Privacy Airlock, Update Desember 2026)</h2>
       <ul>
         <li><strong>Bersihkan &amp; Mode Total Ekstrem:</strong> Hapus EXIF, GPS, prompt AI, C2PA, standar AIGC (GPT Image 2, Nano Banana 2.1, Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, fal.ai), Motion Photo, sanitasi SVG, ±1 LSB anti-stego, scrub <code>moov/tkhd/mdhd</code> MP4/MOV, nama acak 10-hex, dan Resi Privasi PNG (SHA-256).</li>
-        <li><strong>Sensor Hitam Pekat, Scan Dokumen &amp; Pas Foto:</strong> Blok Hitam Pekat (#050506) anti-rekonstruksi untuk e-KTP/Kartu Bank/Resi/Bukti Transfer/Chat WA, Watermark Verifikasi, Scan Dokumen, Hapus Background PNG &amp; Pas Foto Merah/Biru, serta OCR lokal dengan sensor PII.</li>
+        <li><strong>Sensor Cerdas, Scan Dokumen &amp; Pas Foto:</strong> Blur default, Pixel, &amp; Hitam Pekat (#050506) anti-rekonstruksi untuk e-KTP/Kartu Bank/Resi/Bukti Transfer/Chat WA, Zoom/Pan kanvas, Watermark Verifikasi, Scan Dokumen, Hapus Background PNG &amp; Pas Foto Merah/Biru, serta OCR lokal dengan sensor PII.</li>
         <li><strong>PDF, Office &amp; Audio Mendalam:</strong> Lucuti <code>EmbeddedFiles</code>, <code>JavaScript</code>, <code>OpenAction</code>, <code>PieceInfo</code>, dan trailer ID PDF; gabung/pisah/putar/watermark/tanda tangan PDF; scrub EXIF media dalam DOCX/XLSX/PPTX + <code>people.xml</code> + catatan presenter + tanggal ZIP 1980; serta bersihkan MP3/WAV/M4A/FLAC &amp; samarkan suara.</li>
         <li><strong>Vault Prompt LLM &amp; Cek Link Offline:</strong> Anonimkan NIK, API key, Private Key, JWT, IPv4, dan kata kunci kustom secara konsisten di RAM lalu pulihkan balasan AI; hapus Unicode tak terlihat; cek isi QR &amp; link phishing offline; dan buang pelacak UTM/igsh/fbclid.</li>
       </ul>

@@ -131,13 +131,13 @@ const HOME_MODES: Array<{
   },
   {
     id: "redact",
-    label: "Sensor Pekat",
-    labelEn: "Blackout",
+    label: "Sensor & Blur",
+    labelEn: "Blur & Redact",
     icon: EyeSlash,
-    title: "Tutup permanen wajah, area intim, NIK, atau QR",
-    titleEn: "Permanently mask faces, intimate areas, IDs, or QR",
-    subtitle: "Sensor hitam pekat permanen, template KTP/bukti transfer/chat, watermark verifikasi & scan.",
-    subtitleEn: "Irreversible solid blackout boxes, ID/receipt templates, verification watermarks & scan cleanup.",
+    title: "Sensor wajah, area intim, NIK, atau QR secara presisi",
+    titleEn: "Blur or redact faces, intimate areas, IDs, or QR precisely",
+    subtitle: "Default Blur + opsi Hitam Pekat anti-deblur, preset KTP/transfer/chat, zoom/pan kanvas & scan.",
+    subtitleEn: "Smooth Blur default + irreversible blackout option, ID/receipt presets, zoom/pan canvas & scan cleanup.",
     formats: "JPG · PNG · WebP · HEIC · SVG · Ekspor PDF Bersih",
     formatsEn: "JPG · PNG · WebP · HEIC · SVG · Clean PDF Export",
     cta: "Pilih Foto",
@@ -199,10 +199,10 @@ const FAQS = [
     aEn: "We stay transparent about technical limits: Layer 1 (EXIF, XMP, C2PA, prompts, AIGC tags, trailing bytes) is cleanly removed. Total (Deep) mode also re-encodes pixels with ±1 LSB perturbation to disrupt LSB stego and exact file hashes, but robust signal watermarks like SynthID cannot be guaranteed 100% removable.",
   },
   {
-    q: "Kenapa Sensor Pekat memakai Hitam Permanen sebagai default?",
-    qEn: "Why does Blackout Redact default to Solid Black instead of Blur?",
-    a: "Secara forensik, blur atau pikselasi ringan pada teks pendek (NIK, OTP, nomor rekening) berisiko ditebak ulang dengan teknik AI deblurring. Blok Hitam Pekat (#050506) menimpa piksel asli secara permanen sehingga tidak bisa dipulihkan.",
-    aEn: "Forensically, blur or mosaic pixelation on short digits (IDs, OTPs, account numbers) can sometimes be recovered by deblurring tools. Solid Black (#050506) permanently overwrites the underlying pixels.",
+    q: "Kenapa tersedia pilihan Sensor Blur, Pixel, dan Hitam Pekat?",
+    qEn: "Why does Sensor offer Blur, Pixel, and Solid Blackout styles?",
+    a: "Secara default Sensor menggunakan Blur yang halus untuk wajah atau info cepat, dan Anda bisa beralih 1-klik ke Hitam Pekat (#050506) untuk data sangat sensitif seperti NIK, OTP, atau nomor rekening agar piksel asli tertimpa permanen dan tidak bisa direkonstruksi.",
+    aEn: "Sensor defaults to smooth Blur for faces and everyday masking, and lets you switch in 1 click to Solid Black (#050506) for sensitive IDs, OTPs, or account numbers to permanently overwrite pixels against deblurring.",
   },
   {
     q: "Format file apa saja yang didukung tanpa server?",
@@ -1327,18 +1327,18 @@ export function HomeView({
               <div className="flex w-full items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 py-0.5 telemetry-mono text-[10px] font-extrabold text-[var(--ink)]">
                   <EyeSlash weight="duotone" className="h-3 w-3" />
-                  #050506 ANTI-DEBLUR
+                  BLUR · PIXEL · #050506
                 </span>
                 <ArrowUpRight className="h-4 w-4 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--clean)]" />
               </div>
               <div>
                 <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                  {t("Sensor Hitam Pekat e-KTP & Bukti", "Solid Blackout for IDs & Receipts")}
+                  {t("Sensor Blur & Blok Anti-Deblur", "Smart Blur & Solid Redaction")}
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
                   {t(
-                    "Blok hitam permanen yang mustahil di-deblur, auto-deteksi wajah/NIK/QR, plus watermark verifikasi.",
-                    "Irreversible black bars that defeat deblurring, auto face/ID/QR detection, plus verification watermarks.",
+                    "Blur cerdas otomatis untuk wajah/e-KTP/NIK/QR, opsi Hitam Pekat anti-deblur, zoom/pan kanvas, plus watermark verifikasi.",
+                    "Automatic blur for faces/IDs/QR codes, optional irreversible blackout, zoom/pan canvas, plus verification watermarks.",
                   )}
                 </p>
               </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
@@ -14,9 +14,11 @@ import {
   Film,
   Fingerprint,
   Flame,
+  Hand,
   History,
   Loader2,
   MicOff,
+  Minus,
   Moon,
   Plus,
   QrCode,
@@ -30,6 +32,7 @@ import {
   Trash2,
   Undo2,
   Wand2,
+  X,
 } from "lucide-react";
 import {
   CopySimple,
@@ -65,6 +68,13 @@ import {
   type RedactStyle,
   type RedactTemplateId,
 } from "../engine/redact";
+import {
+  clampViewportTransform,
+  IDENTITY_VIEWPORT,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  type ViewportTransform,
+} from "../engine/viewport";
 import { detectOriginSummary } from "../engine/brands";
 import { inspectUrlSafety, redactSensitiveText } from "../engine/textclean";
 import { integrityOf } from "../inspection";
@@ -73,6 +83,7 @@ import { BrandChip, BrandLogoMark, OriginCard } from "./BrandChip";
 import { MetadataHost } from "./MetadataHost";
 import { RedactionCanvas } from "./RedactionCanvas";
 import { SignaturePad } from "./SignaturePad";
+import { ZoomPanStage } from "./ZoomPanStage";
 
 interface WorkbenchProps {
   items: MediaItem[];
@@ -182,8 +193,12 @@ export function Workbench({
   const { isEn, t } = useI18n();
   const [comparing, setComparing] = useState(false);
   const [splitPct, setSplitPct] = useState(50);
-  const [zoomed, setZoomed] = useState(false);
-  const [redactStyle, setRedactStyle] = useState<RedactStyle>("solid");
+  const [viewport, setViewport] = useState<ViewportTransform>(IDENTITY_VIEWPORT);
+  const [panTool, setPanTool] = useState(false);
+  const [spacePan, setSpacePan] = useState(false);
+  const [multiTouchPinching, setMultiTouchPinching] = useState(false);
+  const stageBoxRef = useRef<HTMLDivElement>(null);
+  const [redactStyle, setRedactStyle] = useState<RedactStyle>("blur");
   const [redactEmoji, setRedactEmoji] = useState<string>(REDACT_EMOJIS[0]);
   const [redactStrength, setRedactStrength] = useState<number>(0.75);
   const [redactBoxes, setRedactBoxes] = useState<RedactBox[]>([]);
@@ -206,7 +221,19 @@ export function Workbench({
 
   const canNativeShare = canShareFilesNatively();
 
-  /* Reset draft redaction boxes when switching selected file */
+  const applySteppedZoom = (nextZoom: number) => {
+    const stageEl = stageBoxRef.current;
+    const imgEl = stageEl?.querySelector("#shellImg") as HTMLElement | null;
+    const stageW = Math.max(1, stageEl?.clientWidth ?? 640);
+    const stageH = Math.max(1, stageEl?.clientHeight ?? 480);
+    const contentW = Math.max(1, imgEl?.offsetWidth ?? stageW * 0.8);
+    const contentH = Math.max(1, imgEl?.offsetHeight ?? stageH * 0.8);
+    setViewport(cur =>
+      clampViewportTransform({ zoom: nextZoom, tx: cur.tx, ty: cur.ty }, stageW, stageH, contentW, contentH),
+    );
+  };
+
+  /* Reset draft redaction boxes & viewport when switching selected file */
   useEffect(() => {
     setRedactBoxes([]);
     setSelectedBoxId(null);
@@ -215,15 +242,69 @@ export function Workbench({
     setOcrCopiedText("");
     setQrPayloads([]);
     setComparing(false);
-    setZoomed(false);
+    setViewport(IDENTITY_VIEWPORT);
+    setPanTool(false);
+    setSpacePan(false);
   }, [selected.id]);
 
-  /* Undo (⌘Z) & Delete selected box shortcut while in Sensor mode */
+  /* Standard canvas keyboard shortcuts (Space pan, +/-/0/1 zoom, H hand, ⌘Z undo, Del box) */
   useEffect(() => {
-    if (activeTool !== "redact") return;
-    const onKey = (e: KeyboardEvent) => {
+    if (selected.kind !== "image") return;
+    const onKeyDown = (e: KeyboardEvent) => {
       const activeEl = document.activeElement;
-      if (activeEl && /^(INPUT|TEXTAREA)$/.test(activeEl.tagName)) return;
+      if (activeEl && /^(INPUT|TEXTAREA|SELECT)$/.test(activeEl.tagName)) return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) setSpacePan(true);
+        return;
+      }
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        setViewport(cur => {
+          const stageEl = stageBoxRef.current;
+          const imgEl = stageEl?.querySelector("#shellImg") as HTMLElement | null;
+          return clampViewportTransform(
+            { zoom: Math.min(MAX_ZOOM, cur.zoom * 1.25), tx: cur.tx, ty: cur.ty },
+            Math.max(1, stageEl?.clientWidth ?? 640),
+            Math.max(1, stageEl?.clientHeight ?? 480),
+            Math.max(1, imgEl?.offsetWidth ?? 500),
+            Math.max(1, imgEl?.offsetHeight ?? 400),
+          );
+        });
+        return;
+      }
+      if (e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        setViewport(cur => {
+          const stageEl = stageBoxRef.current;
+          const imgEl = stageEl?.querySelector("#shellImg") as HTMLElement | null;
+          return clampViewportTransform(
+            { zoom: Math.max(MIN_ZOOM, cur.zoom / 1.25), tx: cur.tx, ty: cur.ty },
+            Math.max(1, stageEl?.clientWidth ?? 640),
+            Math.max(1, stageEl?.clientHeight ?? 480),
+            Math.max(1, imgEl?.offsetWidth ?? 500),
+            Math.max(1, imgEl?.offsetHeight ?? 400),
+          );
+        });
+        return;
+      }
+      if (e.key === "0") {
+        e.preventDefault();
+        setViewport(IDENTITY_VIEWPORT);
+        return;
+      }
+      if (e.key === "1") {
+        e.preventDefault();
+        setViewport(cur => (cur.zoom > 1.05 ? IDENTITY_VIEWPORT : { zoom: 2, tx: 0, ty: 0 }));
+        return;
+      }
+      if (activeTool === "redact" && e.key.toLowerCase() === "h" && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        setPanTool(v => !v);
+        return;
+      }
+      if (activeTool !== "redact") return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && redactBoxes.length > 0) {
         e.preventDefault();
         setRedactBoxes(prev => prev.slice(0, -1));
@@ -234,9 +315,20 @@ export function Workbench({
         setSelectedBoxId(null);
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [activeTool, redactBoxes.length, selectedBoxId]);
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === "Space") setSpacePan(false);
+    };
+    const onWindowBlur = () => setSpacePan(false);
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onWindowBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onWindowBlur);
+    };
+  }, [activeTool, redactBoxes.length, selected.kind, selectedBoxId]);
 
   const curVersion =
     selected.versions.find(v => v.label === selected.currentVersion) ?? selected.versions[0];
@@ -537,7 +629,7 @@ export function Workbench({
         onToast("Tidak ditemukan wajah, QR, atau NIK/HP. Seret manual di atas gambar.");
       } else {
         setRedactBoxes(prev => [...prev, ...boxes]);
-        setSelectedBoxId(boxes[0]?.id ?? null);
+        setSelectedBoxId(null);
         const parts: string[] = [];
         if (counts.faces) parts.push(`${counts.faces} wajah`);
         if (counts.qr) parts.push(`${counts.qr} QR`);
@@ -571,8 +663,7 @@ export function Workbench({
         redactStrength,
       );
       setRedactBoxes(boxes);
-      setSelectedBoxId(boxes[0]?.id ?? null);
-      if (tpl === "ktp") setWmEnabled(true);
+      setSelectedBoxId(null);
 
       const labelMap: Record<RedactTemplateId, string> = {
         ktp: "e-KTP",
@@ -760,7 +851,13 @@ export function Workbench({
                   type="button"
                   id="shellCompare"
                   aria-pressed={comparing}
-                  onClick={() => setComparing(v => !v)}
+                  onClick={() =>
+                    setComparing(v => {
+                      const next = !v;
+                      if (next) setViewport(IDENTITY_VIEWPORT);
+                      return next;
+                    })
+                  }
                   className={`h-8 rounded-full px-3 text-xs font-bold transition-colors ${
                     comparing
                       ? "bg-[var(--brand)] text-[var(--brand-ink)] shadow-sm"
@@ -770,26 +867,16 @@ export function Workbench({
                   {comparing ? t("Selesai bandingkan", "Done comparing") : t("Bandingkan", "Compare")}
                 </button>
               )}
-              {selected.kind === "image" && activeTool !== "redact" && (
-                <button
-                  type="button"
-                  id="zoomToggleBtn"
-                  aria-pressed={zoomed}
-                  onClick={() => setZoomed(v => !v)}
-                  className={`h-8 rounded-full px-3 text-xs font-bold transition-colors ${
-                    zoomed
-                      ? "bg-[var(--brand)] text-[var(--brand-ink)] shadow-sm"
-                      : "glass-pill text-[var(--ink)]"
-                  }`}
-                >
-                  100%
-                </button>
-              )}
             </div>
           </div>
 
           {/* Media Stage */}
-          <div className="relative grid flex-1 min-h-[260px] place-items-center overflow-auto rounded-2xl">
+          <div
+            ref={stageBoxRef}
+            className={`relative grid flex-1 min-h-[260px] place-items-center rounded-2xl ${
+              selected.kind === "image" ? "overflow-hidden select-none" : "overflow-auto"
+            }`}
+          >
             {isWorking && (
               <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-2xl">
                 <div className="scan-beam-bar" />
@@ -1089,72 +1176,157 @@ export function Workbench({
                 )}
               </div>
             ) : activeTool === "redact" ? (
-              <RedactionCanvas
-                imageUrl={displayUrl}
-                imageName={selected.file.name}
-                style={redactStyle}
-                emoji={redactEmoji}
-                strength={redactStrength}
-                watermarkText={wmEnabled ? wmText : ""}
-                watermarkOpacity={wmOpacity}
-                boxes={redactBoxes}
-                selectedBoxId={selectedBoxId}
-                onSelectBox={setSelectedBoxId}
-                onAddBox={box => setRedactBoxes(prev => [...prev, box])}
-                onUpdateBox={(id, patch) =>
-                  setRedactBoxes(prev => prev.map(b => (b.id === id ? { ...b, ...patch } : b)))
-                }
-                onRemoveBox={id => {
-                  setRedactBoxes(prev => prev.filter(b => b.id !== id));
-                  if (selectedBoxId === id) setSelectedBoxId(null);
-                }}
-              />
-            ) : (
-              <div className="relative inline-flex max-h-full max-w-full items-center justify-center">
-                <img
-                  key={displayUrl}
-                  id="shellImg"
-                  src={displayUrl}
-                  alt={`Pratinjau ${selected.file.name}`}
-                  className={
-                    zoomed
-                      ? "motion-media block max-w-none rounded-xl shadow-[0_20px_50px_-20px_rgba(0,0,0,0.38)]"
-                      : "motion-media block max-h-[min(62dvh,640px)] w-auto rounded-xl shadow-[0_20px_50px_-20px_rgba(0,0,0,0.38)]"
+              <ZoomPanStage
+                transform={viewport}
+                onChange={setViewport}
+                panActive={panTool || spacePan}
+                allowDoubleClickZoom={false}
+                onMultiTouchChange={setMultiTouchPinching}
+              >
+                <RedactionCanvas
+                  imageUrl={displayUrl}
+                  imageName={selected.file.name}
+                  style={redactStyle}
+                  emoji={redactEmoji}
+                  strength={redactStrength}
+                  watermarkText={wmEnabled ? wmText : ""}
+                  watermarkOpacity={wmOpacity}
+                  boxes={redactBoxes}
+                  selectedBoxId={selectedBoxId}
+                  zoom={viewport.zoom}
+                  panActive={panTool || spacePan}
+                  multiTouchActive={multiTouchPinching}
+                  onSelectBox={setSelectedBoxId}
+                  onAddBox={box => setRedactBoxes(prev => [...prev, box])}
+                  onUpdateBox={(id, patch) =>
+                    setRedactBoxes(prev => prev.map(b => (b.id === id ? { ...b, ...patch } : b)))
                   }
+                  onRemoveBox={id => {
+                    setRedactBoxes(prev => prev.filter(b => b.id !== id));
+                    if (selectedBoxId === id) setSelectedBoxId(null);
+                  }}
                 />
-                {comparing && canCompare && (
-                  <div className="absolute inset-0 z-10 overflow-hidden rounded-xl select-none">
-                    <img
-                      src={selected.origUrl}
-                      alt=""
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-                      style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
-                    />
-                    <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-bold text-white">
-                      Asli
-                    </span>
-                    <span className="pointer-events-none absolute top-3 right-3 rounded-full bg-[#158059]/90 px-2.5 py-1 text-[11px] font-bold text-white">
-                      Hasil
-                    </span>
-                    <div
-                      className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow"
-                      style={{ left: `${splitPct}%` }}
-                    >
-                      <span className="absolute top-1/2 left-1/2 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-black/85 text-xs font-bold text-white">
-                        ⇆
+              </ZoomPanStage>
+            ) : (
+              <ZoomPanStage
+                transform={viewport}
+                onChange={setViewport}
+                panActive={spacePan || (viewport.zoom > 1.01 && !comparing)}
+                allowDoubleClickZoom={!comparing}
+              >
+                <div className="relative inline-flex max-h-full max-w-full items-center justify-center">
+                  <img
+                    key={displayUrl}
+                    id="shellImg"
+                    src={displayUrl}
+                    alt={`Pratinjau ${selected.file.name}`}
+                    draggable={false}
+                    className="motion-media block max-h-[min(62dvh,640px)] w-auto rounded-xl shadow-[0_20px_50px_-20px_rgba(0,0,0,0.38)]"
+                  />
+                  {comparing && canCompare && (
+                    <div className="absolute inset-0 z-10 overflow-hidden rounded-xl select-none">
+                      <img
+                        src={selected.origUrl}
+                        alt=""
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                        style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
+                      />
+                      <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-bold text-white">
+                        Asli
                       </span>
+                      <span className="pointer-events-none absolute top-3 right-3 rounded-full bg-[#158059]/90 px-2.5 py-1 text-[11px] font-bold text-white">
+                        Hasil
+                      </span>
+                      <div
+                        className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow"
+                        style={{ left: `${splitPct}%` }}
+                      >
+                        <span className="absolute top-1/2 left-1/2 grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-black/85 text-xs font-bold text-white">
+                          ⇆
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={splitPct}
+                        aria-label="Geser perbandingan Asli dan Hasil"
+                        onChange={e => setSplitPct(Number(e.target.value))}
+                        className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+                      />
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={splitPct}
-                      aria-label="Geser perbandingan Asli dan Hasil"
-                      onChange={e => setSplitPct(Number(e.target.value))}
-                      className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
-                    />
-                  </div>
+                  )}
+                </div>
+              </ZoomPanStage>
+            )}
+
+            {/* Floating Canvas Zoom & Pan HUD (Preview & Sensor modes) */}
+            {selected.kind === "image" && (
+              <div
+                id="canvasZoomHud"
+                role="group"
+                aria-label={t("Kontrol zoom dan geser kanvas", "Canvas zoom and pan controls")}
+                onPointerDown={e => e.stopPropagation()}
+                className="glass-pill absolute right-3 bottom-3 z-20 inline-flex items-center gap-0.5 rounded-full p-1 shadow-md"
+              >
+                <button
+                  type="button"
+                  id="zoomOutBtn"
+                  disabled={viewport.zoom <= MIN_ZOOM + 0.01}
+                  aria-label={t("Perkecil kanvas (-)", "Zoom out (-)")}
+                  title={t("Perkecil (-)", "Zoom out (-)")}
+                  onClick={() => applySteppedZoom(viewport.zoom / 1.25)}
+                  className="grid h-7 w-7 place-items-center rounded-full text-[var(--ink)] transition-colors hover:bg-[var(--subtle)] disabled:opacity-35"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  id="zoomToggleBtn"
+                  aria-pressed={viewport.zoom > MIN_ZOOM + 0.01}
+                  title={t("Klik untuk Fit / 200% (pintasan: 0 / 1)", "Click to toggle Fit / 200% (shortcuts: 0 / 1)")}
+                  onClick={() =>
+                    viewport.zoom > MIN_ZOOM + 0.01 ? setViewport(IDENTITY_VIEWPORT) : applySteppedZoom(2)
+                  }
+                  className={`telemetry-mono h-7 min-w-[46px] rounded-full px-2 text-[11px] font-bold transition-colors ${
+                    viewport.zoom > MIN_ZOOM + 0.01
+                      ? "bg-[var(--brand)] text-[var(--brand-ink)]"
+                      : "text-[var(--ink)] hover:bg-[var(--subtle)]"
+                  }`}
+                >
+                  {viewport.zoom <= MIN_ZOOM + 0.01 ? "Fit" : `${Math.round(viewport.zoom * 100)}%`}
+                </button>
+                <button
+                  type="button"
+                  id="zoomInBtn"
+                  disabled={viewport.zoom >= MAX_ZOOM - 0.01}
+                  aria-label={t("Perbesar kanvas (+)", "Zoom in (+)")}
+                  title={t("Perbesar (+)", "Zoom in (+)")}
+                  onClick={() => applySteppedZoom(viewport.zoom * 1.25)}
+                  className="grid h-7 w-7 place-items-center rounded-full text-[var(--ink)] transition-colors hover:bg-[var(--subtle)] disabled:opacity-35"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+                {activeTool === "redact" && (
+                  <>
+                    <span className="mx-0.5 h-4 w-px bg-[var(--line)]" aria-hidden="true" />
+                    <button
+                      type="button"
+                      id="panToolBtn"
+                      aria-pressed={panTool || spacePan}
+                      aria-label={t("Mode geser kanvas (Spasi / H)", "Pan canvas mode (Space / H)")}
+                      title={t("Geser kanvas (tahan Spasi atau tekan H)", "Pan canvas (hold Space or press H)")}
+                      onClick={() => setPanTool(v => !v)}
+                      className={`grid h-7 w-7 place-items-center rounded-full transition-colors ${
+                        panTool || spacePan
+                          ? "bg-[var(--brand)] text-[var(--brand-ink)] shadow-xs"
+                          : "text-[var(--ink)] hover:bg-[var(--subtle)]"
+                      }`}
+                    >
+                      <Hand className="h-3.5 w-3.5" />
+                    </button>
+                  </>
                 )}
               </div>
             )}
@@ -2014,7 +2186,7 @@ export function Workbench({
                     transition={{ duration: 0.14 }}
                     className="flex flex-col gap-2.5"
                   >
-                    {/* 1-Click Auto Scan All */}
+                    {/* 1. Primary Deteksi + Target & Preset Chips */}
                     <button
                       type="button"
                       id="autoScanAllBtn"
@@ -2034,7 +2206,6 @@ export function Workbench({
                       </span>
                     </button>
 
-                    {/* Clean Single-Flow Target Pill Strip (No Multi-Row Grid Clutter) */}
                     <div
                       className="flex flex-wrap items-center gap-1.5"
                       role="group"
@@ -2057,18 +2228,17 @@ export function Workbench({
 
                       <button
                         type="button"
-                        id="autoBodyBtn"
+                        id="autoOcrBtn"
                         disabled={autoScanMode !== null || redacting}
-                        onClick={() => void handleAutoBody()}
-                        title={t("Auto-blur area dada/puting & genital secara lokal", "Auto-blur chest/nipples & intimate areas locally")}
+                        onClick={() => void handleAutoOcr()}
                         className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-[11.5px] font-bold text-[var(--ink)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)]"
                       >
-                        {autoScanMode === "body" ? (
+                        {autoScanMode === "ocr" ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <EyeOff className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
+                          <ScanText className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
                         )}
-                        <span>{t("Puting & Genital", "Intimate / Chest")}</span>
+                        <span>{t("Teks / NIK", "PII / ID")}</span>
                       </button>
 
                       <button
@@ -2088,41 +2258,38 @@ export function Workbench({
 
                       <button
                         type="button"
-                        id="autoOcrBtn"
+                        id="autoBodyBtn"
                         disabled={autoScanMode !== null || redacting}
-                        onClick={() => void handleAutoOcr()}
+                        onClick={() => void handleAutoBody()}
+                        title={t("Auto-blur area dada/puting & genital secara lokal", "Auto-blur chest/nipples & intimate areas locally")}
                         className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-[11.5px] font-bold text-[var(--ink)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)]"
                       >
-                        {autoScanMode === "ocr" ? (
+                        {autoScanMode === "body" ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <ScanText className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
+                          <EyeOff className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
                         )}
-                        <span>{t("NIK / HP", "PII / ID")}</span>
+                        <span>{t("Area Intim", "Intimate / Chest")}</span>
                       </button>
                     </div>
 
-                    {/* Collapsible Document & Screenshot Templates (Apple Inset Row) */}
-                    <details className="group rounded-xl border border-[var(--line)] bg-[var(--surface)]">
-                      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-[11.5px] font-bold text-[var(--ink)]">
-                        <span>{t("Template dokumen & chat", "ID & screenshot templates")}</span>
-                        <span className="flex items-center gap-1.5 text-[10.5px] font-semibold text-[var(--muted)]">
-                          <span>e-KTP · Transfer · Chat</span>
-                          <span className="text-sm font-bold text-[var(--brand)] transition-transform group-open:rotate-45">+</span>
-                        </span>
-                      </summary>
+                    {/* Clean Inline Document Presets (No Nested Accordion Clutter) */}
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                        {t("Preset dokumen & bukti", "Document & receipt presets")}
+                      </span>
                       <div
-                        className="flex flex-wrap gap-1.5 border-t border-[var(--line)] px-3 py-2.5"
+                        className="flex flex-wrap gap-1.5"
                         role="group"
-                        aria-label={t("Template cepat dokumen & screenshot", "Quick ID and screenshot templates")}
+                        aria-label={t("Preset dokumen cepat", "Quick document presets")}
                       >
                         {(
                           [
                             { id: "ktp", label: "e-KTP" },
-                            { id: "card", label: t("Kartu Bank", "Bank Card") },
-                            { id: "resi", label: t("Resi Paket", "Shipping") },
-                            { id: "transfer", label: t("Bukti Transfer", "Transfer") },
-                            { id: "chat", label: "Chat WA / DM" },
+                            { id: "transfer", label: t("Transfer", "Transfer") },
+                            { id: "chat", label: "Chat WA" },
+                            { id: "card", label: t("Kartu", "Card") },
+                            { id: "resi", label: t("Resi", "Shipping") },
                           ] as Array<{ id: RedactTemplateId; label: string }>
                         ).map(tpl => (
                           <button
@@ -2131,16 +2298,69 @@ export function Workbench({
                             data-redact-template={tpl.id}
                             disabled={autoScanMode !== null || redacting}
                             onClick={() => void applyRedactTemplate(tpl.id)}
-                            className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 text-[11px] font-bold text-[var(--ink)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)]"
+                            className="inline-flex h-7 items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[11px] font-bold text-[var(--ink)] transition-colors hover:border-[var(--brand)] hover:text-[var(--brand)]"
                           >
                             {autoScanMode === tpl.id && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
                             <span>{tpl.label}</span>
                           </button>
                         ))}
                       </div>
-                    </details>
+                    </div>
 
-                    {/* Unified Apple-Style Settings Card: Style, Intensity & Watermark Switch */}
+                    {/* 2. Interactive Detected Areas Chip Strip (1-Click Select / Remove) */}
+                    {redactBoxes.length > 0 && (
+                      <div id="detectedBoxChips" className="flex flex-col gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2">
+                        <div className="flex items-center justify-between text-[10.5px] font-bold text-[var(--muted)]">
+                          <span>{t(`Area aktif (${redactBoxes.length})`, `Active areas (${redactBoxes.length})`)}</span>
+                          {selectedBoxId && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedBoxId(null)}
+                              className="text-[10.5px] font-bold text-[var(--brand)] hover:underline"
+                            >
+                              {t("Atur semua", "Edit all")}
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {redactBoxes.map((b, idx) => {
+                            const active = b.id === selectedBoxId;
+                            return (
+                              <span
+                                key={b.id}
+                                className={`inline-flex h-6 items-center gap-1 rounded-full border pl-2 pr-1 text-[10.5px] font-bold transition-colors ${
+                                  active
+                                    ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]"
+                                    : "border-[var(--line)] bg-[var(--bg)] text-[var(--ink)]"
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  aria-pressed={active}
+                                  onClick={() => setSelectedBoxId(active ? null : b.id)}
+                                  className="leading-none"
+                                >
+                                  {b.label || `Area ${idx + 1}`}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={t(`Hapus ${b.label || `Area ${idx + 1}`}`, `Remove ${b.label || `Area ${idx + 1}`}`)}
+                                  onClick={() => {
+                                    setRedactBoxes(prev => prev.filter(item => item.id !== b.id));
+                                    if (selectedBoxId === b.id) setSelectedBoxId(null);
+                                  }}
+                                  className="grid h-4 w-4 place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--danger)] hover:text-white"
+                                >
+                                  <X className="h-2.5 w-2.5" />
+                                </button>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 3. Unified Apple-Style Settings Card: Blur Default, Intensity & Watermark Switch */}
                     <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2.5 flex flex-col gap-2.5">
                       <div
                         role="group"
@@ -2149,9 +2369,9 @@ export function Workbench({
                       >
                         {(
                           [
-                            { id: "solid", label: t("Hitam Pekat", "Solid Black") },
                             { id: "blur", label: "Blur" },
                             { id: "pixelate", label: "Pixel" },
+                            { id: "solid", label: t("Hitam", "Solid") },
                             { id: "emoji", label: "Emoji" },
                           ] as Array<{ id: RedactStyle; label: string }>
                         ).map(st => (
@@ -2166,6 +2386,8 @@ export function Workbench({
                                 setRedactBoxes(prev =>
                                   prev.map(b => (b.id === selectedBoxId ? { ...b, style: st.id, emoji: redactEmoji } : b)),
                                 );
+                              } else if (redactBoxes.length > 0) {
+                                setRedactBoxes(prev => prev.map(b => ({ ...b, style: st.id, emoji: redactEmoji })));
                               }
                             }}
                             className={`h-8 rounded-lg text-[11.5px] font-bold ${
@@ -2208,14 +2430,11 @@ export function Workbench({
                             }}
                             className="w-full accent-[var(--brand)]"
                           />
-                          <p className="mt-1.5 flex items-start gap-1 text-[10px] leading-snug text-[var(--warn)]">
-                            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-                            <span>
-                              {t(
-                                "Blur/Pixel pada teks & angka tetap berisiko direkonstruksi ulang. Untuk NIK/rekening, pilih Hitam Pekat.",
-                                "Blur/Pixel over text or digits can be reconstructed forensically. Use Solid Black for IDs or bank numbers.",
-                              )}
-                            </span>
+                          <p className="mt-1 text-[10px] leading-snug text-[var(--muted)]">
+                            {t(
+                              "Untuk NIK atau nomor rekening sangat sensitif, tersedia opsi Hitam permanen.",
+                              "For highly sensitive ID or bank digits, irreversible Solid mode is also available.",
+                            )}
                           </p>
                         </div>
                       )}
@@ -2235,6 +2454,8 @@ export function Workbench({
                                     setRedactBoxes(prev =>
                                       prev.map(b => (b.id === selectedBoxId ? { ...b, emoji: em } : b)),
                                     );
+                                  } else if (redactBoxes.length > 0) {
+                                    setRedactBoxes(prev => prev.map(b => ({ ...b, emoji: em })));
                                   }
                                 }}
                                 className={`grid h-8 w-8 place-items-center rounded-lg border text-base ${

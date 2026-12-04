@@ -61,9 +61,9 @@ Ruang privasi tanpa jejak (**Zero-Trace Airlock**) **100% lokal di browser** unt
 - **Nama File Acak Hex (Default)**: seluruh unduhan otomatis dinamai ulang acak 10-hex kriptografis tanpa nama asli dan tanpa mencantumkan merek aplikasi.
 - **Smart Compress 1-Klik & Batch**: patokan `< 200 KB` (SSCASN/CPNS), `< 500 KB` (WA/Kampus), `< 1 MB` (Portal Kerja), ekspor PDF 0-metadata, serta **Resi Privasi Sirna PNG (`SHA-256`)**.
 
-### 2. Sensor Pekat, Scan Dokumen, OCR & Pas Foto (`Sensor & Scan`)
-- **Sensor Hitam Pekat (`#050506`) Default**: menutup wajah, NIK, nomor rekening, dan QR dengan blok hitam solid **yang tidak bisa direkonstruksi ulang** (tersedia pilihan Blur/Pixel/Emoji dengan peringatan forensik jujur mengenai batasan blur/pixel).
-- **1-Klik Pindai Otomatis + Watermark Verifikasi**: wajah, QR Code (+ **Cek Isi QR Offline**), NIK/HP/Email/Plat via OCR lokal, template `e-KTP`, `Kartu Bank`, `Resi Paket` (Auto-Crop & Auto-Straighten), `Bukti Transfer`, dan `Chat WA / DM`.
+### 2. Sensor Cerdas, Scan Dokumen, OCR & Pas Foto (`Sensor & Scan`)
+- **Sensor Blur Default + Pilihan Anti-Deblur**: menutup wajah, NIK, nomor rekening, dan QR dengan **Blur** secara default (serta opsi **Pixel**, **Hitam Pekat `#050506`** anti-rekonstruksi untuk angka sensitif, dan **Emoji**), plus kanvas interaktif berfitur **Zoom & Pan** (wheel, pinch, Spasi+geser, pintasan `+/-`/`0`).
+- **1-Klik Pindai Otomatis + Watermark Verifikasi**: wajah, QR Code (+ **Cek Isi QR Offline**), NIK/HP/Email/Plat via OCR lokal berpresisi kata, template `e-KTP` berjangkar wajah & kolom nilai, `Kartu Bank`, `Resi Paket` (Auto-Crop & Auto-Straighten), `Bukti Transfer`, dan `Chat WA / DM`.
 - **Scan Dokumen & Pas Foto**: perbaiki foto kertas tanpa watermark (Warna/BW), Hapus Background PNG Transparan, serta Pas Foto Merah (`#C8102E`) & Biru (`#0057B8`) lokal.
 
 ### 3. PDF, Office & Audio Lokal (`Dokumen & Audio`)

@@ -24,6 +24,7 @@ const compile = spawnSync(
     'src/engine/docscan.ts',
     'src/engine/textclean.ts',
     'src/engine/autodetect.ts',
+    'src/engine/viewport.ts',
     'src/engine/pdf.ts',
     'src/engine/office.ts',
     'src/engine/cleaner.ts',
@@ -69,6 +70,7 @@ const moduleUrls = Object.fromEntries(
     'engine/docscan.js',
     'engine/textclean.js',
     'engine/autodetect.js',
+    'engine/viewport.js',
     'engine/pdf.js',
     'engine/office.js',
     'engine/receipt.js',
@@ -88,7 +90,21 @@ const {
   stripTrackingUrls,
   inspectUrlSafety,
 } = await import(moduleUrls['engine/textclean.js']);
-const { isSensitiveOcrToken, isSensitiveOcrLine, estimateSensitiveBodyZones, estimateBodyZonesFromPose } = await import(moduleUrls['engine/autodetect.js']);
+const {
+  isSensitiveOcrToken,
+  isSensitiveOcrLine,
+  estimateSensitiveBodyZones,
+  estimateBodyZonesFromPose,
+  preprocessOcrPixels,
+  alignKtpBoxesFromLayout,
+  extractSensitiveBoxesFromLayout,
+} = await import(moduleUrls['engine/autodetect.js']);
+const {
+  MIN_ZOOM,
+  MAX_ZOOM,
+  clampViewportTransform,
+  zoomAtPoint,
+} = await import(moduleUrls['engine/viewport.js']);
 const { cleanPdfBlob, addWatermarkToPdfBlob, mergeFilesToCleanPdf, parsePageRanges, extractPdfPages, rotatePdfPages, signPdfBlob } = await import(moduleUrls['engine/pdf.js']);
 const { cleanOfficeBlob } = await import(moduleUrls['engine/office.js']);
 const { scanBuffer, detectOriginSummary } = await import(moduleUrls['engine/brands.js']);
@@ -971,7 +987,146 @@ test('RAM-only LLM Prompt Vault masks secrets/PII/custom terms consistently and 
   assert.doesNotMatch(restored.restored, /\uE100|\uE101/);
 });
 
+test('Zoom/pan viewport math preserves focal point under cursor and clamps pan bounds cleanly', () => {
+  const start = { zoom: 1, tx: 0, ty: 0 };
+  const zoomed = zoomAtPoint(start, 2, 160, 120, 800, 600, 500, 400);
+  assert.equal(zoomed.zoom, 2);
+  /* Cursor sits left/top of stage center (400, 300), so image translates positive toward cursor anchor */
+  assert.ok(zoomed.tx > 0 && zoomed.ty > 0, `Expected positive translation, got tx=${zoomed.tx}, ty=${zoomed.ty}`);
 
+  const maxed = clampViewportTransform({ zoom: 99, tx: 9999, ty: -9999 }, 800, 600, 500, 400);
+  assert.equal(maxed.zoom, MAX_ZOOM);
+  assert.ok(maxed.tx <= (500 * MAX_ZOOM - 800) / 2 + 36);
+  assert.ok(maxed.ty >= -((400 * MAX_ZOOM - 600) / 2 + 36));
 
+  const fitted = clampViewportTransform({ zoom: 1.0002, tx: 42, ty: -28 }, 800, 600, 500, 400);
+  assert.deepEqual(fitted, { zoom: MIN_ZOOM, tx: 0, ty: 0 });
+});
 
+test('OCR preprocessor suppresses cyan e-KTP background and amplifies dark ink contrast', () => {
+  const W = 80;
+  const H = 30;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const idx = (y * W + x) * 4;
+      const isText = y >= 10 && y <= 18 && x >= 15 && x <= 45;
+      if (isText) {
+        rgba[idx] = 28;
+        rgba[idx + 1] = 32;
+        rgba[idx + 2] = 36;
+      } else {
+        /* Cyan e-KTP guilloche background */
+        rgba[idx] = 105;
+        rgba[idx + 1] = 205;
+        rgba[idx + 2] = 238;
+      }
+      rgba[idx + 3] = 255;
+    }
+  }
+  const processed = preprocessOcrPixels(rgba, W, H);
+  const bgLum = processed[0];
+  const textLum = processed[(14 * W + 25) * 4];
+  assert.ok(bgLum >= 195, `Expected bright suppressed background, got ${bgLum}`);
+  assert.ok(textLum <= 25, `Expected crisp dark ink text, got ${textLum}`);
+  assert.ok(bgLum - textLum >= 175, `Insufficient ink/bg separation: ${bgLum - textLum}`);
+});
 
+test('alignKtpBoxesFromLayout places tight value-only boxes without overlapping labels, photo, or non-sensitive rows', () => {
+  const row = (y0, y1, parts) => ({
+    text: parts.map(p => p[0]).join(' '),
+    x0: parts[0][1],
+    y0,
+    x1: parts[parts.length - 1][2],
+    y1,
+    words: parts.map(([text, x0, x1]) => ({ text, x0, y0, x1, y1 })),
+  });
+  const lines = [
+    row(0.16, 0.20, [['NIK', 0.04, 0.10], [':', 0.26, 0.27], ['3171051203900001', 0.285, 0.56]]),
+    row(0.22, 0.255, [['Nama', 0.04, 0.12], [':', 0.27, 0.28], ['BUDI', 0.30, 0.38], ['SANTOSO', 0.39, 0.52]]),
+    row(0.265, 0.30, [['Tempat/Tgl', 0.04, 0.18], ['Lahir', 0.19, 0.26], [':', 0.27, 0.28], ['JAKARTA,', 0.30, 0.43], ['12-03-1990', 0.44, 0.59]]),
+    row(0.31, 0.345, [['Jenis', 0.04, 0.11], ['kelamin', 0.12, 0.21], [':', 0.27, 0.28], ['LAKI-LAKI', 0.30, 0.45]]),
+    row(0.355, 0.39, [['Alamat', 0.04, 0.14], [':', 0.27, 0.28], ['JL.', 0.30, 0.35], ['MERDEKA', 0.36, 0.48], ['NO.10', 0.49, 0.57]]),
+    row(0.40, 0.43, [['RT/RW', 0.06, 0.15], [':', 0.27, 0.28], ['001/002', 0.30, 0.41]]),
+    row(0.44, 0.47, [['Kel/Desa', 0.06, 0.17], [':', 0.27, 0.28], ['MENTENG', 0.30, 0.44]]),
+    row(0.48, 0.51, [['Kecamatan', 0.06, 0.19], [':', 0.27, 0.28], ['MENTENG', 0.30, 0.44]]),
+    row(0.52, 0.55, [['Agama', 0.04, 0.12], [':', 0.27, 0.28], ['ISLAM', 0.30, 0.39]]),
+    row(0.65, 0.68, [['JAKARTA', 0.72, 0.84], ['SELATAN', 0.85, 0.94]]),
+    row(0.69, 0.72, [['01-01-2026', 0.76, 0.90]]),
+  ];
+  const faces = [{ x: 0.74, y: 0.25, w: 0.15, h: 0.29 }];
+  const res = alignKtpBoxesFromLayout(lines, faces, 'blur', '🙈', 0.75, 1000);
+  assert.equal(res.anchored, true);
+
+  const nik = res.boxes.find(b => b.label === 'NIK');
+  const nama = res.boxes.find(b => b.label === 'Nama');
+  const ttl = res.boxes.find(b => b.label === 'TTL');
+  const addr = res.boxes.find(b => b.label === 'Alamat');
+  const sig = res.boxes.find(b => b.label === 'Tanda Tangan');
+  assert.ok(nik && nama && ttl && addr && sig);
+
+  /* Value-only horizontal precision & zero overlap with portrait photo */
+  assert.ok(nama.x >= 0.285 && nama.x + nama.w <= 0.665, `Nama misaligned: x=${nama.x}, x2=${nama.x + nama.w}`);
+  assert.ok(ttl.x >= 0.285 && ttl.x + ttl.w <= 0.665, `TTL misaligned: x=${ttl.x}, x2=${ttl.x + ttl.w}`);
+  assert.ok(addr.x >= 0.285 && addr.x + addr.w <= 0.665, `Alamat crossed photo/label: x=${addr.x}, x2=${addr.x + addr.w}`);
+
+  /* Vertical row isolation: never spill across rows */
+  assert.ok(nik.y + nik.h <= 0.222, `NIK spilled into Nama: y2=${nik.y + nik.h}`);
+  assert.ok(ttl.y + ttl.h <= 0.312, `TTL spilled into Jenis Kelamin: y2=${ttl.y + ttl.h}`);
+  assert.ok(addr.y + addr.h <= 0.52, `Alamat spilled into Agama: y2=${addr.y + addr.h}`);
+  assert.ok(sig.y >= 0.724, `Tanda Tangan overlapped date/city: sig.y=${sig.y}`);
+});
+
+test('extractSensitiveBoxesFromLayout bounds only matched PII values including spaced OCR-confused NIK and HP', () => {
+  const lines = [
+    {
+      text: 'NIK : 3171 0512 O390 0001',
+      x0: 0.05,
+      y0: 0.18,
+      x1: 0.62,
+      y1: 0.22,
+      words: [
+        { text: 'NIK', x0: 0.05, y0: 0.18, x1: 0.11, y1: 0.22 },
+        { text: ':', x0: 0.25, y0: 0.18, x1: 0.26, y1: 0.22 },
+        { text: '3171', x0: 0.28, y0: 0.18, x1: 0.35, y1: 0.22 },
+        { text: '0512', x0: 0.36, y0: 0.18, x1: 0.43, y1: 0.22 },
+        { text: 'O390', x0: 0.44, y0: 0.18, x1: 0.51, y1: 0.22 },
+        { text: '0001', x0: 0.52, y0: 0.18, x1: 0.60, y1: 0.22 },
+      ],
+    },
+    {
+      text: 'No. HP: 0812-3456-7890',
+      x0: 0.05,
+      y0: 0.30,
+      x1: 0.58,
+      y1: 0.34,
+      words: [
+        { text: 'No.', x0: 0.05, y0: 0.30, x1: 0.10, y1: 0.34 },
+        { text: 'HP:', x0: 0.11, y0: 0.30, x1: 0.17, y1: 0.34 },
+        { text: '0812-3456-7890', x0: 0.28, y0: 0.30, x1: 0.58, y1: 0.34 },
+      ],
+    },
+    {
+      text: 'Plat B 1234 ABC',
+      x0: 0.05,
+      y0: 0.42,
+      x1: 0.42,
+      y1: 0.46,
+      words: [
+        { text: 'Plat', x0: 0.05, y0: 0.42, x1: 0.12, y1: 0.46 },
+        { text: 'B', x0: 0.15, y0: 0.42, x1: 0.18, y1: 0.46 },
+        { text: '1234', x0: 0.19, y0: 0.42, x1: 0.29, y1: 0.46 },
+        { text: 'ABC', x0: 0.30, y0: 0.42, x1: 0.40, y1: 0.46 },
+      ],
+    },
+  ];
+  const boxes = extractSensitiveBoxesFromLayout(lines, 'blur', '🙈', 0.75, 2000);
+  assert.equal(boxes.length, 3);
+  const nik = boxes.find(b => b.label === 'NIK');
+  const hp = boxes.find(b => b.label === 'No. HP');
+  const plat = boxes.find(b => b.label === 'Plat Nomor');
+  assert.ok(nik && hp && plat);
+  assert.ok(nik.x >= 0.27 && nik.x + nik.w <= 0.62);
+  assert.ok(hp.x >= 0.27 && hp.x + hp.w <= 0.60);
+  assert.ok(plat.x >= 0.14 && plat.x + plat.w <= 0.42);
+});

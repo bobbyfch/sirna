@@ -17,6 +17,9 @@ interface RedactionCanvasProps {
   watermarkOpacity?: number;
   boxes: RedactBox[];
   selectedBoxId: string | null;
+  zoom?: number;
+  panActive?: boolean;
+  multiTouchActive?: boolean;
   onSelectBox: (id: string | null) => void;
   onAddBox: (box: RedactBox) => void;
   onUpdateBox: (id: string, patch: Partial<RedactBox>) => void;
@@ -40,6 +43,9 @@ export function RedactionCanvas({
   watermarkOpacity = 0.36,
   boxes,
   selectedBoxId,
+  zoom = 1,
+  panActive = false,
+  multiTouchActive = false,
   onSelectBox,
   onAddBox,
   onUpdateBox,
@@ -51,6 +57,14 @@ export function RedactionCanvas({
   const [draft, setDraft] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const dragRef = useRef<DragState | null>(null);
 
+  /* Cancel any active box drag if 2-finger pinch/pan starts */
+  useEffect(() => {
+    if (multiTouchActive) {
+      dragRef.current = null;
+      setDraft(null);
+    }
+  }, [multiTouchActive]);
+
   /* Repaint live redaction & watermark preview */
   useEffect(() => {
     const img = imgRef.current;
@@ -58,9 +72,11 @@ export function RedactionCanvas({
     if (!img || !cv || imgLoadTick === 0 || !img.naturalWidth) return;
 
     const rect = img.getBoundingClientRect();
-    const w = Math.max(1, Math.round(rect.width));
-    const h = Math.max(1, Math.round(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(img.offsetWidth || img.clientWidth || rect.width));
+    const h = Math.max(1, Math.round(img.offsetHeight || img.clientHeight || rect.height));
+    const safeZoom = Math.max(1, zoom);
+    const invZ = 1 / safeZoom;
+    const dpr = Math.min((window.devicePixelRatio || 1) * Math.min(safeZoom, 2.5), 3.5);
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
     const ctx = cv.getContext("2d");
@@ -78,22 +94,25 @@ export function RedactionCanvas({
 
       ctx.save();
       ctx.strokeStyle = isSel ? "#34D399" : "rgba(52, 211, 153, 0.78)";
-      ctx.lineWidth = isSel ? 2.2 : 1.5;
-      if (!isSel) ctx.setLineDash([4, 3]);
+      ctx.lineWidth = (isSel ? 2.2 : 1.5) * invZ;
+      if (!isSel) ctx.setLineDash([4 * invZ, 3 * invZ]);
       ctx.strokeRect(bx, by, bw, bh);
       ctx.setLineDash([]);
 
-      /* Compact label tag for template/auto boxes */
+      /* Compact label tag for template/auto boxes (constant screen size under zoom) */
       if (box.label) {
         const tag = box.label;
-        ctx.font = "700 10px system-ui, -apple-system, sans-serif";
-        const tw = ctx.measureText(tag).width + 10;
-        const ty = Math.max(2, by - 17);
+        const fontPx = Math.max(3.5, 10 * invZ);
+        const pillH = 16 * invZ;
+        const padX = 5 * invZ;
+        ctx.font = `700 ${fontPx}px system-ui, -apple-system, sans-serif`;
+        const tw = ctx.measureText(tag).width + padX * 2;
+        const ty = Math.max(2 * invZ, by - (pillH + 1 * invZ));
         ctx.fillStyle = isSel ? "#0F7B55" : "rgba(9, 9, 11, 0.88)";
-        ctx.fillRect(bx, ty, tw, 16);
+        ctx.fillRect(bx, ty, tw, pillH);
         ctx.fillStyle = "#FFFFFF";
         ctx.textBaseline = "middle";
-        ctx.fillText(tag, bx + 5, ty + 8.5);
+        ctx.fillText(tag, bx + padX, ty + pillH * 0.53);
       }
 
       /* 4 corner resize handles when selected */
@@ -106,10 +125,10 @@ export function RedactionCanvas({
         ];
         for (const [cx, cy] of corners) {
           ctx.beginPath();
-          ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+          ctx.arc(cx, cy, 5.5 * invZ, 0, Math.PI * 2);
           ctx.fillStyle = "#FFFFFF";
           ctx.fill();
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2 * invZ;
           ctx.strokeStyle = "#0F7B55";
           ctx.stroke();
         }
@@ -129,7 +148,7 @@ export function RedactionCanvas({
         });
         ctx.save();
         ctx.strokeStyle = "#34D399";
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2 * invZ;
         ctx.strokeRect(clamped.x * w, clamped.y * h, clamped.w * w, clamped.h * h);
         ctx.restore();
       }
@@ -138,7 +157,7 @@ export function RedactionCanvas({
     if (watermarkText.trim()) {
       paintVerificationWatermark(ctx, w, h, watermarkText, watermarkOpacity);
     }
-  }, [boxes, draft, emoji, imageUrl, imgLoadTick, selectedBoxId, strength, style, watermarkOpacity, watermarkText]);
+  }, [boxes, draft, emoji, imageUrl, imgLoadTick, selectedBoxId, strength, style, watermarkOpacity, watermarkText, zoom]);
 
   /* Re-render overlay on window resize */
   useEffect(() => {
@@ -176,7 +195,8 @@ export function RedactionCanvas({
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0 && e.pointerType === "mouse") return;
+    if (panActive || multiTouchActive) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const { x, y, pxW, pxH } = toNorm(e);
 
@@ -293,25 +313,29 @@ export function RedactionCanvas({
         onPointerMove={onPointerMove}
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
-        className="absolute inset-0 h-full w-full cursor-crosshair touch-none rounded-xl"
+        className={`absolute inset-0 h-full w-full touch-none rounded-xl ${
+          panActive ? "pointer-events-none cursor-grab" : "cursor-crosshair"
+        }`}
       />
       {/* Quick floating delete badge on selected box */}
-      {selectedBox && (
+      {selectedBox && !panActive && (
         <button
           type="button"
           id="deleteSelectedBoxBtn"
           aria-label="Hapus area sensor terpilih"
           title="Hapus area ini (Del / Backspace)"
+          onPointerDown={e => e.stopPropagation()}
           onClick={e => {
             e.stopPropagation();
             onRemoveBox(selectedBox.id);
             onSelectBox(null);
           }}
           style={{
-            left: `calc(${(selectedBox.x + selectedBox.w) * 100}% - 10px)`,
-            top: `calc(${selectedBox.y * 100}% - 10px)`,
+            left: `${(selectedBox.x + selectedBox.w) * 100}%`,
+            top: `${selectedBox.y * 100}%`,
+            transform: `translate(-50%, -50%) scale(${1 / Math.max(1, zoom)})`,
           }}
-          className="absolute z-20 grid h-6 w-6 place-items-center rounded-full bg-[var(--danger)] text-[11px] font-extrabold text-white shadow-md hover:scale-105"
+          className="absolute z-20 grid h-6 w-6 place-items-center rounded-full bg-[var(--danger)] text-[11px] font-extrabold text-white shadow-md hover:brightness-110"
         >
           ×
         </button>
