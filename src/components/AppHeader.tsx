@@ -9,6 +9,10 @@ interface AppHeaderProps {
   onBack?: () => void;
   onHistory: () => void;
   onHelp?: () => void;
+  fileName?: string;
+  fileDetail?: string;
+  saveHistory: boolean;
+  onToggleSaveHistory: (next: boolean) => void;
   hasSession: boolean;
   onBurnSession: () => void;
   autoBurnMinutes: 0 | 5 | 15;
@@ -17,7 +21,7 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({
-  dark, onToggleTheme, onAddFiles, onBack, onHistory, onHelp, hasSession,
+  dark, onToggleTheme, onAddFiles, onBack, onHistory, onHelp, fileName, fileDetail, saveHistory, onToggleSaveHistory, hasSession,
   onBurnSession, autoBurnMinutes, autoBurnLeftSec, onCycleAutoBurn,
 }: AppHeaderProps) {
   const { t, lang, setLang } = useI18n();
@@ -68,7 +72,7 @@ export function AppHeader({
             {onBack ? (
               <button type="button" id="editorBackBtn" onClick={onBack} className="sirna-back-action"
                 aria-label={t("Kembali ke beranda", "Back to home")}>
-                <ArrowLeft size={20} aria-hidden="true" /><span>Sirna</span>
+                <ArrowLeft size={20} aria-hidden="true" /><span className="sirna-header-file"><span className="sirna-header-filename" title={fileName}>{fileName || "Sirna"}</span>{fileDetail && <small>{fileDetail}</small>}</span>
               </button>
             ) : (
               <><img src="/assets/logo.svg" alt="" width={28} height={28} /><span>Sirna</span></>
@@ -109,6 +113,7 @@ export function AppHeader({
               onClick={() => { setOpen(false); onHistory(); }}>
               <History size={19} aria-hidden="true" /><span>{t("Riwayat", "Recent files")}</span>
             </button>
+            <button type="button" id="ephemeralToggle" className="sirna-setting-row" role="switch" aria-checked={saveHistory} onClick={() => onToggleSaveHistory(!saveHistory)}><History size={19} aria-hidden="true" /><span>{t("Simpan riwayat lokal", "Save local history")}</span><small>{saveHistory ? t("Aktif", "On") : t("Mati", "Off")}</small></button>
             <button type="button" id="autoBurnBtn" className="sirna-setting-row" onClick={onCycleAutoBurn}
               aria-label={t(`Hapus sesi otomatis: ${timer}. Ketuk untuk mengganti durasi.`, `Auto-clear session: ${timer}. Tap to cycle duration.`)}>
               <Clock size={19} aria-hidden="true" /><span>{t("Hapus sesi otomatis", "Auto-clear session")}</span><small className="telemetry-mono">{timer}</small>

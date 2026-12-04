@@ -1639,6 +1639,9 @@ function AppContent() {
           autoBurnLeftSec={autoBurnLeftSec}
           onCycleAutoBurn={cycleAutoBurn}
           onToggleTheme={toggleTheme}
+          saveHistory={saveHistory}
+          onToggleSaveHistory={toggleSaveHistory}
+          onHelp={() => { setActiveTool(null); requestAnimationFrame(() => { const panel = document.getElementById("faqSection"); if (panel instanceof HTMLDetailsElement) panel.open = true; panel?.scrollIntoView({ block: "start" }); }); }}
           onAddFiles={() => fileInputRef.current?.click()}
           onAddVideo={() => videoInputRef.current?.click()}
           onSwitchTool={handleSwitchTool}

@@ -394,7 +394,7 @@ export function HomeView({
 
       <AppHeader dark={dark} onToggleTheme={onToggleTheme} onAddFiles={onPickFiles}
         onHistory={() => { const panel = document.getElementById("historySection"); if (panel instanceof HTMLDetailsElement) panel.open = true; panel?.scrollIntoView({ block: "start" }); }}
-        hasSession={hasBurnableData} onBurnSession={onBurnSession} onHelp={() => { const panel = document.getElementById("faqSection"); if (panel instanceof HTMLDetailsElement) panel.open = true; panel?.scrollIntoView({ block: "start" }); }}
+        hasSession={hasBurnableData} onBurnSession={onBurnSession} saveHistory={saveHistory} onToggleSaveHistory={onToggleSaveHistory} onHelp={() => { const panel = document.getElementById("faqSection"); if (panel instanceof HTMLDetailsElement) panel.open = true; panel?.scrollIntoView({ block: "start" }); }}
         autoBurnMinutes={autoBurnMinutes} autoBurnLeftSec={autoBurnLeftSec} onCycleAutoBurn={onCycleAutoBurn} />
 
       <main className="sirna-home-main mx-auto w-full flex-1 px-4 sm:px-6 pb-8">
@@ -457,7 +457,7 @@ export function HomeView({
 
                 {/* Custom Always-Hide Terms Input */}
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="customTermsInput" className="text-[11px] font-bold text-[var(--muted)]">
+                  <label htmlFor="customTermsInput" className="text-xs font-medium text-[var(--muted)]">
                     {t("Daftar kata rahasia tambahan (opsional, pisahkan koma):", "Custom always-hide terms (optional, comma-separated):")}
                   </label>
                   <input
@@ -727,7 +727,7 @@ export function HomeView({
                   </p>
 
                   <div
-                    className="mt-5 flex flex-wrap items-center justify-center gap-2"
+                    className="mt-5 flex w-full flex-wrap items-center justify-center gap-2"
                     onClick={e => e.stopPropagation()}
                   >
                     <button
@@ -776,7 +776,7 @@ export function HomeView({
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--subtle)] px-3 py-2">
                   <div
                     role="group"
-                    aria-label={t("Tingkat sanitasi", "Sanitization level")}
+                    aria-label={t("Tingkat pembersihan", "Cleaning level")}
                     className="inline-flex rounded-[10px] bg-[var(--subtle)] p-0.5"
                   >
                     <button
@@ -867,7 +867,7 @@ export function HomeView({
                     type="button"
                     data-home-mode={m.id}
                     aria-pressed={active}
-                    onClick={() => onChangeHomeMode(m.id)}
+                    onClick={() => { onChangeHomeMode(m.id); requestAnimationFrame(() => document.querySelector(".sirna-stage")?.scrollIntoView({ block: "nearest" })); }}
                     className="sirna-quick-tool"
                   >
                     <span className="sirna-quick-icon"><Icon className="h-5 w-5" aria-hidden="true" /></span>
@@ -879,13 +879,13 @@ export function HomeView({
           </div>
 
 
-          <details className="sirna-examples mt-4" id="examplesDisclosure">
+          {homeMode !== "text" && <details className="sirna-examples mt-4" id="examplesDisclosure">
             <summary className="sirna-disclosure">{t("Coba file contoh", "Try sample files")}</summary>
           {/* Contextual Sample Try-Out Rows */}
           {homeMode === "all" && (
             <div id="sampleRow" className="mx-auto mt-5 max-w-[640px]">
               <p className="mb-2.5 text-xs font-semibold text-[var(--muted)]">
-                {t("Coba foto contoh (AI & C2PA)", "Try sample photos (AI & C2PA)")}
+                {t("Contoh foto", "Sample photos")}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="group" aria-label={t("Foto contoh berlabel AI", "AI-labeled sample photos")}>
                 {SAMPLES.map(s => (
@@ -1023,7 +1023,7 @@ export function HomeView({
               </div>
             </div>
           )}
-          </details>
+          </details>}
           <div className="mt-4 flex flex-col items-start gap-2">
             <button
               type="button"
@@ -1040,7 +1040,7 @@ export function HomeView({
               )}
               <span>
                 {isOnline
-                  ? t("Diproses di perangkat · Detail", "On-device processing · Details")
+                  ? t("Pemrosesan di perangkat", "On-device processing")
                   : t("Offline · Diproses di perangkat", "Offline · On-device processing")}
               </span>
             </button>
@@ -1116,29 +1116,6 @@ export function HomeView({
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2">
-                <label htmlFor="ephemeralToggle" className="cursor-pointer text-xs font-bold text-[var(--ink)]">
-                  {t("Simpan riwayat lokal", "Save local history")}
-                </label>
-                <button
-                  id="ephemeralToggle"
-                  type="button"
-                  role="switch"
-                  aria-checked={saveHistory}
-                  onClick={() => onToggleSaveHistory(!saveHistory)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                    saveHistory ? "bg-[var(--brand)]" : "bg-[var(--subtle)] border border-[var(--line)]"
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4.5 w-4.5 rounded-full shadow-xs transition-transform ${
-                      saveHistory
-                        ? "translate-x-[22px] bg-[var(--brand-ink)]"
-                        : "translate-x-[3px] bg-[var(--ink)]"
-                    }`}
-                  />
-                </button>
-              </div>
               {history.length > 0 && (
                 <button
                   type="button"

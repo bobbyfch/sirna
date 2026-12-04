@@ -538,3 +538,22 @@ details[open] > .sirna-disclosure::after { transform: rotate(225deg); }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .sirna-header-glass, .sirna-workbench-dock, .glass-chrome, .glass-pill { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 }
+
+/* Keep filenames readable without crowding the security actions. */
+#editorTopBar .sirna-header-brand, #editorTopBar .sirna-back-action { min-width: 0; flex: 1; text-align: left; }
+#editorTopBar .sirna-back-action > svg { flex: none; }
+.sirna-header-file { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.2; }
+.sirna-header-filename { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 650; letter-spacing: -.015em; }
+.sirna-header-file small { font-size: 11px; color: var(--muted); font-weight: 450; letter-spacing: 0; }
+.sirna-header-actions { flex: none; }
+.sirna-inspector #privacyReceipt, .sirna-inspector #exportOptions, .sirna-inspector #voidDiffCard { margin-top: 2px; }
+.sirna-inspector #settingsCard > div > p { font-size: 13px; line-height: 1.45; }
+.sirna-inspector #inspectorDisclosure { border-bottom: 0; }
+.sirna-inspector #inspectorDisclosure summary > span:nth-child(2) { display: none; }
+.sirna-inspector .meta-input { font-size: 14px; min-height: 44px; }
+.sirna-workspace #shellVersions { background: transparent; border-radius: 12px; }
+.sirna-workspace #shellVersions button { border-radius: 10px; }
+.sirna-workspace #shellCompare { min-height: 44px; }
+.sirna-home #historySection [aria-label] { overflow-wrap: anywhere; }
+@media (max-width: 1023px) { html:has(.sirna-workbench) { scroll-padding-top: 80px; scroll-padding-bottom: 150px; } }
+@media (max-width: 767px) { .sirna-inspector input:not([type="range"]), .sirna-inspector textarea, .sirna-inspector select { font-size: 16px; } }

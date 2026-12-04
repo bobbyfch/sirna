@@ -98,6 +98,9 @@ interface WorkbenchProps {
   autoBurnLeftSec: number | null;
   onCycleAutoBurn: () => void;
   onToggleTheme: () => void;
+  saveHistory: boolean;
+  onToggleSaveHistory: (next: boolean) => void;
+  onHelp: () => void;
   onAddFiles: () => void;
   onAddVideo: () => void;
   onSwitchTool: (tool: ToolId) => void;
@@ -157,6 +160,9 @@ export function Workbench({
   autoBurnLeftSec,
   onCycleAutoBurn,
   onToggleTheme,
+  saveHistory,
+  onToggleSaveHistory,
+  onHelp,
   onAddFiles,
   onAddVideo,
   onSwitchTool,
@@ -693,7 +699,7 @@ export function Workbench({
   return (
     <div id="panel-cleaner" className="sirna-workbench min-h-dvh flex flex-col">
       <AppHeader dark={dark} onToggleTheme={onToggleTheme} onAddFiles={onAddFiles}
-        onBack={onBack} onHistory={onOpenHistory} hasSession onBurnSession={onBurnSession}
+        onBack={onBack} onHistory={onOpenHistory} onHelp={onHelp} fileName={selected.file.name} fileDetail={`${formatBytes(curVersion?.blob.size ?? selected.file.size)}${items.length > 1 ? ` · ${selectedIndex + 1}/${items.length}` : ""}`} saveHistory={saveHistory} onToggleSaveHistory={onToggleSaveHistory} hasSession onBurnSession={onBurnSession}
         autoBurnMinutes={autoBurnMinutes} autoBurnLeftSec={autoBurnLeftSec} onCycleAutoBurn={onCycleAutoBurn} />
 
       {/* Spatial Workbench Grid */}
@@ -701,16 +707,7 @@ export function Workbench({
         {/* Left/Center Darkroom Matte Stage */}
         <section className="sirna-preview darkroom-matte flex flex-col gap-3 p-3 sm:p-5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-            <div className="flex items-baseline gap-2 min-w-0">
-              <strong id="shellFileName" className="truncate text-[13px] font-bold" title={selected.file.name}>
-                {selected.file.name}
-              </strong>
-              {items.length > 1 && (
-                <span className="telemetry-mono shrink-0 text-xs font-semibold text-[var(--muted)]">
-                  {selectedIndex + 1} / {items.length}
-                </span>
-              )}
-            </div>
+            <p id="shellFileName" className="text-sm font-medium text-[var(--muted)] truncate" title={selected.file.name}>{isOriginal ? t("Pratinjau asli", "Original preview") : t("Pratinjau hasil", "Result preview")}</p>
             <div className="flex items-center gap-1.5 shrink-0">
               {canCompare && (
                 <button
@@ -1329,7 +1326,7 @@ export function Workbench({
                     : t("Versi asli · Terdeteksi jejak AI", "Original · AI trace detected")
                   : selected.aiVerdict === "camera-c2pa"
                     ? t("Versi asli · Klaim kamera C2PA belum divalidasi", "Original · Unvalidated C2PA camera claim")
-                    : t("Versi asli · Ada info kamera & metadata", "Original · Camera info & metadata found")}
+                    : t("Versi asli · Tinjau metadata", "Original · Review metadata")}
               </span>
             ) : curScan?.hasAI ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--warn-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--warn)]">
@@ -1365,23 +1362,25 @@ export function Workbench({
               className="rounded-xl border border-[var(--clean)]/25 bg-[var(--clean-soft)] p-3 text-[11.5px] leading-relaxed text-[var(--ink)]"
             >
               <strong className="block font-bold text-[var(--clean)]">
-                Tidak perlu diproses ulang
+                {t("Tidak perlu diproses ulang", "No repeat processing needed")}
               </strong>
               <p className="mt-0.5 text-[var(--muted)]">
-                Pemeriksaan tidak menemukan penanda yang dikenali. Ini bukan jaminan file aman.
-                {selected.kind === "image"
-                  ? " Kamu tetap bisa memakai Sensor, ubah format, atau Smart Compress jika diperlukan."
-                  : ""}
+                {t("Pemeriksaan tidak menemukan penanda yang dikenali. Ini bukan jaminan file aman.", "No recognized markers were found. This is not a safety guarantee.")}
+                {selected.kind === "image" ? t(" Gunakan sensor atau ubah format jika perlu.", " Use redaction or change format if needed.") : ""}
               </p>
             </div>
           )}
 
           {activeTool === "clean" && isOriginal && !selected.alreadyClean && (
             <p className="text-xs text-[var(--muted)]">
-              Sedang melihat versi asli. Pilih <strong>Bersih</strong> untuk mengunduh.
+              {t("Sedang melihat versi asli. Pilih versi hasil untuk mengunduh.", "Viewing the original. Select an output version to download.")}
             </p>
           )}
 
+          {activeTool === "clean" && (originSummary || removedLabels.length > 0 || origScan?.found.length || promptText) ? (
+            <details className="sirna-section" id="provenanceDetails">
+              <summary className="sirna-disclosure">{t("Asal konten & metadata tambahan", "Provenance & extra metadata")}</summary>
+              <div className="flex flex-col gap-3 pb-3">
           {/* Human-Readable Creator / AI Origin Card + Brand Logos (Clean mode) */}
           {activeTool === "clean" && originSummary && (!isOriginal ? removedLabels.length > 0 : true) ? (
             <OriginCard origin={originSummary} removed={!isOriginal} />
@@ -1389,7 +1388,7 @@ export function Workbench({
             <>
               {activeTool === "clean" && !isOriginal && removedLabels.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-[var(--muted)]">Dihapus</span>
+                  <span className="text-[11px] font-semibold text-[var(--muted)]">{t("Dilaporkan dihapus", "Reported removed")}</span>
                   {removedLabels.slice(0, 4).map(lbl => (
                     <BrandChip key={lbl} label={lbl} removed />
                   ))}
@@ -1398,7 +1397,7 @@ export function Workbench({
 
               {activeTool === "clean" && isOriginal && origScan && origScan.found.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-[var(--muted)]">Terdeteksi</span>
+                  <span className="text-[11px] font-semibold text-[var(--muted)]">{t("Terdeteksi", "Detected")}</span>
                   {origScan.found.slice(0, 3).map(lbl => (
                     <BrandChip key={lbl} label={lbl} />
                   ))}
@@ -1428,6 +1427,11 @@ export function Workbench({
               <p className="line-clamp-2 text-[11.5px] leading-relaxed text-[var(--ink)]">{promptText}</p>
             </div>
           )}
+
+
+              </div>
+            </details>
+          ) : null}
 
           {/* Contextual tool controls */}
           <h2 className="sirna-inspector-heading">{activeTool === "redact" ? t("Lindungi isi foto", "Protect photo contents") : activeTool === "meta" ? t("Metadata", "Metadata") : activeTool === "watermark" ? "Watermark" : t("Pengaturan hasil", "Output settings")}</h2>
@@ -2580,7 +2584,7 @@ export function Workbench({
 
               {settingsOutdated && (
                 <p className="text-[11px] font-semibold text-[var(--warn)]">
-                  Format, kualitas, atau target ukuran berubah. Terapkan sebelum mengunduh.
+                  {t("Pengaturan hasil berubah. Terapkan sebelum mengunduh.", "Output settings changed. Apply before downloading.")}
                 </p>
               )}
               {curVersion?.note && !settingsOutdated && (
@@ -2743,7 +2747,7 @@ export function Workbench({
         <div
           id="toolBar"
           role="group"
-          aria-label={t("Ganti alat", "Switch tool")}
+          aria-label={t("Alat untuk file ini", "Tools for this file")}
           className="sirna-tool-rail grid w-full grid-cols-4 items-center gap-1 p-1"
         >
           {(

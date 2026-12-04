@@ -1,4 +1,4 @@
-import { CheckCircle, WarningCircle } from "@phosphor-icons/react";
+import { CheckCircle, AlertCircle } from "lucide-react";
 import { LABEL_LOGOS, type BrandLogo, type OriginSummary } from "../engine/brands";
 import { useI18n } from "../i18n";
 
@@ -196,12 +196,12 @@ export function OriginCard({ origin, removed }: OriginCardProps) {
             >
               {removed ? (
                 <>
-                  <CheckCircle weight="duotone" className="h-3 w-3" />
+                  <CheckCircle className="h-3 w-3" />
                   {t("Dihapus", "Removed")}
                 </>
               ) : (
                 <>
-                  <WarningCircle weight="duotone" className="h-3 w-3" />
+                  <AlertCircle className="h-3 w-3" />
                   {t("Terdeteksi", "Detected")}
                 </>
               )}
