@@ -1,13 +1,9 @@
 # These headers apply to static assets served by Cloudflare Workers.
-# CSP untuk Sirna (Vite): Tailwind + JSZip sekarang dibundel lokal — tidak
-# ada lagi origin eksternal yang dipakai halaman. Inline script tema (head)
-# + atribut style masih dipakai, jadi 'unsafe-inline' diperlukan untuk
-# script-src dan style-src. blob: di img-src/media-src untuk pratinjau file
-# via URL.createObjectURL, data: untuk favicon SVG inline.
-# Pivot 19 Nov 2026 (tanpa model): tidak ada lagi unduhan runtime/model —
-# tidak ada blob: di script-src/connect-src, tidak ada 'unsafe-eval' /
-# 'wasm-unsafe-eval', tidak ada host model, tidak ada COOP/COEP
-# (SharedArrayBuffer/WASM multi-thread sudah tidak dipakai).
+# CSP untuk Sirna (Vite): Tailwind + JSZip + ONNX/MediaPipe/Tesseract/HEIC
+# seluruhnya self-hosted di origin 'self' (0 byte jaringan keluar). Inline
+# script tema (head) + atribut style UI masih dipakai, jadi 'unsafe-inline'
+# diperlukan untuk script-src dan style-src; 'wasm-unsafe-eval' hanya untuk
+# eksekusi runtime WASM lokal. blob:/data: lokal untuk pratinjau file & worker.
 #
 /*
   X-Content-Type-Options: nosniff

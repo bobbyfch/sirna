@@ -1,5 +1,7 @@
-/* Sirna v2 — 100% browser-local Office (DOCX/XLSX/PPTX) metadata cleaner.
+/* Sirna Void — 100% browser-local Office (DOCX/XLSX/PPTX) deep metadata & embedded-media scrubber.
    Reuses existing lazy-loaded JSZip — 0 KB new dependencies. */
+
+import { stripJpegMeta, stripPngMeta, stripWebpMeta } from "./cleaner";
 
 export interface OfficeCleanResult {
   blob: Blob;
@@ -29,6 +31,8 @@ const APP_FIELDS: Array<{ tag: string; label: string }> = [
   { tag: "AppVersion", label: "Versi aplikasi" },
   { tag: "Template", label: "Template" },
 ];
+
+const EPOCH_ZIP_DATE = new Date(Date.UTC(1980, 0, 1, 12, 0, 0));
 
 function stripXmlTagValues(xml: string, fields: Array<{ tag: string; label: string }>, removed: string[]): string {
   let next = xml;
@@ -74,14 +78,14 @@ export async function cleanOfficeBlob(file: Blob, name: string): Promise<OfficeC
   if (coreFile) {
     const xml = await coreFile.async("string");
     const cleaned = stripXmlTagValues(xml, CORE_FIELDS, removed);
-    zip.file("docProps/core.xml", cleaned);
+    zip.file("docProps/core.xml", cleaned, { date: EPOCH_ZIP_DATE });
   }
 
   const appFile = zip.file("docProps/app.xml");
   if (appFile) {
     const xml = await appFile.async("string");
     const cleaned = stripXmlTagValues(xml, APP_FIELDS, removed);
-    zip.file("docProps/app.xml", cleaned);
+    zip.file("docProps/app.xml", cleaned, { date: EPOCH_ZIP_DATE });
   }
 
   if (zip.file("docProps/custom.xml")) {
@@ -95,27 +99,108 @@ export async function cleanOfficeBlob(file: Blob, name: string): Promise<OfficeC
     removed.push("Thumbnail dokumen");
   }
 
-  /* Auto-strip Office comments & anonymize Track Changes author names */
-  const commentPaths = [
+  /* Auto-strip Office comments, people identity list, customXml & printer settings */
+  const exactPathsToRemove = [
     "word/comments.xml",
     "word/commentsExtended.xml",
     "word/commentsIds.xml",
+    "word/people.xml",
+    "xl/persons/person.xml",
     "ppt/commentAuthors.xml",
   ];
-  for (const cp of commentPaths) {
+  for (const cp of exactPathsToRemove) {
     if (zip.file(cp)) {
       zip.remove(cp);
-      removed.push("Komentar dokumen");
+      removed.push(cp.includes("people") || cp.includes("person") ? "Daftar Penulis" : "Komentar dokumen");
     }
   }
+
+  const entryPaths = Object.keys(zip.files);
+  for (const p of entryPaths) {
+    const entry = zip.files[p];
+    if (!entry || entry.dir) continue;
+    if (/^customXml\//i.test(p)) {
+      zip.remove(p);
+      removed.push("Custom XML");
+      continue;
+    }
+    if (/\/printerSettings\//i.test(p)) {
+      zip.remove(p);
+      removed.push("Info Printer");
+      continue;
+    }
+    if (/^xl\/(?:comments\d+|threadedComments\/[^/]+)\.xml$/i.test(p) || /^ppt\/comments\/[^/]+\.xml$/i.test(p)) {
+      zip.remove(p);
+      removed.push("Komentar dokumen");
+      continue;
+    }
+
+    /* Strip speaker notes text in PowerPoint */
+    if (/^ppt\/notesSlides\/notesSlide\d+\.xml$/i.test(p)) {
+      const noteXml = await entry.async("string");
+      const strippedNotes = noteXml.replace(/<a:t\b[^>]*>[\s\S]*?<\/a:t>/gi, "<a:t></a:t>");
+      if (strippedNotes !== noteXml) {
+        zip.file(p, strippedNotes, { date: EPOCH_ZIP_DATE });
+        removed.push("Speaker Notes PPT");
+      }
+      continue;
+    }
+
+    /* Scrub EXIF/GPS/C2PA inside embedded media images (word/media, xl/media, ppt/media) */
+    if (/^(?:word|xl|ppt)\/media\/.+\.(?:jpe?g|png|webp)$/i.test(p)) {
+      const rawBytes = await entry.async("uint8array");
+      const ab = rawBytes.buffer.slice(rawBytes.byteOffset, rawBytes.byteOffset + rawBytes.byteLength) as ArrayBuffer;
+      const cleaned = /\.png$/i.test(p)
+        ? stripPngMeta(ab, true)
+        : /\.webp$/i.test(p)
+          ? stripWebpMeta(ab)
+          : stripJpegMeta(ab);
+      if (cleaned.length !== rawBytes.length) {
+        zip.file(p, cleaned, { date: EPOCH_ZIP_DATE });
+        removed.push("EXIF Media Tertanam");
+      }
+    }
+  }
+
+  /* Anonymize Track Changes authors, timestamps, and Word session RSIDs in word/document.xml */
   const wordDoc = zip.file("word/document.xml");
   if (wordDoc) {
-    const docXml = await wordDoc.async("string");
+    let docXml = await wordDoc.async("string");
+    let changed = false;
     if (/w:author="[^"]+"/i.test(docXml)) {
-      const anonXml = docXml.replace(/w:author="[^"]+"/gi, 'w:author="Anonim"');
-      zip.file("word/document.xml", anonXml);
+      docXml = docXml.replace(/w:author="[^"]+"/gi, 'w:author="Anonim"');
       removed.push("Penulis Track Changes");
+      changed = true;
     }
+    if (/w:date="[^"]+"/i.test(docXml)) {
+      docXml = docXml.replace(/\s+w:date="[^"]+"/gi, "");
+      removed.push("Tanggal Revisi");
+      changed = true;
+    }
+    if (/w:rsid[A-Za-z]*="[^"]+"/i.test(docXml)) {
+      docXml = docXml.replace(/\s+w:rsid[A-Za-z]*="[^"]+"/gi, "");
+      removed.push("ID Sesi Revisi (RSID)");
+      changed = true;
+    }
+    if (changed) {
+      zip.file("word/document.xml", docXml, { date: EPOCH_ZIP_DATE });
+    }
+  }
+
+  /* Inspect Excel hidden sheets warning */
+  let hiddenSheetWarning = "";
+  const workbookFile = zip.file("xl/workbook.xml");
+  if (workbookFile) {
+    const wbXml = await workbookFile.async("string");
+    if (/state="(?:hidden|veryHidden)"/i.test(wbXml)) {
+      hiddenSheetWarning = " Perhatian: ditemukan sheet tersembunyi (hidden/veryHidden) di Excel.";
+    }
+  }
+
+  /* Zero every remaining ZIP entry timestamp so local clock/timezone never leaks */
+  for (const key of Object.keys(zip.files)) {
+    const f = zip.files[key];
+    if (f) f.date = EPOCH_ZIP_DATE;
   }
 
   const uniqueRemoved = [...new Set(removed)];
@@ -131,8 +216,9 @@ export async function cleanOfficeBlob(file: Blob, name: string): Promise<OfficeC
     mime,
     removedFields: uniqueRemoved,
     lossless: true,
-    note: uniqueRemoved.length
-      ? `${uniqueRemoved.length} bidang metadata Office (${uniqueRemoved.slice(0, 4).join(", ")}${uniqueRemoved.length > 4 ? ", …" : ""}) dibersihkan.`
-      : "Tidak ada metadata penulis/perusahaan yang ditemukan di dokumen ini.",
+    note:
+      (uniqueRemoved.length
+        ? `${uniqueRemoved.length} bidang metadata & jejak tersembunyi Office (${uniqueRemoved.slice(0, 4).join(", ")}${uniqueRemoved.length > 4 ? ", …" : ""}) dibersihkan.`
+        : "Tidak ada metadata penulis/perusahaan yang ditemukan di dokumen ini.") + hiddenSheetWarning,
   };
 }

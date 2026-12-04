@@ -75,7 +75,21 @@ export async function cleanPdfBlob(
     removedFields.push("XMP");
   }
 
-  /* Detect (and optionally strip) annotations & embedded attachments */
+  /* Strip hidden scripts, editor PieceInfo, and catalog actions */
+  for (const [k, label] of [
+    ["OpenAction", "Action/Script"],
+    ["AA", "Action/Script"],
+    ["PieceInfo", "PieceInfo"],
+    ["SpiderInfo", "SpiderInfo"],
+  ] as const) {
+    const kn = PDFName.of(k);
+    if (doc.catalog.has(kn)) {
+      doc.catalog.delete(kn);
+      removedFields.push(label);
+    }
+  }
+
+  /* Detect & strip annotations, per-page XMP, page AA, and page PieceInfo */
   let annotationCount = 0;
   for (const page of doc.getPages()) {
     const annots = page.node.lookup(PDFName.of("Annots"));
@@ -88,9 +102,36 @@ export async function cleanPdfBlob(
         annotationCount += sz;
       }
     }
+    if (page.node.has(metaKey)) {
+      page.node.delete(metaKey);
+      removedFields.push("Page XMP");
+    }
+    if (page.node.has(PDFName.of("PieceInfo"))) {
+      page.node.delete(PDFName.of("PieceInfo"));
+      removedFields.push("PieceInfo");
+    }
+    if (page.node.has(PDFName.of("AA"))) {
+      page.node.delete(PDFName.of("AA"));
+      removedFields.push("Action/Script");
+    }
   }
+
+  /* Strip EmbeddedFiles & embedded JavaScript names from catalog Names dict */
   const namesDict = doc.catalog.lookup(PDFName.of("Names"));
-  const hasEmbeddedFiles = namesDict instanceof PDFDict && namesDict.has(PDFName.of("EmbeddedFiles"));
+  if (namesDict instanceof PDFDict) {
+    if (namesDict.has(PDFName.of("EmbeddedFiles"))) {
+      namesDict.delete(PDFName.of("EmbeddedFiles"));
+      removedFields.push("EmbeddedFiles");
+    }
+    if (namesDict.has(PDFName.of("JavaScript"))) {
+      namesDict.delete(PDFName.of("JavaScript"));
+      removedFields.push("JavaScript");
+    }
+    if (namesDict.keys().length === 0) {
+      doc.catalog.delete(PDFName.of("Names"));
+    }
+  }
+  const hasEmbeddedFiles = false;
 
   /* Wipe standard Info dictionary entries */
   doc.setTitle("");
@@ -103,7 +144,7 @@ export async function cleanPdfBlob(
   doc.setCreationDate(epoch);
   doc.setModificationDate(epoch);
 
-  /* Also delete raw Info keys and detach Info dictionary from trailer */
+  /* Delete raw Info keys and detach Info & document ID pair from trailer */
   const infoRef = doc.context.trailerInfo.Info;
   if (infoRef) {
     const infoDict = doc.context.lookup(infoRef);
@@ -114,6 +155,7 @@ export async function cleanPdfBlob(
     }
     doc.context.trailerInfo.Info = undefined;
   }
+  doc.context.trailerInfo.ID = undefined;
 
   const outBytes = await doc.save({ useObjectStreams: true });
   const blob = new Blob([outBytes.buffer as ArrayBuffer], { type: "application/pdf" });
@@ -125,9 +167,6 @@ export async function cleanPdfBlob(
     : "Metadata standar PDF sudah bersih.";
   if (annotationCount > 0) {
     note += ` Perhatian: terdeteksi ${annotationCount} anotasi/komentar di dalam halaman PDF.`;
-  }
-  if (hasEmbeddedFiles) {
-    note += " Perhatian: PDF memuat lampiran tertanam (EmbeddedFiles).";
   }
 
   return {
@@ -154,8 +193,22 @@ function wipePdfMetadata(
   const epoch = new Date(0);
   doc.setCreationDate(epoch);
   doc.setModificationDate(epoch);
-  if (doc.catalog.has(PDFName.of("Metadata"))) {
-    doc.catalog.delete(PDFName.of("Metadata"));
+  for (const k of ["Metadata", "OpenAction", "AA", "PieceInfo", "SpiderInfo"]) {
+    const kn = PDFName.of(k);
+    if (doc.catalog.has(kn)) doc.catalog.delete(kn);
+  }
+  const namesDict = doc.catalog.lookup(PDFName.of("Names"));
+  if (namesDict instanceof PDFDict) {
+    namesDict.delete(PDFName.of("EmbeddedFiles"));
+    namesDict.delete(PDFName.of("JavaScript"));
+    if (namesDict.keys().length === 0) {
+      doc.catalog.delete(PDFName.of("Names"));
+    }
+  }
+  for (const page of doc.getPages()) {
+    page.node.delete(PDFName.of("Metadata"));
+    page.node.delete(PDFName.of("PieceInfo"));
+    page.node.delete(PDFName.of("AA"));
   }
   const infoRef = doc.context.trailerInfo.Info;
   if (infoRef) {
@@ -167,6 +220,7 @@ function wipePdfMetadata(
     }
     doc.context.trailerInfo.Info = undefined;
   }
+  doc.context.trailerInfo.ID = undefined;
 }
 
 /** Stamp a diagonal anti-misuse verification watermark across every page of a PDF (100% local, 0 metadata). */

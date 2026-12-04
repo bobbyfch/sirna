@@ -4,49 +4,51 @@
 
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --color-brand: #1D5BFF;
-  --color-clean: #158059;
+  --color-brand: #111114;
+  --color-clean: #0F7B55;
 }
 
 :root {
-  /* Limaraya Stealth 2027 (Electric Cobalt × Nothing OS Monochrome Ceramic) */
+  /* Sirna Void 2027 (Obsidian Ceramic Monochrome × Phosphor Emerald) */
   --bg: #F4F4F6;
   --surface: #FFFFFF;
-  --subtle: #ECECF0;
-  --matte: #E8E8ED;
-  --ink: #0B0B0D;
-  --muted: #62626B;
-  --line: #E2E2E8;
-  --brand: #1D5BFF;
-  --brand-soft: #EEF3FF;
-  --clean: #158059;
+  --subtle: #EAEAEF;
+  --matte: #E6E6EC;
+  --ink: #09090B;
+  --muted: #5C5C66;
+  --line: #DFDFE6;
+  --brand: #111114;
+  --brand-ink: #FFFFFF;
+  --brand-soft: #EAEAEE;
+  --clean: #0F7B55;
   --clean-soft: #ECFDF5;
   --warn: #B45309;
   --warn-soft: #FFFBEB;
   --danger: #DC2626;
   --danger-soft: #FEF2F2;
   /* Liquid Glass WWDC 2026 semantic tokens */
-  --glass: rgba(247, 247, 249, 0.74);
-  --glass-elevated: rgba(255, 255, 255, 0.80);
-  --glass-border: rgba(11, 11, 13, 0.10);
+  --glass: rgba(247, 247, 249, 0.76);
+  --glass-elevated: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(9, 9, 11, 0.10);
   --glass-specular: rgba(255, 255, 255, 0.94);
-  --glass-shadow: 0 10px 30px -16px rgba(11, 11, 13, 0.20), 0 1px 2px rgba(11, 11, 13, 0.06);
+  --glass-shadow: 0 10px 30px -16px rgba(9, 9, 11, 0.20), 0 1px 2px rgba(9, 9, 11, 0.06);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-tactile: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: light;
 }
 
 html.dark {
-  /* True OLED Obsidian + Glacier Signal Cobalt */
-  --bg: #08080A;
-  --surface: #121215;
-  --subtle: #1B1B20;
-  --matte: #050506;
+  /* True OLED Void Obsidian + Pure Silver */
+  --bg: #050506;
+  --surface: #0E0E11;
+  --subtle: #18181D;
+  --matte: #030304;
   --ink: #F5F5F7;
-  --muted: #9898A4;
-  --line: #25252C;
-  --brand: #5B8CFF;
-  --brand-soft: rgba(91, 140, 255, 0.15);
+  --muted: #9595A2;
+  --line: #23232A;
+  --brand: #F5F5F7;
+  --brand-ink: #09090B;
+  --brand-soft: rgba(245, 245, 247, 0.11);
   --clean: #34D399;
   --clean-soft: rgba(52, 211, 153, 0.14);
   --warn: #FBBF24;
@@ -54,11 +56,11 @@ html.dark {
   --danger: #F87171;
   --danger-soft: rgba(248, 113, 113, 0.14);
   /* Liquid Glass WWDC 2026 dark tokens */
-  --glass: rgba(18, 18, 21, 0.74);
-  --glass-elevated: rgba(27, 27, 32, 0.80);
+  --glass: rgba(14, 14, 17, 0.76);
+  --glass-elevated: rgba(24, 24, 29, 0.82);
   --glass-border: rgba(245, 245, 247, 0.12);
-  --glass-specular: rgba(255, 255, 255, 0.20);
-  --glass-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.78), 0 1px 2px rgba(0, 0, 0, 0.50);
+  --glass-specular: rgba(255, 255, 255, 0.18);
+  --glass-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.82), 0 1px 2px rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
 
@@ -168,39 +170,44 @@ html.dark {
   border: 1px solid color-mix(in srgb, var(--ink) 85%, transparent);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 10px 22px -10px rgba(20, 20, 19, 0.48),
-    0 2px 4px rgba(20, 20, 19, 0.12);
+    0 10px 22px -10px rgba(9, 9, 11, 0.48),
+    0 2px 4px rgba(9, 9, 11, 0.12);
 }
 html.dark .btn-save-primary {
-  background: linear-gradient(180deg, #ffffff 0%, #eae6dc 100%);
-  color: #141413;
+  background: linear-gradient(180deg, #ffffff 0%, #e5e5ea 100%);
+  color: #09090b;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 12px 26px -10px rgba(0, 0, 0, 0.72);
+    0 12px 26px -10px rgba(0, 0, 0, 0.78);
 }
 .btn-save-primary:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 26px -10px rgba(20, 20, 19, 0.56),
-    0 3px 6px rgba(20, 20, 19, 0.14);
+    0 14px 26px -10px rgba(9, 9, 11, 0.56),
+    0 3px 6px rgba(9, 9, 11, 0.14);
 }
 
 .btn-brand-primary {
-  background: linear-gradient(180deg, #3470ff 0%, #1d5bff 100%);
+  background: linear-gradient(180deg, #27272e 0%, #0b0b0e 100%);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    0 10px 22px -10px rgba(29, 91, 255, 0.58),
-    0 2px 5px rgba(29, 91, 255, 0.22);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 10px 22px -10px rgba(9, 9, 11, 0.55),
+    0 2px 5px rgba(9, 9, 11, 0.2);
+}
+html.dark .btn-brand-primary {
+  background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+  color: #09090b;
+  border-color: rgba(255, 255, 255, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 12px 28px -10px rgba(0, 0, 0, 0.8);
 }
 .btn-brand-primary:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    0 14px 28px -10px rgba(29, 91, 255, 0.68),
-    0 3px 6px rgba(29, 91, 255, 0.26);
+  opacity: 0.94;
 }
 
 .btn-action-tile {
@@ -209,15 +216,15 @@ html.dark .btn-save-primary {
   border: 1px solid var(--line);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
-    0 2px 6px -2px rgba(11, 11, 13, 0.08);
+    0 2px 6px -2px rgba(9, 9, 11, 0.08);
 }
 .btn-action-tile:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
-  color: var(--brand);
+  color: var(--ink);
   transform: translateY(-1px);
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
-    0 8px 16px -10px rgba(29, 91, 255, 0.28);
+    0 8px 16px -10px rgba(9, 9, 11, 0.22);
 }
 
 .btn-social-pill {
@@ -261,8 +268,8 @@ html.dark .btn-save-primary {
   left: 0;
   right: 0;
   height: 30%;
-  background: linear-gradient(180deg, transparent, rgba(29, 91, 255, .22) 55%, rgba(29, 91, 255, .55) 100%);
-  border-bottom: 2px solid var(--brand);
+  background: linear-gradient(180deg, transparent, rgba(52, 211, 153, 0.16) 55%, rgba(52, 211, 153, 0.45) 100%);
+  border-bottom: 2px solid var(--clean);
   animation: scanSweep 1.15s ease-in-out infinite alternate;
 }
 
@@ -298,7 +305,7 @@ html.dark .btn-save-primary {
   }
 }
 
-/* Sirna privacy workspace: restrained surfaces and clear task hierarchy. */
+/* Sirna Void Airlock workspace: restrained surfaces and clear task hierarchy. */
 .sirna-hero { position: relative; isolation: isolate; }
 .sirna-hero::before {
   content: "";
@@ -309,7 +316,7 @@ html.dark .btn-save-primary {
   width: min(100%, 760px);
   height: 320px;
   transform: translateX(-50%);
-  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--brand) 9%, transparent), transparent 70%);
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--ink) 6%, transparent), transparent 70%);
   pointer-events: none;
 }
 .sirna-goals > p { font-size: 13px; color: var(--ink); }

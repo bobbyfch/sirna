@@ -116,15 +116,37 @@ export interface TextPiiResult {
   categories: Array<{ label: string; count: number }>;
 }
 
-/** Auto-redact Indonesian PII (NIK, Phone, Email, Card/Account, API Keys) 100% locally (0 KB). */
+/** Auto-redact Indonesian PII, infra IPs/MACs, and developer API secrets/JWTs 100% locally (0 KB). */
 export function redactSensitiveText(input: string): TextPiiResult {
-  const rules: Array<{ label: string; re: RegExp; mask: string }> = [
-    { label: "API Key / Token", re: /\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,})\b/g, mask: "[TOKEN-DISENSOR]" },
+  const rules: Array<{ label: string; re: RegExp; mask: string | ((...args: string[]) => string); isEnv?: boolean }> = [
+    {
+      label: "Private Key",
+      re: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+      mask: "[KEY-DISENSOR]",
+    },
+    {
+      label: "API Key / Token",
+      re: /\b(?:sk-(?:ant-|proj_)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,})\b/g,
+      mask: "[TOKEN-DISENSOR]",
+    },
+    {
+      label: "Bearer / Auth",
+      re: /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}\b/gi,
+      mask: "Bearer [TOKEN-DISENSOR]",
+    },
+    {
+      label: "Secret .env",
+      re: /(\b[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|PWD|API_KEY|PRIVATE_KEY|DATABASE_URL|ACCESS_KEY)\s*=\s*)([^\s"'`\r\n]+|"[^"\r\n]+"|'[^'\r\n]+')/gi,
+      mask: "$1[SECRET-DISENSOR]",
+      isEnv: true,
+    },
     { label: "Email", re: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, mask: "[EMAIL-DISENSOR]" },
     { label: "NPWP", re: /\b\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3}\b/g, mask: "[NPWP-DISENSOR]" },
     { label: "NIK (16 digit)", re: /\b\d{16}\b/g, mask: "[NIK-DISENSOR]" },
     { label: "Kartu / Rekening", re: /\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b/g, mask: "[KARTU-DISENSOR]" },
     { label: "No. HP", re: /(?:\+62|62|0)8\d{2}[\s-]?\d{3,4}[\s-]?\d{3,5}\b/g, mask: "[HP-DISENSOR]" },
+    { label: "IP Address", re: /\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b/g, mask: "[IP-DISENSOR]" },
+    { label: "MAC Address", re: /\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b/g, mask: "[MAC-DISENSOR]" },
     { label: "Plat Nomor", re: /\b[A-Z]{1,2}\s+\d{1,4}\s+[A-Z]{1,3}\b/g, mask: "[PLAT-DISENSOR]" },
   ];
 
@@ -134,10 +156,18 @@ export function redactSensitiveText(input: string): TextPiiResult {
 
   for (const r of rules) {
     let count = 0;
-    text = text.replace(r.re, () => {
-      count++;
-      return r.mask;
-    });
+    if (r.isEnv) {
+      text = text.replace(r.re, (_full, prefix: string, val: string) => {
+        if (/^\[[A-Z-]+-DISENSOR\]$/.test(val)) return _full;
+        count++;
+        return `${prefix}[SECRET-DISENSOR]`;
+      });
+    } else {
+      text = text.replace(r.re, () => {
+        count++;
+        return r.mask as string;
+      });
+    }
     if (count > 0) {
       totalMasked += count;
       categories.push({ label: r.label, count });
@@ -145,6 +175,138 @@ export function redactSensitiveText(input: string): TextPiiResult {
   }
 
   return { redacted: text, totalMasked, categories };
+}
+
+export interface LlmVaultEntry {
+  token: string;
+  original: string;
+  category: string;
+}
+
+export interface LlmAnonymizeResult {
+  anonymized: string;
+  vault: LlmVaultEntry[];
+  totalReplaced: number;
+  categories: Array<{ label: string; count: number }>;
+}
+
+/**
+ * Reversible RAM-only anonymizer for ChatGPT/Claude prompts & dev logs.
+ * Assigns consistent tokens ([EMAIL_1], [TOKEN_1], [TERM_1], etc.) using collision-free sentinels
+ * so identical values keep the same alias and AI replies can be restored 100% locally.
+ */
+export function anonymizeTextForLlm(input: string, customTermsInput: string | string[] = []): LlmAnonymizeResult {
+  const vault: LlmVaultEntry[] = [];
+  const valToPlaceholder = new Map<string, string>();
+  const prefixCounts = new Map<string, number>();
+  const catCounts = new Map<string, number>();
+  let totalReplaced = 0;
+  let text = input;
+
+  const allocSentinel = (prefix: string, category: string, original: string): string => {
+    const key = `${prefix}::${original}`;
+    let sentinel = valToPlaceholder.get(key);
+    if (!sentinel) {
+      const nextNum = (prefixCounts.get(prefix) ?? 0) + 1;
+      prefixCounts.set(prefix, nextNum);
+      const token = `[${prefix}_${nextNum}]`;
+      const idx = vault.length;
+      vault.push({ token, original, category });
+      sentinel = `\uE100${idx}\uE101`;
+      valToPlaceholder.set(key, sentinel);
+    }
+    totalReplaced++;
+    catCounts.set(category, (catCounts.get(category) ?? 0) + 1);
+    return sentinel;
+  };
+
+  /* 1. Custom "Always-Hide" terms first (longest first to preserve multi-word phrases) */
+  const rawTerms = Array.isArray(customTermsInput)
+    ? customTermsInput
+    : customTermsInput.split(/[\n,;]+/);
+  const terms = [...new Set(rawTerms.map(s => s.trim()).filter(s => s.length >= 2))].sort(
+    (a, b) => b.length - a.length,
+  );
+  for (const term of terms) {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(?<![A-Za-z0-9_\\uE100])${escaped}(?![A-Za-z0-9_\\uE101])`, "gi");
+    text = text.replace(re, m => allocSentinel("TERM", "Istilah Kustom", m));
+  }
+
+  /* 2. Built-in Secrets, Infra & PII patterns (safe against sentinel range) */
+  const rules: Array<{ prefix: string; label: string; re: RegExp; isEnv?: boolean }> = [
+    {
+      prefix: "KEY",
+      label: "Private Key",
+      re: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+    },
+    {
+      prefix: "TOKEN",
+      label: "API Key / Token",
+      re: /\b(?:sk-(?:ant-|proj_)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{8,})\b/g,
+    },
+    {
+      prefix: "TOKEN",
+      label: "Bearer / Auth",
+      re: /\bBearer\s+([A-Za-z0-9._~+/=-]{16,})\b/gi,
+    },
+    {
+      prefix: "SECRET",
+      label: "Secret .env",
+      re: /(\b[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|PWD|API_KEY|PRIVATE_KEY|DATABASE_URL|ACCESS_KEY)\s*=\s*)([^\s"'`\r\n\uE100]+|"[^"\r\n\uE100]+"|'[^'\r\n\uE100]+')/gi,
+      isEnv: true,
+    },
+    { prefix: "EMAIL", label: "Email", re: /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi },
+    { prefix: "NPWP", label: "NPWP", re: /\b\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3}\b/g },
+    { prefix: "NIK", label: "NIK (16 digit)", re: /\b\d{16}\b/g },
+    { prefix: "CARD", label: "Kartu / Rekening", re: /\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b/g },
+    { prefix: "PHONE", label: "No. HP", re: /(?:\+62|62|0)8\d{2}[\s-]?\d{3,4}[\s-]?\d{3,5}\b/g },
+    { prefix: "IP", label: "IP Address", re: /\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b/g },
+    { prefix: "MAC", label: "MAC Address", re: /\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b/g },
+    { prefix: "PLATE", label: "Plat Nomor", re: /\b[A-Z]{1,2}\s+\d{1,4}\s+[A-Z]{1,3}\b/g },
+  ];
+
+  for (const r of rules) {
+    if (r.isEnv) {
+      text = text.replace(r.re, (_full, prefix: string, val: string) => {
+        return `${prefix}${allocSentinel(r.prefix, r.label, val)}`;
+      });
+    } else if (r.label === "Bearer / Auth") {
+      text = text.replace(r.re, (_full, secretPart: string) => {
+        return `Bearer ${allocSentinel(r.prefix, r.label, secretPart)}`;
+      });
+    } else {
+      text = text.replace(r.re, m => allocSentinel(r.prefix, r.label, m));
+    }
+  }
+
+  /* 3. Resolve sentinels -> clean readable [TYPE_N] placeholders */
+  const anonymized = text.replace(/\uE100(\d+)\uE101/g, (_, idxStr: string) => {
+    const entry = vault[Number(idxStr)];
+    return entry ? entry.token : "";
+  });
+
+  const categories = Array.from(catCounts.entries()).map(([label, count]) => ({ label, count }));
+  return { anonymized, vault, totalReplaced, categories };
+}
+
+/** Restore anonymized [TYPE_N] tokens in an LLM reply back to original strings using the RAM vault. */
+export function restoreAnonymizedText(
+  input: string,
+  vault: LlmVaultEntry[],
+): { restored: string; count: number } {
+  if (!vault.length || !input) return { restored: input, count: 0 };
+  let out = input;
+  let count = 0;
+  for (const entry of vault) {
+    const escaped = entry.token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(escaped, "g");
+    out = out.replace(re, () => {
+      count++;
+      return entry.original;
+    });
+  }
+  return { restored: out, count };
 }
 
 export interface TrackingUrlCleanResult {
@@ -155,6 +317,8 @@ export interface TrackingUrlCleanResult {
 
 const GLOBAL_TRACKING_PARAMS = new Set([
   "fbclid",
+  "fb_action_ids",
+  "fb_source",
   "gclid",
   "dclid",
   "gbraid",
@@ -163,6 +327,12 @@ const GLOBAL_TRACKING_PARAMS = new Set([
   "yclid",
   "mc_cid",
   "mc_eid",
+  "mc_tc",
+  "vero_id",
+  "_hsenc",
+  "_hsmi",
+  "mkt_tok",
+  "s_kwcid",
   "igsh",
   "igshid",
   "ig_rid",

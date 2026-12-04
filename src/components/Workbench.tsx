@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   FileText,
   Film,
+  Flame,
   History,
   Loader2,
   MicOff,
@@ -82,6 +83,7 @@ interface WorkbenchProps {
   redacting: boolean;
   onBack: () => void;
   onOpenHistory: () => void;
+  onBurnSession: () => void;
   onToggleTheme: () => void;
   onAddFiles: () => void;
   onAddVideo: () => void;
@@ -135,6 +137,7 @@ export function Workbench({
   redacting,
   onBack,
   onOpenHistory,
+  onBurnSession,
   onToggleTheme,
   onAddFiles,
   onAddVideo,
@@ -170,7 +173,7 @@ export function Workbench({
   const [comparing, setComparing] = useState(false);
   const [splitPct, setSplitPct] = useState(50);
   const [zoomed, setZoomed] = useState(false);
-  const [redactStyle, setRedactStyle] = useState<RedactStyle>("blur");
+  const [redactStyle, setRedactStyle] = useState<RedactStyle>("solid");
   const [redactEmoji, setRedactEmoji] = useState<string>(REDACT_EMOJIS[0]);
   const [redactStrength, setRedactStrength] = useState<number>(0.75);
   const [redactBoxes, setRedactBoxes] = useState<RedactBox[]>([]);
@@ -619,6 +622,17 @@ export function Workbench({
           </button>
           <button
             type="button"
+            id="burnSessionBtn"
+            onClick={onBurnSession}
+            aria-label={t("Hanguskan semua file dan sesi ini sekarang", "Burn all files and wipe this session now")}
+            title={t("Hanguskan sesi (bersihkan RAM & riwayat)", "Burn session (wipe RAM & history)")}
+            className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-2.5 text-xs font-bold text-[var(--danger)] hover:border-[var(--danger)] hover:bg-[var(--danger-soft)]"
+          >
+            <Flame className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">{t("Hanguskan", "Burn")}</span>
+          </button>
+          <button
+            type="button"
             id="editorThemeBtn"
             onClick={onToggleTheme}
             aria-label={dark ? t("Ganti ke mode terang", "Switch to light mode") : t("Ganti ke mode gelap", "Switch to dark mode")}
@@ -664,7 +678,7 @@ export function Workbench({
                   onClick={() => setComparing(v => !v)}
                   className={`h-8 rounded-full px-3 text-xs font-bold transition-colors ${
                     comparing
-                      ? "bg-[var(--brand)] text-white shadow-sm"
+                      ? "bg-[var(--brand)] text-[var(--brand-ink)] shadow-sm"
                       : "glass-pill text-[var(--ink)]"
                   }`}
                 >
@@ -679,7 +693,7 @@ export function Workbench({
                   onClick={() => setZoomed(v => !v)}
                   className={`h-8 rounded-full px-3 text-xs font-bold transition-colors ${
                     zoomed
-                      ? "bg-[var(--brand)] text-white shadow-sm"
+                      ? "bg-[var(--brand)] text-[var(--brand-ink)] shadow-sm"
                       : "glass-pill text-[var(--ink)]"
                   }`}
                 >
@@ -747,8 +761,14 @@ export function Workbench({
                   className="mt-2.5 inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg)] px-4 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
                 >
                   <MicOff className="h-3.5 w-3.5" />
-                  {redacting ? "Menyamarkan suara…" : "Samarkan suara (anonim)"}
+                  {redacting ? t("Menyamarkan suara…", "Disguising voice…") : t("Samarkan suara (anonim)", "Disguise voice (anonymous)")}
                 </button>
+                <p className="mt-2 text-[10.5px] leading-snug text-[var(--muted)]">
+                  {t(
+                    "4-tahap lokal: pitch + geser formant + filter ultrasonik 15,5 kHz. Menurunkan kenali-suara, namun bukan jaminan kebal analisis voiceprint biometrik canggih.",
+                    "4-stage local pipeline: pitch + formant shift + 15.5 kHz ultrasonic filter. Reduces human recognition, not guaranteed against advanced biometric voiceprints.",
+                  )}
+                </p>
               </div>
             ) : selected.kind === "pdf" || selected.kind === "office" ? (
               <div className="my-auto w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 text-center shadow-lg">
@@ -871,7 +891,7 @@ export function Workbench({
                           id="applyPdfWatermarkBtn"
                           disabled={redacting || !wmText.trim()}
                           onClick={() => void onWatermarkPdf(wmText, wmOpacity)}
-                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[var(--brand)] px-3 text-[11.5px] font-bold text-white hover:opacity-90"
+                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[var(--brand)] px-3 text-[11.5px] font-bold text-[var(--brand-ink)] hover:opacity-90"
                         >
                           {redacting ? "Menerapkan watermark…" : "Terapkan Watermark ke PDF"}
                         </button>
@@ -1456,7 +1476,7 @@ export function Workbench({
                               originName: originSummary?.displayName ?? null,
                               lang: isEn ? "en" : "id",
                             });
-                            downloadBlob(blob, "sirna-privacy-receipt.png");
+                            downloadBlob(blob, "void-receipt.png");
                             onToast(
                               t(
                                 `Kartu Bukti PNG diunduh ✓ (SHA-256: ${sha256})`,
@@ -1579,9 +1599,9 @@ export function Workbench({
                 >
                   {(
                     [
-                      { id: "label", label: "Label" },
-                      { id: "privacy", label: t("Privasi", "Privacy") },
-                      { id: "deep", label: "Deep" },
+                      { id: "label", label: t("Ringan", "Light") },
+                      { id: "privacy", label: "Strip" },
+                      { id: "deep", label: "Void" },
                     ] as const
                   ).map(p => (
                     <button
@@ -1611,17 +1631,17 @@ export function Workbench({
                 <p className="px-0.5 text-[11px] leading-snug text-[var(--muted)]">
                   {options.profile === "label"
                     ? t(
-                        "Hapus label AI dan C2PA. Kualitas gambar tidak berubah.",
-                        "Strip AI labels and C2PA. Image quality stays unchanged.",
+                        "Hapus label AI & C2PA saja. Kualitas piksel tidak tersentuh.",
+                        "Strip AI labels & C2PA only. Pixels remain untouched.",
                       )
                     : options.profile === "privacy"
                       ? t(
-                          "Hapus GPS, info kamera, dan label AI tanpa kompres ulang.",
-                          "Remove GPS, camera info, and AI labels without re-compressing.",
+                          "Lucuti GPS, kamera, EXIF, Motion Photo & atom moov tanpa re-encode.",
+                          "Strip GPS, camera, EXIF, Motion Photo & moov atoms losslessly.",
                         )
                       : t(
-                          "Simpan ulang gambar agar semua sisa metadata ikut hilang.",
-                          "Re-save pixels from scratch to remove all remaining metadata.",
+                          "Mode Void: re-save piksel + ±1 LSB anti-stego, chunk ancillary PNG & flatten PDF.",
+                          "Void mode: pixel re-save + ±1 LSB anti-stego, PNG ancillary strip & PDF flatten.",
                         )}
                 </p>
               </div>
@@ -1766,7 +1786,7 @@ export function Workbench({
                       {(
                         [
                           { v: "copy", l: t("Akhiran -clean", "Add -clean") },
-                          { v: "neutral", l: t("Acak aman", "Safe random") },
+                          { v: "neutral", l: t("Acak Void (hex)", "Random Void") },
                           { v: "same", l: t("Tetap asli", "Keep original") },
                         ] as Array<{ v: NamingMode; l: string }>
                       ).map(n => (
@@ -1977,9 +1997,9 @@ export function Workbench({
                       >
                         {(
                           [
+                            { id: "solid", label: t("Void Hitam", "Void Black") },
                             { id: "blur", label: "Blur" },
                             { id: "pixelate", label: "Pixel" },
-                            { id: "solid", label: t("Hitam", "Black") },
                             { id: "emoji", label: "Emoji" },
                           ] as Array<{ id: RedactStyle; label: string }>
                         ).map(st => (
@@ -2036,6 +2056,15 @@ export function Workbench({
                             }}
                             className="w-full accent-[var(--brand)]"
                           />
+                          <p className="mt-1.5 flex items-start gap-1 text-[10px] leading-snug text-[var(--warn)]">
+                            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                            <span>
+                              {t(
+                                "Blur/Pixel pada teks & angka tetap berisiko direkonstruksi ulang. Untuk NIK/rekening, pilih Void Hitam.",
+                                "Blur/Pixel over text or digits can be reconstructed forensically. Use Void Black for IDs or bank numbers.",
+                              )}
+                            </span>
+                          </p>
                         </div>
                       )}
 
@@ -2086,8 +2115,8 @@ export function Workbench({
                             }`}
                           >
                             <span
-                              className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-xs transition-transform ${
-                                wmEnabled ? "translate-x-[22px]" : "translate-x-[3px]"
+                              className={`inline-block h-4.5 w-4.5 rounded-full shadow-xs transition-transform ${
+                                wmEnabled ? "translate-x-[22px] bg-[var(--brand-ink)]" : "translate-x-[3px] bg-[var(--ink)]"
                               }`}
                             />
                           </button>

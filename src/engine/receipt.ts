@@ -107,8 +107,8 @@ export async function renderPrivacyReceiptPng(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas unavailable");
 
-  /* 1. True OLED Obsidian Background */
-  ctx.fillStyle = "#08080A";
+  /* 1. True OLED Void Background */
+  ctx.fillStyle = "#050506";
   ctx.fillRect(0, 0, W, H);
 
   /* 2. Nothing OS Micro-Dot Matrix Grid */
@@ -121,10 +121,10 @@ export async function renderPrivacyReceiptPng(
     }
   }
 
-  /* 3. Subtle Cobalt ambient glow top-left */
+  /* 3. Subtle Silver Void ambient halo top-left */
   const glow = ctx.createRadialGradient(140, 110, 10, 140, 110, 340);
-  glow.addColorStop(0, "rgba(29, 91, 255, 0.22)");
-  glow.addColorStop(1, "rgba(29, 91, 255, 0)");
+  glow.addColorStop(0, "rgba(245, 245, 247, 0.09)");
+  glow.addColorStop(1, "rgba(245, 245, 247, 0)");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
@@ -134,23 +134,26 @@ export async function renderPrivacyReceiptPng(
   const cardW = W - 112;
   const cardH = H - 96;
   roundRectPath(ctx, cardX, cardY, cardW, cardH, 32);
-  ctx.fillStyle = "rgba(18, 18, 21, 0.92)";
+  ctx.fillStyle = "rgba(14, 14, 17, 0.94)";
   ctx.fill();
-  ctx.strokeStyle = "rgba(245, 245, 247, 0.13)";
+  ctx.strokeStyle = "rgba(245, 245, 247, 0.14)";
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  /* 5. Header Row: Sirna Dissolving Frame Logo + Title + 0 KB Pill */
+  /* 5. Header Row: Sirna Dissolving Frame Logo (Obsidian Void) + Title + Zero-Trace Pill */
   const logoX = cardX + 44;
   const logoY = cardY + 40;
   const logoSize = 48;
   const lg = ctx.createLinearGradient(logoX, logoY, logoX + logoSize, logoY + logoSize);
-  lg.addColorStop(0, "#3B82F6");
-  lg.addColorStop(0.55, "#1D5BFF");
-  lg.addColorStop(1, "#1438B8");
+  lg.addColorStop(0, "#23232A");
+  lg.addColorStop(0.55, "#111114");
+  lg.addColorStop(1, "#09090B");
   roundRectPath(ctx, logoX, logoY, logoSize, logoSize, 13);
   ctx.fillStyle = lg;
   ctx.fill();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
 
   /* Dissolving Frame glyph inside logo */
   ctx.strokeStyle = "#FFFFFF";
@@ -180,10 +183,10 @@ export async function renderPrivacyReceiptPng(
   ctx.fillStyle = "#F5F5F7";
   ctx.font = '800 28px "Plus Jakarta Sans", -apple-system, system-ui, sans-serif';
   ctx.fillText("Sirna", logoX + 64, logoY + 24);
-  ctx.fillStyle = "#9898A4";
+  ctx.fillStyle = "#9595A2";
   ctx.font = '700 13px ui-monospace, "SFMono-Regular", Menlo, monospace';
   ctx.fillText(
-    isEn ? "ANONYMOUS PRIVACY RECEIPT // ZERO UPLOAD" : "KARTU BUKTI PRIVASI // 0 KB DIUNGGAH",
+    isEn ? "VOID AIRLOCK RECEIPT // ZERO UPLOAD" : "BUKTI SANITASI VOID // 0 KB DIUNGGAH",
     logoX + 64,
     logoY + 45,
   );
@@ -204,7 +207,7 @@ export async function renderPrivacyReceiptPng(
   ctx.arc(pillX + 20, pillY + 19, 4.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.font = '700 13px ui-monospace, "SFMono-Regular", Menlo, monospace';
-  ctx.fillText(isEn ? "100% LOCAL VERIFIED" : "100% LOKAL · AMAN", pillX + 34, pillY + 23.5);
+  ctx.fillText(isEn ? "AIRGAP · 0 TRACES" : "AIRGAP · VOID LOKAL", pillX + 34, pillY + 23.5);
 
   /* Hairline divider */
   ctx.strokeStyle = "rgba(245, 245, 247, 0.10)";
@@ -214,7 +217,7 @@ export async function renderPrivacyReceiptPng(
   ctx.stroke();
 
   /* 6. Hero Metric Block */
-  ctx.fillStyle = "#9898A4";
+  ctx.fillStyle = "#9595A2";
   ctx.font = '700 14px ui-monospace, "SFMono-Regular", Menlo, monospace';
   ctx.fillText(isEn ? "PRIVACY SCORE" : "SKOR PRIVASI", cardX + 44, cardY + 158);
 
@@ -234,20 +237,20 @@ export async function renderPrivacyReceiptPng(
   const statX = cardX + cardW - 44 - statW;
   const drawStatTile = (y: number, label: string, val: string, accent = "#F5F5F7") => {
     roundRectPath(ctx, statX, y, statW, statH, 18);
-    ctx.fillStyle = "#1B1B20";
+    ctx.fillStyle = "#18181D";
     ctx.fill();
     ctx.strokeStyle = "rgba(245, 245, 247, 0.10)";
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = "#9898A4";
+    ctx.fillStyle = "#9595A2";
     ctx.font = '700 12px ui-monospace, "SFMono-Regular", Menlo, monospace';
     ctx.fillText(label, statX + 20, y + 32);
     ctx.fillStyle = accent;
     ctx.font = '800 30px ui-monospace, "SFMono-Regular", Menlo, monospace';
     ctx.fillText(val, statX + 20, y + 70);
   };
-  drawStatTile(cardY + 142, isEn ? "TRACES WIPED" : "JEJAK DIHAPUS", data.removedLabel, "#5B8CFF");
-  drawStatTile(cardY + 248, isEn ? "OUTPUT / SAVED" : "UKURAN / HEMAT", data.sizeLabel, "#F5F5F7");
+  drawStatTile(cardY + 142, isEn ? "TRACES WIPED" : "JEJAK DIHAPUS", data.removedLabel, "#F5F5F7");
+  drawStatTile(cardY + 248, isEn ? "OUTPUT / SAVED" : "UKURAN / HEMAT", data.sizeLabel, "#E5E7EB");
 
   /* 8. Wiped Layer Pills Row */
   let bx = cardX + 44;
@@ -258,12 +261,12 @@ export async function renderPrivacyReceiptPng(
     const bw = tw + 34;
     if (bx + bw > cardX + cardW - 44) break;
     roundRectPath(ctx, bx, by, bw, 36, 18);
-    ctx.fillStyle = "#1B1B20";
+    ctx.fillStyle = "#18181D";
     ctx.fill();
     ctx.strokeStyle = "rgba(245, 245, 247, 0.14)";
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = "#5B8CFF";
+    ctx.fillStyle = "#34D399";
     ctx.beginPath();
     ctx.arc(bx + 15, by + 18, 3.2, 0, Math.PI * 2);
     ctx.fill();
@@ -279,7 +282,7 @@ export async function renderPrivacyReceiptPng(
   ctx.lineTo(cardX + cardW - 44, cardY + cardH - 102);
   ctx.stroke();
 
-  ctx.fillStyle = "#9898A4";
+  ctx.fillStyle = "#9595A2";
   ctx.font = '700 12px ui-monospace, "SFMono-Regular", Menlo, monospace';
   ctx.fillText("OUTPUT SHA-256", cardX + 44, cardY + cardH - 68);
   ctx.fillStyle = "#F5F5F7";
@@ -287,10 +290,10 @@ export async function renderPrivacyReceiptPng(
   ctx.fillText(sha256, cardX + 44, cardY + cardH - 42);
 
   ctx.textAlign = "right";
-  ctx.fillStyle = "#9898A4";
+  ctx.fillStyle = "#9595A2";
   ctx.font = '700 12px ui-monospace, "SFMono-Regular", Menlo, monospace';
   ctx.fillText(data.timestampUtc, cardX + cardW - 44, cardY + cardH - 68);
-  ctx.fillStyle = "#5B8CFF";
+  ctx.fillStyle = "#F5F5F7";
   ctx.font = '800 17px "Plus Jakarta Sans", -apple-system, system-ui, sans-serif';
   ctx.fillText("sirna.limaraya.com", cardX + cardW - 44, cardY + cardH - 42);
   ctx.textAlign = "left";

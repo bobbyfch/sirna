@@ -110,7 +110,7 @@ export function paintRedactionRegion(
   ctx.clip();
 
   if (box.style === "solid") {
-    ctx.fillStyle = "#0E0E0D";
+    ctx.fillStyle = "#050506";
     ctx.fillRect(rx, ry, rw, rh);
     ctx.restore();
     return;
@@ -191,9 +191,9 @@ export function paintVerificationWatermark(
   for (let y = -height; y <= height; y += stepY) {
     for (let x = -width; x <= width; x += stepX) {
       ctx.lineWidth = Math.max(2, fontSize * 0.12);
-      ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.6, alpha + 0.06)})`;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.62, alpha + 0.08)})`;
       ctx.strokeText(clean, x, y);
-      ctx.fillStyle = `rgba(29, 91, 255, ${alpha})`;
+      ctx.fillStyle = `rgba(17, 17, 20, ${alpha})`;
       ctx.fillText(clean, x, y);
     }
   }

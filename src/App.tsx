@@ -66,9 +66,9 @@ function revokeItemUrls(item: MediaItem): void {
 }
 
 const ACCEPT_ALL =
-  "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,.heic,.heif,.tif,.tiff,video/mp4,video/quicktime,video/webm,application/pdf,.pdf,audio/mpeg,audio/wav,audio/mp4,.mp3,.wav,.m4a,.docx,.xlsx,.pptx";
+  "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,image/svg+xml,.heic,.heif,.tif,.tiff,.svg,video/mp4,video/quicktime,video/webm,application/pdf,.pdf,audio/mpeg,audio/wav,audio/mp4,audio/flac,.mp3,.wav,.m4a,.flac,.docx,.xlsx,.pptx";
 const ACCEPT_IMAGES =
-  "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,.heic,.heif,.tif,.tiff";
+  "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,image/svg+xml,.heic,.heif,.tif,.tiff,.svg";
 
 export function App() {
   const [dark, setDark] = useState<boolean>(() =>
@@ -79,10 +79,10 @@ export function App() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [activeTool, setActiveTool] = useState<ToolId | null>(null);
   const [options, setOptions] = useState<ExportOptions>({
-    profile: "label",
+    profile: "privacy",
     format: "same",
     quality: 92,
-    naming: "copy",
+    naming: "neutral",
     targetSizeKB: 0,
   });
   const [sampleLoading, setSampleLoading] = useState<number | null>(null);
@@ -92,6 +92,16 @@ export function App() {
   const [redacting, setRedacting] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyThumbs, setHistoryThumbs] = useState<Record<number, string>>({});
+  const [saveHistory, setSaveHistory] = useState<boolean>(() => {
+    try {
+      return typeof localStorage !== "undefined" && localStorage.getItem("sirna-save-history") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const saveHistoryRef = useRef(saveHistory);
+  saveHistoryRef.current = saveHistory;
+  const [burnNonce, setBurnNonce] = useState(0);
   const [localStats, setLocalStats] = useState<LocalPrivacyStats>(() => readLocalStats());
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -125,6 +135,24 @@ export function App() {
       return next;
     });
   }, []);
+
+  const toggleSaveHistory = useCallback(
+    (next: boolean) => {
+      setSaveHistory(next);
+      try {
+        if (next) localStorage.setItem("sirna-save-history", "1");
+        else localStorage.removeItem("sirna-save-history");
+      } catch {
+        /* ignore private mode */
+      }
+      showToast(
+        next
+          ? "Riwayat lokal diaktifkan (disimpan hanya di browser ini) ✓"
+          : "Mode Void RAM-Only aktif ✓ (file tidak disimpan ke perangkat)",
+      );
+    },
+    [showToast],
+  );
 
   const refreshHistory = useCallback(async () => {
     if (!historySupported()) return;
@@ -162,13 +190,17 @@ export function App() {
       const statusNote =
         item.kind === "image" && isHeicBlob(item.file, item.file.name)
           ? "Mengonversi HEIC secara lokal…"
-          : item.kind === "pdf"
-            ? "Membersihkan metadata PDF…"
-            : item.kind === "audio"
-              ? "Membersihkan tag audio…"
-              : item.kind === "office"
-                ? "Membersihkan properti Office…"
-                : undefined;
+          : item.kind === "image" && (/\.svg$/i.test(item.file.name) || item.file.type === "image/svg+xml")
+            ? "Membersihkan kode & metadata SVG…"
+            : item.kind === "video"
+              ? "Membersihkan metadata & timestamp video…"
+              : item.kind === "pdf"
+                ? "Membersihkan metadata & script PDF…"
+                : item.kind === "audio"
+                  ? "Membersihkan tag audio…"
+                  : item.kind === "office"
+                    ? "Membersihkan properti & media Office…"
+                    : undefined;
 
       setItems(prev =>
         prev.map(x =>
@@ -192,10 +224,13 @@ export function App() {
           resLossless = res.lossless;
           resNote = res.note;
           resScan = res.scan;
-          nothingRemoved = res.blob.size === item.file.size && item.aiVerdict === "clean";
+          nothingRemoved =
+            res.blob.size === item.file.size &&
+            !res.note?.startsWith("Dihapus") &&
+            item.aiVerdict === "clean";
         } else if (item.kind === "pdf") {
           const { cleanPdfBlob } = await import("./engine/pdf");
-          const res = await cleanPdfBlob(item.file);
+          const res = await cleanPdfBlob(item.file, { stripAnnotations: opts.profile === "deep" });
           resBlob = res.blob;
           resMime = res.mime;
           resLossless = res.lossless;
@@ -300,28 +335,29 @@ export function App() {
           }),
         );
 
-        const beforeT = item.origInspection
-          ? item.origInspection.traces.filter(t => t.kind !== "filename").length
-          : 0;
-        const afterT = curInsp ? curInsp.traces.filter(t => t.kind !== "filename").length : 0;
-        const removedT = Math.max(docMeta?.removedFields?.length ?? 0, Math.max(0, beforeT - afterT));
-        const savedB = Math.max(0, item.file.size - resBlob.size);
-        setLocalStats(recordLocalClean(removedT, savedB));
+        if (saveHistoryRef.current) {
+          const beforeT = item.origInspection
+            ? item.origInspection.traces.filter(t => t.kind !== "filename").length
+            : 0;
+          const afterT = curInsp ? curInsp.traces.filter(t => t.kind !== "filename").length : 0;
+          const removedT = Math.max(docMeta?.removedFields?.length ?? 0, Math.max(0, beforeT - afterT));
+          const savedB = Math.max(0, item.file.size - resBlob.size);
+          setLocalStats(recordLocalClean(removedT, savedB));
+          if (item.kind === "image" && !finalScan.hasAI && historySupported()) {
+            void addHistory({
+              name: item.file.name,
+              tool: "clean",
+              label: "0 jejak tersisa",
+              blob: resBlob,
+            }).then(() => refreshHistory());
+          }
+        }
         try {
           if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
             navigator.vibrate(12);
           }
         } catch {
           /* ignore */
-        }
-
-        if (item.kind === "image" && !finalScan.hasAI && historySupported()) {
-          void addHistory({
-            name: item.file.name,
-            tool: "clean",
-            label: "0 label AI tersisa",
-            blob: resBlob,
-          }).then(() => refreshHistory());
         }
         return "cleaned" as const;
       } catch (err) {
@@ -898,15 +934,15 @@ export function App() {
       const srcBlob = curV ? curV.blob : selected.file;
       const { imageBlobToCleanPdf } = await import("./engine/pdf");
       const { blob } = await imageBlobToCleanPdf(srcBlob);
-      const base = selected.file.name.replace(/\.[^.]+$/, "");
-      downloadBlob(blob, `${base}-clean.pdf`);
+      const outName = buildOutputName(selected.file.name, "pdf", "application/pdf", options.naming, 0);
+      downloadBlob(blob, outName);
       showToast("Diekspor ke PDF bersih (0 metadata) ✓");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal mengekspor gambar ke PDF.");
     } finally {
       setRedacting(false);
     }
-  }, [selected, showToast]);
+  }, [options.naming, selected, showToast]);
 
   const handleMergeQueueToPdf = useCallback(async () => {
     const mergeable = items
@@ -926,7 +962,11 @@ export function App() {
     try {
       const { mergeFilesToCleanPdf } = await import("./engine/pdf");
       const res = await mergeFilesToCleanPdf(mergeable);
-      downloadBlob(res.blob, `sirna-gabungan-${res.pageCount}hal.pdf`);
+      const mergedName =
+        options.naming === "neutral"
+          ? buildOutputName("merged.pdf", "pdf", "application/pdf", "neutral", 0)
+          : `gabungan-${res.pageCount}hal.pdf`;
+      downloadBlob(res.blob, mergedName);
       void celebratePrivacyWin();
       showToast(`${mergeable.length} file digabung jadi 1 PDF bersih (${res.pageCount} halaman) ✓`);
     } catch (err) {
@@ -934,7 +974,7 @@ export function App() {
     } finally {
       setRedacting(false);
     }
-  }, [items, showToast]);
+  }, [items, options.naming, showToast]);
 
   const handleExtractPdfPages = useCallback(
     async (pageSpec: string) => {
@@ -1329,6 +1369,37 @@ export function App() {
     setActiveTool(null);
   }, []);
 
+  const handleBurnSession = useCallback(async () => {
+    setItems(prev => {
+      prev.forEach(revokeItemUrls);
+      return [];
+    });
+    setSelectedId(null);
+    setActiveTool(null);
+    setHistoryThumbs(prev => {
+      Object.values(prev).forEach(u => URL.revokeObjectURL(u));
+      return {};
+    });
+    setHistory([]);
+    if (historySupported()) {
+      try {
+        await clearHistory();
+      } catch {
+        /* ignore */
+      }
+    }
+    setLocalStats(resetLocalStats());
+    setBurnNonce(n => n + 1);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText("");
+      }
+    } catch {
+      /* ignore clipboard permission */
+    }
+    showToast("Sesi hangus ✓ RAM, riwayat & vault dikosongkan");
+  }, [showToast]);
+
   /* Keyboard shortcuts in Workbench */
   useEffect(() => {
     if (!activeTool || !selected) return;
@@ -1370,6 +1441,7 @@ export function App() {
               document.getElementById("historySection")?.scrollIntoView({ behavior: "smooth" });
             });
           }}
+          onBurnSession={() => void handleBurnSession()}
           onToggleTheme={toggleTheme}
           onAddFiles={() => fileInputRef.current?.click()}
           onAddVideo={() => videoInputRef.current?.click()}
@@ -1424,6 +1496,10 @@ export function App() {
           }}
           queueCount={items.length}
           onResumeEditor={() => setActiveTool("clean")}
+          saveHistory={saveHistory}
+          onToggleSaveHistory={toggleSaveHistory}
+          onBurnSession={() => void handleBurnSession()}
+          burnNonce={burnNonce}
           history={history}
           historyThumbs={historyThumbs}
           onOpenHistory={async id => {

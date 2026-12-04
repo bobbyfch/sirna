@@ -52,8 +52,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang;
     document.title =
       lang === "en"
-        ? "Sirna · Remove AI Metadata, Redact Docs, Clean & Sign PDF 100% Locally"
-        : "Sirna · Hapus Label AI, Sensor e-KTP, Gabung & Tanda Tangan PDF 100% Lokal";
+        ? "Sirna · Void Privacy Airlock · Strip Every Trace 100% Locally"
+        : "Sirna · Ruang Void Privasi · Hapus Semua Jejak 100% Lokal";
   }, [lang]);
 
   const t = useCallback((idText: string, enText: string) => (lang === "en" ? enText : idText), [lang]);

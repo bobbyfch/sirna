@@ -262,6 +262,7 @@ function guessMime(b: Uint8Array, name: string, reported: string): string {
   if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50) return "image/png";
   if (ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 4) === "WEBP") return "image/webp";
   if (ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 4) === "WAVE") return "audio/wav";
+  if (b.length >= 4 && ascii(b, 0, 4) === "fLaC") return "audio/flac";
   if (b.length >= 3 && ascii(b, 0, 3) === "ID3") return "audio/mpeg";
   if (ascii(b, 4, 4) === "ftyp") {
     const brand = ascii(b, 8, 4);
@@ -272,11 +273,17 @@ function guessMime(b: Uint8Array, name: string, reported: string): string {
     if (/isom|mp41|mp42|M4V |avc1|iso2/.test(brand)) return "video/mp4";
   }
   if (b.length > 4 && (ascii(b, 0, 4) === "II* " || ascii(b, 0, 4) === "MM *")) return "image/tiff";
+  const headText = ascii(b, 0, Math.min(b.length, 512)).trimStart().toLowerCase();
+  if (headText.startsWith("<svg") || (headText.startsWith("<?xml") && headText.includes("<svg"))) {
+    return "image/svg+xml";
+  }
   if (b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) {
     if (/\.docx$/i.test(name)) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     if (/\.xlsx$/i.test(name)) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     if (/\.pptx$/i.test(name)) return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
   }
+  if (/\.svg$/i.test(name)) return "image/svg+xml";
+  if (/\.flac$/i.test(name)) return "audio/flac";
   if (/\.mp3$/i.test(name)) return "audio/mpeg";
   if (/\.wav$/i.test(name)) return "audio/wav";
   if (/\.m4a$/i.test(name)) return "audio/mp4";
@@ -287,7 +294,7 @@ function guessMime(b: Uint8Array, name: string, reported: string): string {
 function scanNonImageTraces(head: Uint8Array, mime: string): Trace[] {
   const traces: Trace[] = [];
   if (mime === "application/pdf") {
-    const text = ascii(head, 0, Math.min(head.length, 256 * 1024));
+    const text = ascii(head, 0, Math.min(head.length, 512 * 1024));
     for (const key of ["Author", "Creator", "Producer", "Title", "ModDate", "CreationDate"]) {
       const m = new RegExp(`/${key}\\s*\\(([^)]{1,80})\\)`).exec(text);
       if (m && m[1].trim()) {
@@ -297,9 +304,43 @@ function scanNonImageTraces(head: Uint8Array, mime: string): Trace[] {
     if (text.includes("<x:xmpmeta") || text.includes("/Metadata ")) {
       traces.push({ kind: "xmp", label: "PDF XMP", detail: "Stream metadata XMP tertanam di katalog PDF" });
     }
+    if (text.includes("/EmbeddedFiles")) {
+      traces.push({ kind: "xmp", label: "PDF EmbeddedFiles", detail: "Lampiran file tertanam di dalam PDF" });
+    }
+    if (text.includes("/JavaScript") || text.includes("/OpenAction") || text.includes("/AA ")) {
+      traces.push({ kind: "xmp", label: "PDF Action/Script", detail: "Skrip atau aksi otomatis tertanam di PDF" });
+    }
+    if (text.includes("/PieceInfo")) {
+      traces.push({ kind: "xmp", label: "PDF PieceInfo", detail: "Data internal aplikasi editor (Adobe/Word)" });
+    }
+  } else if (mime === "image/svg+xml") {
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(head);
+    if (/<metadata\b/i.test(text)) traces.push({ kind: "xmp", label: "SVG Metadata", detail: "Blok <metadata> tertanam di SVG" });
+    if (/<!--[\s\S]*?-->/.test(text)) traces.push({ kind: "comment", label: "Komentar XML", detail: "Komentar teks di sumber SVG" });
+    if (/<script\b|\son[a-z]+\s*=|javascript:/i.test(text)) traces.push({ kind: "xmp", label: "SVG Script", detail: "Skrip atau event handler di SVG" });
+    if (/(?:inkscape|sodipodi|sketch|illustrator|data-name)/i.test(text)) {
+      traces.push({ kind: "xmp", label: "SVG Editor Tags", detail: "Namespace/atribut editor (Inkscape, Illustrator, Figma)" });
+    }
+    if (/(?:xlink:)?href\s*=\s*["']https?:\/\//i.test(text)) {
+      traces.push({ kind: "xmp", label: "SVG Link Eksternal", detail: "Referensi URL eksternal di dalam SVG" });
+    }
   } else if (mime === "audio/mpeg") {
     if (head.length >= 10 && ascii(head, 0, 3) === "ID3") {
       traces.push({ kind: "xmp", label: "Audio ID3v2", detail: "Tag ID3v2 (artis, album, komentar, atau perangkat)" });
+    }
+  } else if (mime === "audio/flac") {
+    let p = 4;
+    let last = false;
+    while (p + 4 <= head.length && !last) {
+      const hdr = head[p];
+      last = (hdr & 0x80) !== 0;
+      const bt = hdr & 0x7f;
+      const len = (head[p + 1] << 16) | (head[p + 2] << 8) | head[p + 3];
+      if (bt === 4) traces.push({ kind: "xmp", label: "FLAC Vorbis Comment", detail: "Tag artis, judul, komentar, atau software" });
+      else if (bt === 6) traces.push({ label: "FLAC Cover Art", kind: "xmp", detail: "Gambar sampul tertanam di header FLAC" });
+      else if (bt === 2) traces.push({ label: "FLAC Application", kind: "xmp", detail: "Blok metadata aplikasi di FLAC" });
+      if (p + 4 + len > head.length) break;
+      p += 4 + len;
     }
   } else if (mime === "audio/wav") {
     const text = ascii(head, 0, Math.min(head.length, 64 * 1024));
@@ -381,7 +422,7 @@ function computePrivacyScore(traces: Trace[], credentials: Inspection["credentia
 }
 
 async function imageDimensions(blob: Blob, mime: string): Promise<Inspection["dimensions"]> {
-  if (!mime.startsWith("image/") || blob.size > 90 * 1024 * 1024) return null;
+  if (!mime.startsWith("image/") || mime === "image/svg+xml" || blob.size > 90 * 1024 * 1024) return null;
   if (typeof createImageBitmap !== "function") return null;
   try {
     const bitmap = await createImageBitmap(blob);
@@ -395,9 +436,10 @@ export async function inspectFile(blob: Blob, name: string): Promise<Inspection>
   const head = new Uint8Array(await blob.slice(0, HEADER_LIMIT).arrayBuffer());
   const mime = guessMime(head, name, blob.type);
   const limited = blob.size > HEADER_LIMIT;
-  const traces = mime.startsWith("image/")
-    ? await scanTraces(limited ? blob.slice(0, HEADER_LIMIT, mime) : blob)
-    : scanNonImageTraces(head, mime);
+  const traces =
+    mime.startsWith("image/") && mime !== "image/svg+xml"
+      ? await scanTraces(limited ? blob.slice(0, HEADER_LIMIT, mime) : blob)
+      : scanNonImageTraces(head, mime);
   const filename = filenameTrace(name);
   if (filename) traces.push(filename);
   const marker = c2paMarker(head);

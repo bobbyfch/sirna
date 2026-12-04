@@ -28,12 +28,18 @@ test('Sirna v2 Workbench preserves file-first, 4-tool rail, version chips and ex
   assert.match(wb, /Terapkan perubahan/);
   assert.match(wb, /Unduh hasil/);
   assert.match(wb, /Sedang melihat versi asli/);
+  assert.match(home, /id="airgapPill"/);
+  assert.match(home, /id="burnSessionBtn"/);
+  assert.match(home, /id="ephemeralToggle"/);
+  assert.match(home, /id="llmVaultBtn"/);
+  assert.match(home, /id="customTermsInput"/);
+  assert.match(wb, /id="burnSessionBtn"/);
   assert.match(app, /metaedit\.isMetaDirty\(\)/);
   assert.match(cleaner, /File video rusak atau bukan MP4\/MOV yang valid/);
   assert.match(cleaner, /Video terlalu besar untuk dibersihkan di memori browser/);
 });
 
-test('Sirna v2 SEO, Dissolving Frame branding, reduced-motion and reduced-transparency fallbacks', async () => {
+test('Sirna Void SEO, Obsidian Void branding, reduced-motion and reduced-transparency fallbacks', async () => {
   const html = await text('index.html');
   const css = await text('src/style.css');
   const sitemap = await text('public/sitemap.xml');
@@ -45,7 +51,7 @@ test('Sirna v2 SEO, Dissolving Frame branding, reduced-motion and reduced-transp
   assert.match(html, /type="application\/ld\+json"/);
   assert.match(sitemap, /https:\/\/sirna\.limaraya\.com\//);
   assert.match(robots, /Sitemap: https:\/\/sirna\.limaraya\.com\/sitemap\.xml/);
-  assert.match(manifest, /"theme_color":"#1D5BFF"/);
+  assert.match(manifest, /"theme_color":"#0B0B0D"/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/);
 });

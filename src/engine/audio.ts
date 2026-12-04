@@ -9,7 +9,7 @@ export interface AudioMetaItem {
 export interface AudioCleanResult {
   blob: Blob;
   mime: string;
-  format: "mp3" | "wav" | "m4a";
+  format: "mp3" | "wav" | "m4a" | "flac";
   removedTags: string[];
   lossless: boolean;
   note?: string;
@@ -47,14 +47,75 @@ function writeU32le(b: Uint8Array, off: number, val: number): void {
   b[off + 3] = (val >>> 24) & 0xff;
 }
 
-function sniffAudioFormat(b: Uint8Array, name: string, mime: string): "mp3" | "wav" | "m4a" {
+function sniffAudioFormat(b: Uint8Array, name: string, mime: string): "mp3" | "wav" | "m4a" | "flac" {
+  if (b.length >= 4 && ascii(b, 0, 4) === "fLaC") return "flac";
   if (b.length >= 12 && ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 4) === "WAVE") return "wav";
   if (b.length >= 12 && ascii(b, 4, 4) === "ftyp") return "m4a";
   if (b.length >= 3 && ascii(b, 0, 3) === "ID3") return "mp3";
   if (b.length >= 2 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return "mp3";
+  if (/\.flac$/i.test(name) || /flac/i.test(mime)) return "flac";
   if (/\.wav$/i.test(name) || /wav/i.test(mime)) return "wav";
   if (/\.m4a$/i.test(name) || /mp4|m4a|aac/i.test(mime)) return "m4a";
   return "mp3";
+}
+
+/** Losslessly strip Vorbis comments, cover art (PICTURE), APPLICATION, PADDING & CUESHEET blocks from FLAC. */
+export function stripFlacMeta(bytes: Uint8Array): { out: Uint8Array; removed: string[] } {
+  if (bytes.length < 8 || ascii(bytes, 0, 4) !== "fLaC") {
+    throw new Error("File FLAC tidak valid atau rusak.");
+  }
+  const keptBlocks: Uint8Array[] = [];
+  const removed: string[] = [];
+  let pos = 4;
+  let reachedLast = false;
+
+  while (pos + 4 <= bytes.length && !reachedLast) {
+    const hdr = bytes[pos];
+    const isLast = (hdr & 0x80) !== 0;
+    const blockType = hdr & 0x7f;
+    const len = (bytes[pos + 1] << 16) | (bytes[pos + 2] << 8) | bytes[pos + 3];
+    const total = 4 + len;
+    if (pos + total > bytes.length) {
+      throw new Error("Struktur metadata FLAC tidak valid.");
+    }
+    if (blockType === 0 || blockType === 3) {
+      const copy = new Uint8Array(bytes.subarray(pos, pos + total));
+      copy[0] = blockType; // clear isLast for now; set on final kept block below
+      keptBlocks.push(copy);
+    } else {
+      const label =
+        blockType === 4
+          ? "Vorbis Comment"
+          : blockType === 6
+            ? "Cover Art (Picture)"
+            : blockType === 2
+              ? "Application Block"
+              : blockType === 5
+                ? "Cuesheet"
+                : "Padding";
+      removed.push(label);
+    }
+    pos += total;
+    if (isLast) reachedLast = true;
+  }
+
+  if (keptBlocks.length === 0) {
+    throw new Error("File FLAC tidak memiliki blok STREAMINFO.");
+  }
+  keptBlocks[keptBlocks.length - 1][0] |= 0x80;
+
+  const frames = bytes.subarray(pos);
+  let total = 4 + frames.length;
+  for (const b of keptBlocks) total += b.length;
+  const out = new Uint8Array(total);
+  out.set([0x66, 0x4c, 0x61, 0x43], 0); // fLaC
+  let off = 4;
+  for (const b of keptBlocks) {
+    out.set(b, off);
+    off += b.length;
+  }
+  out.set(frames, off);
+  return { out, removed: [...new Set(removed)] };
 }
 
 /** Strip ID3v2 (head), ID3v1 (tail 128B), and APEv2 (tail) from MP3 without re-encoding frames. */
@@ -295,6 +356,20 @@ export async function inspectAudioTags(blob: Blob, name: string): Promise<AudioM
       if (len < 0 || p + 8 + len > head.length) break;
       p += 8 + len + (len % 2);
     }
+  } else if (fmt === "flac") {
+    let p = 4;
+    let last = false;
+    while (p + 4 <= head.length && !last) {
+      const hdr = head[p];
+      last = (hdr & 0x80) !== 0;
+      const bt = hdr & 0x7f;
+      const len = (head[p + 1] << 16) | (head[p + 2] << 8) | head[p + 3];
+      if (bt === 4) found.push({ label: "FLAC Vorbis Comment", detail: "Tag artis, judul, komentar, atau perangkat rekam" });
+      else if (bt === 6) found.push({ label: "FLAC Picture", detail: "Gambar cover tertanam di header FLAC" });
+      else if (bt === 2) found.push({ label: "FLAC Application", detail: "Blok metadata aplikasi di header FLAC" });
+      if (p + 4 + len > head.length) break;
+      p += 4 + len;
+    }
   } else if (fmt === "m4a") {
     const text = ascii(head, 0, head.length).toLowerCase();
     if (text.includes("udta") || text.includes("meta") || text.includes("ilst")) {
@@ -346,6 +421,21 @@ export async function cleanAudioBlob(file: File): Promise<AudioCleanResult> {
     };
   }
 
+  if (format === "flac") {
+    const { out, removed } = stripFlacMeta(bytes);
+    const mime = "audio/flac";
+    return {
+      blob: new Blob([out.buffer as ArrayBuffer], { type: mime }),
+      mime,
+      format,
+      removedTags: removed,
+      lossless: true,
+      note: removed.length
+        ? `Blok ${removed.join(", ")} dihapus secara lossless dari FLAC.`
+        : "FLAC sudah bersih dari Vorbis comment & cover art.",
+    };
+  }
+
   const { out, removed } = stripM4aMeta(bytes);
   const mime = "audio/mp4";
   return {
@@ -360,7 +450,7 @@ export async function cleanAudioBlob(file: File): Promise<AudioCleanResult> {
   };
 }
 
-function encodeAudioBufferToWav(buffer: AudioBuffer): Blob {
+function encodeAudioBufferToWav(buffer: AudioBuffer, addFloorDither = false): Blob {
   const numCh = Math.min(2, buffer.numberOfChannels);
   const sampleRate = buffer.sampleRate;
   const length = buffer.length;
@@ -387,9 +477,17 @@ function encodeAudioBufferToWav(buffer: AudioBuffer): Blob {
   const channels: Float32Array[] = [];
   for (let c = 0; c < numCh; c++) channels.push(buffer.getChannelData(c));
   let off = 44;
+  let ditherSeed = 0x51f23a9b;
   for (let i = 0; i < length; i++) {
     for (let c = 0; c < numCh; c++) {
-      const s = Math.max(-1, Math.min(1, channels[c][i]));
+      let s = channels[c][i];
+      if (addFloorDither) {
+        ditherSeed ^= ditherSeed << 13;
+        ditherSeed ^= ditherSeed >>> 17;
+        ditherSeed ^= ditherSeed << 5;
+        s += ((ditherSeed & 0xffff) / 0xffff - 0.5) * 0.0008; // ~-68 dBFS micro-dither
+      }
+      s = Math.max(-1, Math.min(1, s));
       dv.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
       off += 2;
     }
@@ -399,7 +497,8 @@ function encodeAudioBufferToWav(buffer: AudioBuffer): Blob {
 
 /**
  * 100% browser-local voice privacy disguise (0 KB dependencies via Web Audio OfflineAudioContext).
- * Shifts pitch & applies subtle bandpass formant shaping, outputting a metadata-free WAV.
+ * Chains pitch shift + 95Hz sub-bass cut + dual formant shaping + 15.5kHz ultrasonic cut + floor dither,
+ * outputting a metadata-free WAV.
  */
 export async function anonymizeVoiceWav(blob: Blob, semitones = -3.2): Promise<Blob> {
   const AudioCtx =
@@ -428,16 +527,33 @@ export async function anonymizeVoiceWav(blob: Blob, semitones = -3.2): Promise<B
   src.buffer = decoded;
   src.playbackRate.value = rate;
 
-  const filter = offline.createBiquadFilter();
-  filter.type = "peaking";
-  filter.frequency.value = 1100;
-  filter.Q.value = 1.2;
-  filter.gain.value = -4;
+  const hp = offline.createBiquadFilter();
+  hp.type = "highpass";
+  hp.frequency.value = 95;
 
-  src.connect(filter);
-  filter.connect(offline.destination);
+  const formantLow = offline.createBiquadFilter();
+  formantLow.type = "peaking";
+  formantLow.frequency.value = 1150;
+  formantLow.Q.value = 1.25;
+  formantLow.gain.value = -5;
+
+  const formantHigh = offline.createBiquadFilter();
+  formantHigh.type = "peaking";
+  formantHigh.frequency.value = 2600;
+  formantHigh.Q.value = 1.4;
+  formantHigh.gain.value = 3.5;
+
+  const lp = offline.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = Math.min(15500, Math.floor(decoded.sampleRate * 0.45));
+
+  src.connect(hp);
+  hp.connect(formantLow);
+  formantLow.connect(formantHigh);
+  formantHigh.connect(lp);
+  lp.connect(offline.destination);
   src.start(0);
 
   const rendered = await offline.startRendering();
-  return encodeAudioBufferToWav(rendered);
+  return encodeAudioBufferToWav(rendered, true);
 }

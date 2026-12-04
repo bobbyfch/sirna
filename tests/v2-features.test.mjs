@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName } from 'pdf-lib';
 import JSZip from 'jszip';
 import { encodePng, chunk } from './fixtures/png-io.mjs';
 
@@ -50,25 +50,59 @@ function fixImports(relPath) {
     .replaceAll('from "./brands"', 'from "./brands.js"')
     .replaceAll('from "./heic"', 'from "./heic.js"')
     .replaceAll('from "./media"', 'from "./media.js"')
-    .replaceAll('from "./redact"', 'from "./redact.js"');
+    .replaceAll('from "./redact"', 'from "./redact.js"')
+    .replaceAll('from "./cleaner"', 'from "./cleaner.js"');
   writeFileSync(full, src);
   return pathToFileURL(full).href;
 }
 
-const { inspectFile, parseC2paSummary, computeAiVerdict, shouldSkipImageCleaning } = await import(fixImports('inspection.js'));
-const { stripMp3Meta, stripWavMeta, stripM4aMeta } = await import(fixImports('engine/audio.js'));
-const { clampBox, buildRedactTemplate, isPhysicalDocumentTemplate } = await import(fixImports('engine/redact.js'));
-const { detectDocumentBounds, enhanceDocumentScanPixels } = await import(fixImports('engine/docscan.js'));
-const { cleanInvisibleText, redactSensitiveText, stripTrackingUrls, inspectUrlSafety } = await import(fixImports('engine/textclean.js'));
-const { isSensitiveOcrToken, isSensitiveOcrLine, estimateSensitiveBodyZones, estimateBodyZonesFromPose } = await import(fixImports('engine/autodetect.js'));
-const { cleanPdfBlob, addWatermarkToPdfBlob, mergeFilesToCleanPdf, parsePageRanges, extractPdfPages, rotatePdfPages, signPdfBlob } = await import(fixImports('engine/pdf.js'));
-const { cleanOfficeBlob } = await import(fixImports('engine/office.js'));
-const { scanBuffer, detectOriginSummary } = await import(fixImports('engine/brands.js'));
-fixImports('engine/heic.js');
-const { buildPrivacyShareText } = await import(fixImports('engine/media.js'));
-const { computeShortSha256, buildReceiptData } = await import(fixImports('engine/receipt.js'));
-const { binarySearchQuality } = await import(fixImports('engine/cleaner.js'));
-const { decodeNudeNetOutput } = await import(fixImports('engine/nudenet.js'));
+const moduleUrls = Object.fromEntries(
+  [
+    'jejak.js',
+    'inspection.js',
+    'engine/brands.js',
+    'engine/heic.js',
+    'engine/media.js',
+    'engine/redact.js',
+    'engine/cleaner.js',
+    'engine/audio.js',
+    'engine/docscan.js',
+    'engine/textclean.js',
+    'engine/autodetect.js',
+    'engine/pdf.js',
+    'engine/office.js',
+    'engine/receipt.js',
+    'engine/nudenet.js',
+  ].map(rel => [rel, fixImports(rel)]),
+);
+
+const { inspectFile, parseC2paSummary, computeAiVerdict, shouldSkipImageCleaning } = await import(moduleUrls['inspection.js']);
+const { stripMp3Meta, stripWavMeta, stripM4aMeta, stripFlacMeta } = await import(moduleUrls['engine/audio.js']);
+const { clampBox, buildRedactTemplate, isPhysicalDocumentTemplate } = await import(moduleUrls['engine/redact.js']);
+const { detectDocumentBounds, enhanceDocumentScanPixels } = await import(moduleUrls['engine/docscan.js']);
+const {
+  cleanInvisibleText,
+  redactSensitiveText,
+  anonymizeTextForLlm,
+  restoreAnonymizedText,
+  stripTrackingUrls,
+  inspectUrlSafety,
+} = await import(moduleUrls['engine/textclean.js']);
+const { isSensitiveOcrToken, isSensitiveOcrLine, estimateSensitiveBodyZones, estimateBodyZonesFromPose } = await import(moduleUrls['engine/autodetect.js']);
+const { cleanPdfBlob, addWatermarkToPdfBlob, mergeFilesToCleanPdf, parsePageRanges, extractPdfPages, rotatePdfPages, signPdfBlob } = await import(moduleUrls['engine/pdf.js']);
+const { cleanOfficeBlob } = await import(moduleUrls['engine/office.js']);
+const { scanBuffer, detectOriginSummary } = await import(moduleUrls['engine/brands.js']);
+const { buildOutputName, buildPrivacyShareText } = await import(moduleUrls['engine/media.js']);
+const { computeShortSha256, buildReceiptData } = await import(moduleUrls['engine/receipt.js']);
+const {
+  binarySearchQuality,
+  stripPngMeta,
+  stripJpegMeta,
+  stripWebpMeta,
+  cleanSvgText,
+  stripMp4Meta,
+} = await import(moduleUrls['engine/cleaner.js']);
+const { decodeNudeNetOutput } = await import(moduleUrls['engine/nudenet.js']);
 
 function png(extra = []) {
   const raw = encodePng({ width: 1, height: 1, data: Buffer.from([1, 2, 3, 255]) });
@@ -675,6 +709,266 @@ test('decodeNudeNetOutput decodes exposed chest & genital boxes with NMS, un-let
   /* Genital center in orig px = (300, 575) -> normalized (0.5, 0.71875) */
   assert.ok(Math.abs(genital.x + genital.w / 2 - 0.5) < 0.02);
   assert.ok(Math.abs(genital.y + genital.h / 2 - 575 / 800) < 0.02);
+});
+
+const toAb = (buf) => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+
+test('Void JPEG scrubber preserves progressive multi-SOS scans and truncates post-EOI Motion Photo payloads', () => {
+  const mkSeg = (markerHi, markerLo, payload) => {
+    const len = 2 + payload.length;
+    const out = Buffer.alloc(4 + payload.length);
+    out[0] = markerHi;
+    out[1] = markerLo;
+    out.writeUInt16BE(len, 2);
+    payload.copy(out, 4);
+    return out;
+  };
+  const soi = Buffer.from([0xff, 0xd8]);
+  const app1 = mkSeg(0xff, 0xe1, Buffer.from('Exif\x00\x00GPS_SECRET'));
+  const app11 = mkSeg(0xff, 0xeb, Buffer.from('c2pa\x00claim_data'));
+  const sof2 = mkSeg(0xff, 0xc2, Buffer.from([8, 0, 1, 0, 1, 1, 1, 0x11, 0]));
+  const sos1 = Buffer.concat([mkSeg(0xff, 0xda, Buffer.from([1, 1, 0, 0, 0, 0])), Buffer.from([0x12, 0xff, 0x00, 0x34])]);
+  const sos2 = Buffer.concat([mkSeg(0xff, 0xda, Buffer.from([1, 1, 0, 1, 63, 0])), Buffer.from([0x56, 0x78])]);
+  const eoi = Buffer.from([0xff, 0xd9]);
+  const trailing = Buffer.from('0000ftypmp42HIDDEN_MOTION_PHOTO_VIDEO');
+  const dirty = Buffer.concat([soi, app1, app11, sof2, sos1, sos2, eoi, trailing]);
+
+  const outBuf = Buffer.from(stripJpegMeta(toAb(dirty)));
+  assert.doesNotMatch(outBuf.toString('latin1'), /GPS_SECRET|c2pa|HIDDEN_MOTION_PHOTO/);
+  assert.equal(outBuf[outBuf.length - 2], 0xff);
+  assert.equal(outBuf[outBuf.length - 1], 0xd9);
+  /* Both SOS markers must survive */
+  let sosCount = 0;
+  for (let i = 0; i < outBuf.length - 1; i++) {
+    if (outBuf[i] === 0xff && outBuf[i + 1] === 0xda) sosCount++;
+  }
+  assert.equal(sosCount, 2);
+});
+
+test('Void PNG stripAllAncillary removes pHYs/tIME/eXIf/tEXt/caBX while preserving IHDR/IDAT/IEND', () => {
+  const dirtyPng = png([
+    chunk('pHYs', Buffer.from([0, 0, 0x0b, 0x13, 0, 0, 0x0b, 0x13, 1])),
+    chunk('tIME', Buffer.from([0x07, 0xea, 12, 3, 1, 2, 3])),
+    chunk('tEXt', Buffer.from('Software\x00Adobe Photoshop')),
+    chunk('eXIf', Buffer.from('Exif\x00\x00MM')),
+    chunk('caBX', Buffer.from('c2pa')),
+  ]);
+  const out = Buffer.from(stripPngMeta(toAb(dirtyPng), true));
+  assert.doesNotMatch(out.toString('latin1'), /pHYs|tIME|tEXt|eXIf|caBX/);
+  assert.match(out.toString('latin1'), /IHDR/);
+  assert.match(out.toString('latin1'), /IDAT/);
+  assert.match(out.toString('latin1'), /IEND/);
+});
+
+test('Void WebP lossless scrubber strips EXIF/XMP/C2PA chunks and clears VP8X metadata flags', () => {
+  const webpChunk = (fourcc, payload) => {
+    const hdr = Buffer.alloc(8);
+    hdr.write(fourcc, 0, 4, 'ascii');
+    hdr.writeUInt32LE(payload.length, 4);
+    const pad = payload.length % 2 ? Buffer.from([0]) : Buffer.alloc(0);
+    return Buffer.concat([hdr, payload, pad]);
+  };
+  /* VP8X flags: 0x20(ICCP) | 0x10(Alpha) | 0x08(EXIF) | 0x04(XMP) = 0x3c */
+  const vp8xPayload = Buffer.from([0x3c, 0, 0, 0, 1, 0, 0, 1, 0, 0]);
+  const chunks = Buffer.concat([
+    webpChunk('VP8X', vp8xPayload),
+    webpChunk('VP8 ', Buffer.from([1, 2, 3, 4])),
+    webpChunk('EXIF', Buffer.from('ExifSecretGPS')),
+    webpChunk('XMP ', Buffer.from('<x:xmpmeta>Secret</x:xmpmeta>')),
+    webpChunk('ICCP', Buffer.from('icc-profile')),
+  ]);
+  const hdr = Buffer.alloc(12);
+  hdr.write('RIFF', 0, 4, 'ascii');
+  hdr.writeUInt32LE(4 + chunks.length, 4);
+  hdr.write('WEBP', 8, 4, 'ascii');
+  const dirty = Buffer.concat([hdr, chunks]);
+
+  const out = Buffer.from(stripWebpMeta(toAb(dirty)));
+  assert.doesNotMatch(out.toString('latin1'), /ExifSecretGPS|<x:xmpmeta>|icc-profile/);
+  assert.match(out.toString('latin1'), /VP8 /);
+  const vp8xIdx = out.indexOf('VP8X');
+  assert.ok(vp8xIdx > 0);
+  const flagsAfter = out[vp8xIdx + 8];
+  assert.equal(flagsAfter & (0x20 | 0x08 | 0x04), 0, 'ICCP/EXIF/XMP bits must be cleared');
+  assert.equal(flagsAfter & 0x10, 0x10, 'Alpha flag bit must be preserved');
+});
+
+test('Void SVG sanitizer strips scripts, foreignObject, event handlers, unsafe hrefs, and metadata comments', () => {
+  const dirtySvg =
+    '<?xml version="1.0"?><!-- Created with Illustrator Secret --><svg xmlns="http://www.w3.org/2000/svg" onload="evil()"><metadata>Author: Alice</metadata><title>Confidential</title><script>alert(1)</script><foreignObject><div>XSS</div></foreignObject><a href="javascript:steal()"><rect width="10" height="10" onclick="track()"/></a><use href="https://evil.test/beacon.svg#x"/></svg>';
+  const res = cleanSvgText(dirtySvg);
+  const cleaned = typeof res === 'string' ? res : res.cleaned;
+  assert.doesNotMatch(cleaned, /<script|foreignObject|onload|onclick|javascript:|evil\.test|Illustrator Secret|Author: Alice|<metadata/i);
+  assert.match(cleaned, /<svg/i);
+  assert.match(cleaned, /<rect/i);
+});
+
+test('Void MP4 scrubber removes nested moov/udta/meta atoms, zeroes mvhd/mdhd timestamps, and patches stco offsets', () => {
+  const atom = (type, payload) => {
+    const hdr = Buffer.alloc(8);
+    hdr.writeUInt32BE(8 + payload.length, 0);
+    hdr.write(type, 4, 4, 'ascii');
+    return Buffer.concat([hdr, payload]);
+  };
+  const mvhdPayload = Buffer.alloc(92);
+  mvhdPayload.writeUInt32BE(0xdeadbeef, 4); // creation_time
+  mvhdPayload.writeUInt32BE(0xcafebabe, 8); // modification_time
+  const mvhd = atom('mvhd', mvhdPayload);
+
+  const mdhdPayload = Buffer.alloc(24);
+  mdhdPayload.writeUInt32BE(0x11223344, 4); // creation_time
+  mdhdPayload.writeUInt32BE(0x55667788, 8); // modification_time
+  const mdhd = atom('mdhd', mdhdPayload);
+
+  const udtaNested = atom('udta', Buffer.from('iPhone 17 Pro GPS 106.8,-6.2'));
+  const stcoPayload = Buffer.alloc(12);
+  stcoPayload.writeUInt32BE(0, 0);
+  stcoPayload.writeUInt32BE(1, 4);
+
+  const ftyp = atom('ftyp', Buffer.from('mp42\x00\x00\x00\x00mp42isom'));
+  const topMeta = atom('meta', Buffer.from('\x00\x00\x00\x00keys-telemetry'));
+
+  /* Pre-compute mdat offset accurately */
+  const stcoDummy = atom('stco', stcoPayload);
+  const stblDummy = atom('stbl', stcoDummy);
+  const minfDummy = atom('minf', stblDummy);
+  const mdiaDummy = atom('mdia', Buffer.concat([mdhd, udtaNested, minfDummy]));
+  const trakDummy = atom('trak', mdiaDummy);
+  const moovDummy = atom('moov', Buffer.concat([mvhd, udtaNested, trakDummy]));
+  const origMdatDataOffset = ftyp.length + topMeta.length + moovDummy.length + 8;
+
+  stcoPayload.writeUInt32BE(origMdatDataOffset, 8);
+  const stco = atom('stco', stcoPayload);
+  const stbl = atom('stbl', stco);
+  const minf = atom('minf', stbl);
+  const mdia = atom('mdia', Buffer.concat([mdhd, udtaNested, minf]));
+  const trak = atom('trak', mdia);
+  const moov = atom('moov', Buffer.concat([mvhd, udtaNested, trak]));
+  const mdat = atom('mdat', Buffer.from([1, 2, 3, 4, 5, 6, 7, 8]));
+
+  const dirtyMp4 = Buffer.concat([ftyp, topMeta, moov, mdat]);
+  const res = stripMp4Meta(new Uint8Array(dirtyMp4));
+  const out = Buffer.from(res.out);
+  assert.doesNotMatch(out.toString('latin1'), /iPhone 17 Pro|keys-telemetry/);
+
+  const mvhdIdx = out.indexOf('mvhd');
+  assert.ok(mvhdIdx > 0);
+  assert.equal(out.readUInt32BE(mvhdIdx + 8), 0, 'mvhd creation_time must be zeroed');
+  assert.equal(out.readUInt32BE(mvhdIdx + 12), 0, 'mvhd modification_time must be zeroed');
+
+  const mdhdIdx = out.indexOf('mdhd');
+  assert.ok(mdhdIdx > 0);
+  assert.equal(out.readUInt32BE(mdhdIdx + 8), 0, 'mdhd creation_time must be zeroed');
+  assert.equal(out.readUInt32BE(mdhdIdx + 12), 0, 'mdhd modification_time must be zeroed');
+
+  const stcoIdx = out.indexOf('stco');
+  assert.ok(stcoIdx > 0);
+  const newOffset = out.readUInt32BE(stcoIdx + 12);
+  const newMdatDataIdx = out.indexOf('mdat') + 4;
+  assert.equal(newOffset, newMdatDataIdx, 'stco chunk offset must point accurately into shifted mdat data');
+});
+
+test('Void FLAC lossless scrubber drops Vorbis Comments and Picture blocks while keeping STREAMINFO & audio frames', () => {
+  const flacBlock = (type, payload, isLast = false) => {
+    const hdr = Buffer.alloc(4);
+    hdr[0] = (isLast ? 0x80 : 0) | (type & 0x7f);
+    hdr.writeUIntBE(payload.length, 1, 3);
+    return Buffer.concat([hdr, payload]);
+  };
+  const streamInfo = Buffer.alloc(34, 0x01);
+  const vorbis = Buffer.from('ENCODER=AudacitySecretArtist');
+  const picture = Buffer.from('CoverArtJPEG');
+  const audioFrames = Buffer.from([0xff, 0xf8, 0xca, 0xfe]);
+  const dirtyFlac = Buffer.concat([
+    Buffer.from('fLaC'),
+    flacBlock(0, streamInfo, false),
+    flacBlock(4, vorbis, false),
+    flacBlock(6, picture, true),
+    audioFrames,
+  ]);
+  const res = stripFlacMeta(new Uint8Array(dirtyFlac));
+  const out = Buffer.from(res.out);
+  assert.doesNotMatch(out.toString('latin1'), /AudacitySecretArtist|CoverArtJPEG/);
+  assert.equal(out[4] & 0x80, 0x80, 'STREAMINFO must be marked as last metadata block');
+  assert.deepEqual(out.subarray(out.length - 4), audioFrames);
+});
+
+test('Void PDF cleaner strips EmbeddedFiles, JavaScript, OpenAction, PieceInfo, and trailer ID', async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([300, 300]);
+  doc.setAuthor('Secret User');
+  await doc.attach(new Uint8Array([9, 8, 7]), 'secret-attachment.txt', { mimeType: 'text/plain' });
+  doc.addJavaScript('evil', 'app.alert("leak");');
+  doc.catalog.set(PDFName.of('PieceInfo'), doc.context.obj({ Illustrator: 1 }));
+  doc.catalog.set(PDFName.of('OpenAction'), doc.context.obj({ S: 'JavaScript' }));
+  const dirtyPdf = new Blob([await doc.save()], { type: 'application/pdf' });
+
+  const cleaned = await cleanPdfBlob(dirtyPdf, { stripAnnotations: true });
+  const reloaded = await PDFDocument.load(await cleaned.blob.arrayBuffer(), { updateMetadata: false });
+  assert.equal(reloaded.getAuthor(), undefined);
+  assert.equal(reloaded.catalog.has(PDFName.of('PieceInfo')), false);
+  assert.equal(reloaded.catalog.has(PDFName.of('OpenAction')), false);
+  assert.equal(reloaded.catalog.has(PDFName.of('Names')), false);
+  assert.equal(reloaded.context.trailerInfo.ID, undefined);
+});
+
+test('Void Office scrubber cleans embedded image EXIF, people.xml, w:rsid, PPT speaker notes, and zeroes ZIP dates to 1980', async () => {
+  const zip = new JSZip();
+  zip.file(
+    'word/document.xml',
+    '<w:document w:rsidR="00AA11BB" w:date="2026-12-03T10:00:00Z"><w:body><w:p w:rsidRPr="00CC22DD"><w:t>Kontrak</w:t></w:p></w:body></w:document>',
+    { date: new Date('2026-11-20T12:00:00Z') },
+  );
+  zip.file('word/people.xml', '<w:people><w:person w:author="Secret Reviewer"/></w:people>');
+  zip.file('customXml/item1.xml', '<custom>Internal Org ID 99</custom>');
+  zip.file('ppt/notesSlides/notesSlide1.xml', '<p:notes><a:t>Jangan baca skrip rahasia ini saat presentasi</a:t></p:notes>');
+
+  const jpgExif = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x0c]),
+    Buffer.from('Exif\x00\x00GPS_OK'),
+    Buffer.from([0xff, 0xc0, 0x00, 0x0b, 8, 0, 1, 0, 1, 1, 1, 0x11, 0, 0xff, 0xda, 0x00, 0x08, 1, 1, 0, 0, 63, 0, 0x11, 0xff, 0xd9]),
+  ]);
+  zip.file('word/media/image1.jpg', jpgExif);
+
+  const dirtyBuf = await zip.generateAsync({ type: 'uint8array' });
+  const res = await cleanOfficeBlob(new Blob([dirtyBuf]), 'rahasia.pptx');
+  const outZip = await JSZip.loadAsync(await res.blob.arrayBuffer());
+
+  assert.equal(outZip.file('word/people.xml'), null);
+  assert.equal(outZip.file('customXml/item1.xml'), null);
+  const docXml = await outZip.file('word/document.xml').async('string');
+  assert.doesNotMatch(docXml, /w:rsid|w:date/);
+  const notesXml = await outZip.file('ppt/notesSlides/notesSlide1.xml').async('string');
+  assert.doesNotMatch(notesXml, /Jangan baca skrip rahasia/);
+  const cleanedImg = Buffer.from(await outZip.file('word/media/image1.jpg').async('uint8array'));
+  assert.doesNotMatch(cleanedImg.toString('latin1'), /GPS_OK/);
+
+  const entryDate = outZip.file('word/document.xml').date;
+  assert.equal(entryDate.getUTCFullYear(), 1980);
+});
+
+test('Void neutral naming produces 10-char cryptographic hex with zero original name/timestamp/sirna leak', () => {
+  const outName = buildOutputName('ktp-budi-santoso-2026.jpg', 'image', 'image/webp', 'neutral', 0);
+  assert.match(outName, /^[0-9a-f]{10}\.webp$/);
+  assert.doesNotMatch(outName, /ktp|budi|santoso|2026|sirna|clean/i);
+});
+
+test('RAM-only LLM Prompt Vault masks secrets/PII/custom terms consistently and restores LLM replies cleanly', () => {
+  const prompt =
+    'Tolong cek config Project Phoenix untuk budi@contoh.id NIK 3171051203900001 IP 10.24.8.15 dengan key sk-proj_1234567890abcdef1234 dan Project Phoenix lagi.';
+  const res = anonymizeTextForLlm(prompt, 'Project Phoenix');
+  assert.ok(res.totalReplaced >= 5);
+  assert.doesNotMatch(res.anonymized, /Project Phoenix|budi@contoh\.id|3171051203900001|10\.24\.8\.15|sk-proj_123456/);
+  /* Consistent deterministic token count for repeated terms in same session */
+  assert.equal(res.anonymized.split('[TERM_1]').length - 1, 2);
+
+  const simulatedLlmReply = res.anonymized.replace('Tolong cek config', 'Berikut perbaikan config');
+  const restored = restoreAnonymizedText(simulatedLlmReply, res.vault);
+  assert.match(restored.restored, /Project Phoenix/);
+  assert.match(restored.restored, /budi@contoh\.id/);
+  assert.match(restored.restored, /3171051203900001/);
+  assert.match(restored.restored, /sk-proj_1234567890abcdef1234/);
+  assert.doesNotMatch(restored.restored, /\uE100|\uE101/);
 });
 
 

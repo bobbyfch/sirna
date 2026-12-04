@@ -24,7 +24,7 @@ export function isPdfFile(f: File): boolean {
 
 export function isAudioFile(f: File): boolean {
   if (f.type?.startsWith("audio/")) return true;
-  return /\.(mp3|wav|m4a)$/i.test(f.name || "");
+  return /\.(mp3|wav|m4a|flac)$/i.test(f.name || "");
 }
 
 export function isOfficeFile(f: File): boolean {
@@ -50,7 +50,7 @@ export function isMediaFile(f: File): boolean {
   ) {
     return true;
   }
-  return /\.(jpe?g|png|webp|avif|heic|heif|tiff?|mp4|mov|m4v|webm|pdf|mp3|wav|m4a|docx|xlsx|pptx)$/i.test(
+  return /\.(jpe?g|png|webp|avif|heic|heif|tiff?|svg|mp4|mov|m4v|webm|pdf|mp3|wav|m4a|flac|docx|xlsx|pptx)$/i.test(
     f.name || "",
   );
 }
@@ -59,31 +59,40 @@ export function extForMime(name: string, mime: string): string {
   if (mime === "image/png") return ".png";
   if (mime === "image/webp") return ".webp";
   if (mime === "image/jpeg") return ".jpg";
+  if (mime === "image/svg+xml") return ".svg";
   if (mime === "application/pdf") return ".pdf";
   if (mime === "audio/mpeg") return ".mp3";
   if (mime === "audio/wav") return ".wav";
   if (mime === "audio/mp4") return ".m4a";
+  if (mime === "audio/flac" || mime === "audio/x-flac") return ".flac";
   const dot = name.lastIndexOf(".");
   return dot !== -1 ? name.slice(dot) : ".jpg";
 }
 
+function randomHex(len = 10): string {
+  const bytes = new Uint8Array(Math.ceil(len / 2));
+  if (typeof globalThis.crypto?.getRandomValues === "function") {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(bytes)
+    .map(b => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, len);
+}
+
 export function buildOutputName(
   originalName: string,
-  kind: MediaKind,
+  _kind: MediaKind,
   mime: string,
   naming: NamingMode,
-  index: number,
+  _index: number,
 ): string {
   const base = originalName.replace(/\.[^.]+$/, "");
   const ext = extForMime(originalName, mime);
   if (naming === "neutral") {
-    const prefix =
-      kind === "video" ? "video" :
-      kind === "pdf" ? "dokumen" :
-      kind === "audio" ? "audio" :
-      kind === "office" ? "office" :
-      "foto";
-    return `sirna-${prefix}-${index + 1}${ext}`;
+    return `${randomHex(10)}${ext}`;
   }
   if (naming === "same") return `${base}${ext}`;
   return `${base}-clean${ext}`;
@@ -130,6 +139,7 @@ export async function exportZip(entries: Array<{ name: string; blob: Blob }>): P
   const JSZip = mod.default;
   const zip = new JSZip();
   const used = new Map<string, number>();
+  const epochDate = new Date(Date.UTC(1980, 0, 1, 12, 0, 0));
   for (const e of entries) {
     let name = e.name;
     const count = used.get(name) ?? 0;
@@ -138,10 +148,10 @@ export async function exportZip(entries: Array<{ name: string; blob: Blob }>): P
       name = dot !== -1 ? `${name.slice(0, dot)}-${count + 1}${name.slice(dot)}` : `${name}-${count + 1}`;
     }
     used.set(e.name, count + 1);
-    zip.file(name, e.blob);
+    zip.file(name, e.blob, { date: epochDate });
   }
   const out = await zip.generateAsync({ type: "blob" });
-  downloadBlob(out, `sirna-clean-${entries.length}-file.zip`);
+  downloadBlob(out, `void-${randomHex(8)}.zip`);
 }
 
 export function canShareFilesNatively(): boolean {
