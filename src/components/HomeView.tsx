@@ -27,6 +27,9 @@ import {
   UploadCloud,
   WifiOff,
   Zap,
+  Sparkles,
+  EyeOff,
+  Type,
 } from "lucide-react";
 import {
   CopySimple,
@@ -108,7 +111,7 @@ const HOME_MODES: Array<{
   id: HomeMode;
   label: string;
   labelEn: string;
-  icon: typeof Sparkle;
+  icon: typeof UploadCloud;
   title: string;
   titleEn: string;
   subtitle: string;
@@ -122,7 +125,7 @@ const HOME_MODES: Array<{
     id: "all",
     label: "Bersihkan",
     labelEn: "Clean files",
-    icon: Sparkle,
+    icon: Sparkles,
     title: "Pilih atau jatuhkan file",
     titleEn: "Choose or drop files",
     subtitle: "Bersihkan metadata, lokasi, dan informasi file yang terdeteksi.",
@@ -136,7 +139,7 @@ const HOME_MODES: Array<{
     id: "redact",
     label: "Sensor & Blur",
     labelEn: "Redact",
-    icon: EyeSlash,
+    icon: EyeOff,
     title: "Sensor wajah, area intim, NIK, atau QR secara presisi",
     titleEn: "Blur or redact faces, intimate areas, IDs, or QR precisely",
     subtitle: "Default Blur + opsi Hitam Pekat anti-deblur, preset KTP/transfer/chat, zoom/pan kanvas & scan.",
@@ -150,7 +153,7 @@ const HOME_MODES: Array<{
     id: "docs",
     label: "Dokumen & Audio",
     labelEn: "Docs & audio",
-    icon: FilePdf,
+    icon: FileText,
     title: "Bersihkan PDF, media Office, atau samarkan suara",
     titleEn: "Scrub PDFs, Office media, or disguise voice",
     subtitle: "Hapus EmbeddedFiles, script PDF, EXIF media DOCX/PPTX, speaker notes, FLAC & suara anonim.",
@@ -164,7 +167,7 @@ const HOME_MODES: Array<{
     id: "text",
     label: "Teks & tautan",
     labelEn: "Text & links",
-    icon: TextAa,
+    icon: Type,
     title: "Anonimkan prompt AI, log, & cek link berbahaya",
     titleEn: "Anonymize AI prompts, logs & inspect links",
     subtitle: "Sembunyikan API key, IP, NIK & istilah kustom sebelum dikirim ke ChatGPT/Claude — restore lokal di RAM.",
@@ -583,7 +586,7 @@ export function HomeView({
                         : "bg-[var(--subtle)] text-[var(--ink)] hover:bg-[var(--brand-soft)]"
                     }`}
                   >
-                    <Icon weight="duotone" className="h-3.5 w-3.5 shrink-0" />
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{isEn ? m.labelEn : m.label}</span>
                   </button>
                 );
@@ -863,17 +866,9 @@ export function HomeView({
               <div className="flex flex-col gap-2.5 text-left">
                 <div
                   id="dropZone"
-                  role="button"
-                  tabIndex={0}
                   data-dragging={dragging ? "true" : "false"}
                   aria-label={isEn ? activeCfg.titleEn : activeCfg.title}
                   onClick={onPickFiles}
-                  onKeyDown={e => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onPickFiles();
-                    }
-                  }}
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
@@ -886,9 +881,9 @@ export function HomeView({
 
                   <div className="grid h-12 w-12 place-items-center text-[var(--ink)]">
                     {homeMode === "redact" ? (
-                      <EyeSlash weight="duotone" className="h-6 w-6" />
+                      <EyeOff className="h-6 w-6" aria-hidden="true" />
                     ) : homeMode === "docs" ? (
-                      <FilePdf weight="duotone" className="h-6 w-6" />
+                      <FileText className="h-6 w-6" aria-hidden="true" />
                     ) : (
                       <UploadCloud className="h-6 w-6" />
                     )}
@@ -898,10 +893,10 @@ export function HomeView({
                   </h2>
                   <p className="mt-1 text-[13.5px] text-[var(--muted)]">
                     {isEn ? activeCfg.subtitleEn : activeCfg.subtitle}{" "}
-                    <span className="whitespace-nowrap">
+                    <span className="hidden sm:inline whitespace-nowrap">
                       · {t("tempel", "paste")}{" "}
                       <kbd className="telemetry-mono rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
-                        ⌘V
+                        Ctrl/⌘ V
                       </kbd>
                     </span>
                   </p>
@@ -943,14 +938,14 @@ export function HomeView({
                     )}
                   </div>
 
-                  <p className="telemetry-mono mt-4 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)] opacity-80">
+                  <p className="mt-3 text-[11px] font-medium leading-relaxed text-[var(--muted)]">
                     {isEn ? activeCfg.formatsEn : activeCfg.formats}
                   </p>
                 </div>
                 <details className="sirna-import-settings">
                   <summary className="min-h-11 flex items-center justify-between gap-2 px-2 text-xs font-semibold cursor-pointer">
                     <span>{t("Pengaturan pembersihan", "Cleaning options")}</span>
-                    <span className="text-[var(--muted)]">{profile === "deep" ? t("Mendalam", "Deep clean") : t("Standar", "Standard")}{instantVoid ? " · Auto" : ""}</span>
+                    <span className="text-[var(--muted)]">{profile === "deep" ? t("Mendalam", "Deep clean") : t("Standar", "Standard")}{instantVoid ? t(" · Otomatis", " · Auto") : ""}</span>
                   </summary>
                 {/* Compact Airlock Mode Bar: Strip vs Void & Instant Void Toggle */}
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--subtle)] px-3 py-2">
@@ -1006,7 +1001,7 @@ export function HomeView({
                       aria-label={t("Bersihkan dan unduh otomatis", "Automatically clean and download")}
                       aria-checked={instantVoid}
                       onClick={() => onToggleInstantVoid(!instantVoid)}
-                      className={`relative inline-flex h-8 w-12 shrink-0 items-center rounded-full transition-colors ${
+                      className={`relative inline-flex h-11 w-12 shrink-0 items-center rounded-full transition-colors ${
                         instantVoid ? "bg-[var(--clean)]" : "bg-[var(--subtle)] border border-[var(--line)]"
                       }`}
                     >

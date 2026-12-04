@@ -197,7 +197,7 @@ function AppContent() {
   const showToast = useCallback((msg: string) => {
     const isSuccess = msg.includes("✓");
     const clean = msg.replace(/\s*✓\s*/g, " ").replace(/\s+/g, " ").trim();
-    if (/^gagal/i.test(clean)) toast.error(clean);
+    if (/^(gagal|failed|could not)/i.test(clean)) toast.error(clean);
     else if (isSuccess) toast.success(clean);
     else toast(clean);
   }, []);
@@ -556,19 +556,22 @@ function AppContent() {
           .filter((x): x is { name: string; blob: Blob } => Boolean(x));
         if (instantBatch.length >= 2) {
           await exportZip(instantBatch);
-          showToast(`Auto-Sirna ✓ ${instantBatch.length} file acak hex diunduh (ZIP 1980)`);
+          showToast(t(`${instantBatch.length} file hasil diunduh (ZIP) ✓`, `${instantBatch.length} results downloaded (ZIP) ✓`));
           void celebratePrivacyWin();
           return;
         }
         if (instantBatch.length === 1) {
           downloadBlob(instantBatch[0].blob, instantBatch[0].name);
-          showToast("Auto-Sirna ✓ File acak hex langsung diunduh (0 jejak)");
+          showToast(t("File hasil diunduh otomatis ✓", "Result downloaded automatically ✓"));
           void celebratePrivacyWin();
           return;
         }
       }
 
-      if (cleanedCount === 0 && alreadyCleanCount > 0) {
+      const failedCount = created.length - cleanedCount - alreadyCleanCount;
+      if (failedCount > 0) {
+        showToast(t(`Gagal memproses ${failedCount} file. Periksa hasil masing-masing.`, `Failed to process ${failedCount} ${failedCount === 1 ? "file" : "files"}. Review each result.`));
+      } else if (cleanedCount === 0 && alreadyCleanCount > 0) {
         showToast(
           alreadyCleanCount === 1
             ? t("Tidak ada penanda terdeteksi ✓", "No markers detected ✓")

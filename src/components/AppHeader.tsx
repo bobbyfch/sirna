@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Clock, Ellipsis, Flame, History, Languages, Moon, Plus, ShieldCheck, Sun, Github } from "lucide-react";
+import { ArrowLeft, Clock, Ellipsis, Flame, History, Languages, Moon, Plus, ShieldCheck, Sun, Code } from "lucide-react";
 import { useI18n } from "../i18n";
 
 interface AppHeaderProps {
@@ -76,11 +76,11 @@ export function AppHeader({
           <div className="sirna-header-actions">
             {hasSession && burnAction(true)}
             <button type="button" ref={trigger} id="headerSettingsBtn" className="sirna-icon-action"
-              aria-label={t("Pengaturan dan lainnya", "Settings and more")}
+              aria-label={autoBurnMinutes > 0 ? t(`Pengaturan · hapus sesi otomatis ${timer}`, `Settings · auto-clear ${timer}`) : t("Pengaturan dan lainnya", "Settings and more")}
               aria-expanded={open} aria-controls={open ? "headerSettingsPanel" : undefined}
               onClick={() => setOpen(v => !v)}>
               <Ellipsis size={23} aria-hidden="true" />
-              {autoBurnMinutes > 0 && <span className="sirna-timer-dot" aria-hidden="true" />}
+              {autoBurnMinutes > 0 && <span className="sirna-timer-dot" aria-hidden="true" title={timer} />}
             </button>
             <button type="button" id={editor ? "editorAddBtn" : "topAddBtn"} onClick={onAddFiles}
               className="sirna-add-action" aria-label={t("Tambah file", "Add files")}>
@@ -114,7 +114,7 @@ export function AppHeader({
             </button>
             {!hasSession && burnAction(false)}
             <a className="sirna-setting-row" href="https://github.com/bobbyfch/sirna" target="_blank" rel="noopener noreferrer">
-              <Github size={19} aria-hidden="true" /><span>{t("Kode sumber", "Source code")}</span>
+              <Code size={19} aria-hidden="true" /><span>{t("Kode sumber", "Source code")}</span>
             </a>
             <p className="sirna-settings-note"><ShieldCheck size={17} aria-hidden="true" />{t("Pemrosesan file berlangsung di perangkat.", "Files are processed on your device.")}</p>
           </div>

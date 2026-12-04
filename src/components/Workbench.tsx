@@ -1326,17 +1326,17 @@ export function Workbench({
             <div className="hidden lg:inline-flex items-center gap-2 text-[11px] font-medium text-[var(--muted)] opacity-75">
               {activeTool === "redact" ? (
                 <>
-                  <span>Seret di atas gambar untuk sensor</span>
+                  <span>{t("Seret di atas gambar untuk sensor", "Drag over the image to redact")}</span>
                   <span>·</span>
                   <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘Z</kbd> Undo</span>
                 </>
               ) : (
                 <>
-                  <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘S</kbd> Unduh</span>
+                  <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘S</kbd> {t("Unduh", "Download")}</span>
                   <span>·</span>
-                  <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘C</kbd> Salin</span>
+                  <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘C</kbd> {t("Salin", "Copy")}</span>
                   <span>·</span>
-                  <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘V</kbd> Tempel</span>
+                  <span><kbd className="rounded border border-[var(--line)] bg-[var(--surface)] px-1 text-[10px] font-bold text-[var(--ink)]">⌘V</kbd> {t("Tempel", "Paste")}</span>
                 </>
               )}
             </div>
@@ -1345,7 +1345,7 @@ export function Workbench({
 
         {/* Right Zero-Scroll Precision Inspector */}
         <aside
-          aria-label="Inspektor dan aksi"
+          aria-label={t("Inspektor dan aksi", "Inspector and actions")}
           className="flex flex-col gap-3.5 [&>*]:shrink-0 bg-[var(--surface)] p-4 sm:p-5 pb-[calc(24px+env(safe-area-inset-bottom))] lg:h-full lg:overflow-y-auto min-w-0 text-[12.5px]"
         >
           {/* Status Row */}
@@ -1391,12 +1391,12 @@ export function Workbench({
                 {t("Masih ada penanda AI", "AI markers remain")}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--clean)]">
-                <Check className="h-3.5 w-3.5" />
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${selected.currentInspection && afterTraces === 0 ? "bg-[var(--clean-soft)] text-[var(--clean)]" : "bg-[var(--warn-soft)] text-[var(--warn)]"}`}>
+                {selected.currentInspection && afterTraces === 0 ? <Check className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
                 {selected.currentInspection
                   ? afterTraces === 0
                     ? t("Tidak ada jejak terdeteksi", "No detected traces remaining")
-                    : t(`${afterTraces} jejak terdeteksi`, `${afterTraces} detected traces remain`)
+                    : t(`${afterTraces} jejak terdeteksi`, `${afterTraces} detected ${afterTraces === 1 ? "trace remains" : "traces remain"}`)
                   : t("Diproses · Verifikasi terbatas", "Processed · Limited verification")}
               </span>
             )}
