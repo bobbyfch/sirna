@@ -8,6 +8,7 @@ interface AppHeaderProps {
   onAddFiles: () => void;
   onBack?: () => void;
   onHistory: () => void;
+  onHelp?: () => void;
   hasSession: boolean;
   onBurnSession: () => void;
   autoBurnMinutes: 0 | 5 | 15;
@@ -16,7 +17,7 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({
-  dark, onToggleTheme, onAddFiles, onBack, onHistory, hasSession,
+  dark, onToggleTheme, onAddFiles, onBack, onHistory, onHelp, hasSession,
   onBurnSession, autoBurnMinutes, autoBurnLeftSec, onCycleAutoBurn,
 }: AppHeaderProps) {
   const { t, lang, setLang } = useI18n();
@@ -82,10 +83,10 @@ export function AppHeader({
               <Ellipsis size={23} aria-hidden="true" />
               {autoBurnMinutes > 0 && <span className="sirna-timer-dot" aria-hidden="true" title={timer} />}
             </button>
-            <button type="button" id={editor ? "editorAddBtn" : "topAddBtn"} onClick={onAddFiles}
+            {editor && <button type="button" id={editor ? "editorAddBtn" : "topAddBtn"} onClick={onAddFiles}
               className="sirna-add-action" aria-label={t("Tambah file", "Add files")}>
               <Plus size={19} aria-hidden="true" /><span>File</span>
-            </button>
+            </button>}
           </div>
         </div>
         {open && (
@@ -112,6 +113,7 @@ export function AppHeader({
               aria-label={t(`Hapus sesi otomatis: ${timer}. Ketuk untuk mengganti durasi.`, `Auto-clear session: ${timer}. Tap to cycle duration.`)}>
               <Clock size={19} aria-hidden="true" /><span>{t("Hapus sesi otomatis", "Auto-clear session")}</span><small className="telemetry-mono">{timer}</small>
             </button>
+            {onHelp && <button type="button" className="sirna-setting-row" onClick={() => { setOpen(false); onHelp(); }}><ShieldCheck size={19} aria-hidden="true" /><span>{t("Bantuan & privasi", "Help & privacy")}</span></button>}
             {!hasSession && burnAction(false)}
             <a className="sirna-setting-row" href="https://github.com/bobbyfch/sirna" target="_blank" rel="noopener noreferrer">
               <Code size={19} aria-hidden="true" /><span>{t("Kode sumber", "Source code")}</span>

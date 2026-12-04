@@ -34,8 +34,9 @@ test('Sirna v2 Workbench preserves file-first, 4-tool rail, version chips and ex
   assert.match(header, /id="burnSessionBtn"/);
   assert.match(header, /id="autoBurnBtn"/);
   assert.match(home, /id="instantVoidToggle"/);
-  assert.match(home, /id="voidDeck"/);
+  assert.doesNotMatch(home, /id="voidDeck"/);
   assert.match(home, /id="ephemeralToggle"/);
+  assert.ok(home.indexOf('id="dropZone"') < home.indexOf('id="homeModeRail"'));
   assert.match(home, /id="llmVaultBtn"/);
   assert.match(home, /id="customTermsInput"/);
   assert.match(wb, /<AppHeader/);
@@ -80,7 +81,7 @@ test('Quiet Privacy shares a borderless header, contextual toolbar and qualified
   assert.match(css, /height: 44px; min-width: 44px/);
   assert.ok(wb.indexOf('id="toolBar"') > wb.indexOf('Media Stage'));
   assert.doesNotMatch(wb, /Safe to share · 0 traces left/);
-  assert.match(home, /Privacy, made simple/);
+  assert.match(home, /Before you share/);
   assert.match(home, /sirna-import-settings/);
 });
 

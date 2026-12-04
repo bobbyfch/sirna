@@ -1,7 +1,8 @@
 import { useEffect, useState, type DragEvent } from "react";
 import {
-  ArrowUpRight,
+  ArrowLeft,
   Check,
+  Copy,
   Clock,
   Download,
   FileAudio,
@@ -31,13 +32,6 @@ import {
   EyeOff,
   Type,
 } from "lucide-react";
-import {
-  CopySimple,
-  EyeSlash,
-  FilePdf,
-  Sparkle,
-  TextAa,
-} from "@phosphor-icons/react";
 import type { HistoryEntry } from "../history";
 import type { CleanProfile } from "../engine/cleaner";
 import { formatBytes } from "../engine/media";
@@ -124,7 +118,7 @@ const HOME_MODES: Array<{
   {
     id: "all",
     label: "Bersihkan",
-    labelEn: "Clean files",
+    labelEn: "Clean",
     icon: Sparkles,
     title: "Pilih atau jatuhkan file",
     titleEn: "Choose or drop files",
@@ -137,11 +131,11 @@ const HOME_MODES: Array<{
   },
   {
     id: "redact",
-    label: "Sensor & Blur",
+    label: "Sensor",
     labelEn: "Redact",
     icon: EyeOff,
-    title: "Sensor wajah, area intim, NIK, atau QR secara presisi",
-    titleEn: "Blur or redact faces, intimate areas, IDs, or QR precisely",
+    title: "Lindungi informasi pada foto",
+    titleEn: "Protect information in photos",
     subtitle: "Blok solid, preset KTP/transfer/chat, dan zoom/pan. Tinjau semua area yang disarankan.",
     subtitleEn: "Solid masking, ID/receipt presets and zoom/pan. Review all suggested areas.",
     formats: "JPG · PNG · WebP · HEIC · SVG · Ekspor PDF Bersih",
@@ -151,13 +145,13 @@ const HOME_MODES: Array<{
   },
   {
     id: "docs",
-    label: "Dokumen & Audio",
-    labelEn: "Docs & audio",
+    label: "Dokumen",
+    labelEn: "Documents",
     icon: FileText,
-    title: "Bersihkan PDF, media Office, atau samarkan suara",
-    titleEn: "Scrub PDFs, Office media, or disguise voice",
-    subtitle: "Hapus EmbeddedFiles, script PDF, EXIF media DOCX/PPTX, speaker notes, FLAC & suara anonim.",
-    subtitleEn: "Strip PDF EmbeddedFiles/scripts, Office embedded EXIF/notes, FLAC/MP3 tags & voice disguise.",
+    title: "Pilih dokumen atau audio",
+    titleEn: "Choose documents or audio",
+    subtitle: "Periksa metadata dan gunakan alat dokumen atau audio.",
+    subtitleEn: "Inspect metadata and use document or audio tools.",
     formats: "PDF · DOCX · XLSX · PPTX · FLAC · MP3/WAV/M4A · Foto",
     formatsEn: "PDF · DOCX · XLSX · PPTX · FLAC · MP3/WAV/M4A · Photos",
     cta: "Pilih Berkas",
@@ -165,15 +159,15 @@ const HOME_MODES: Array<{
   },
   {
     id: "text",
-    label: "Teks & tautan",
-    labelEn: "Text & links",
+    label: "Teks AI",
+    labelEn: "AI text",
     icon: Type,
-    title: "Anonimkan prompt AI, log, & cek link berbahaya",
-    titleEn: "Anonymize AI prompts, logs & inspect links",
+    title: "Lindungi teks sebelum dikirim",
+    titleEn: "Protect text before sending",
     subtitle: "Sembunyikan API key, IP, NIK & istilah kustom sebelum dikirim ke ChatGPT/Claude — restore lokal di RAM.",
     subtitleEn: "Mask API keys, IPs, PII & custom terms before pasting to ChatGPT/Claude — restore locally in RAM.",
-    formats: "Vault RAM-Only · 0 Data Keluar · Cek Offline",
-    formatsEn: "RAM-Only Vault · Zero Upload · Offline Check",
+    formats: "Alias lokal · Pemeriksaan tautan",
+    formatsEn: "Local aliases · Link inspection",
     cta: "Bersihkan & Salin",
     ctaEn: "Clean & Copy",
   },
@@ -378,7 +372,7 @@ export function HomeView({
   const hasBurnableData = queueCount > 0 || history.length > 0 || rawText.length > 0 || llmVault.length > 0;
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div className="sirna-home min-h-dvh flex flex-col">
       {swUpdateReady && (
         <div
           id="swUpdateBanner"
@@ -399,120 +393,19 @@ export function HomeView({
       )}
 
       <AppHeader dark={dark} onToggleTheme={onToggleTheme} onAddFiles={onPickFiles}
-        onHistory={() => document.getElementById("historySection")?.scrollIntoView({ block: "start" })}
-        hasSession={hasBurnableData} onBurnSession={onBurnSession}
+        onHistory={() => { const panel = document.getElementById("historySection"); if (panel instanceof HTMLDetailsElement) panel.open = true; panel?.scrollIntoView({ block: "start" }); }}
+        hasSession={hasBurnableData} onBurnSession={onBurnSession} onHelp={() => { const panel = document.getElementById("faqSection"); if (panel instanceof HTMLDetailsElement) panel.open = true; panel?.scrollIntoView({ block: "start" }); }}
         autoBurnMinutes={autoBurnMinutes} autoBurnLeftSec={autoBurnLeftSec} onCycleAutoBurn={onCycleAutoBurn} />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6 pb-12">
+      <main className="sirna-home-main mx-auto w-full flex-1 px-4 sm:px-6 pb-8">
         {/* Centered Airlock Hero & Single Action Stage */}
-        <section id="heroSection" className="sirna-hero pt-5 sm:pt-10 pb-6 text-center">
-          <div className="mb-3.5 flex flex-col items-center gap-2">
-            <button
-              type="button"
-              id="airgapPill"
-              aria-expanded={airgapOpen}
-              aria-controls="airgapPanel"
-              onClick={() => setAirgapOpen(v => !v)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
-            >
-              {isOnline ? (
-                <span className="h-2 w-2 rounded-full bg-[var(--clean)] local-pulse" aria-hidden="true" />
-              ) : (
-                <WifiOff className="h-3.5 w-3.5 text-[var(--clean)]" />
-              )}
-              <span>
-                {isOnline
-                  ? t("Diproses di perangkat · Detail", "On-device processing · Details")
-                  : t("Offline · Diproses di perangkat", "Offline · On-device processing")}
-              </span>
-            </button>
-
-            {airgapOpen && (
-              <div
-                id="airgapPanel"
-                className="mx-auto w-full max-w-lg rounded-2xl border border-[var(--clean)]/30 bg-[var(--surface)] p-3.5 text-left text-xs shadow-sm"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <strong className="inline-flex items-center gap-1.5 font-extrabold text-[var(--clean)]">
-                    <ShieldCheck className="h-4 w-4" />
-                    {t("Aktivitas resource browser", "Browser resource activity")}
-                  </strong>
-                  <span className="telemetry-mono rounded-full bg-[var(--clean-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--clean)]">
-                    {externalHostsCount === 0 ? "0 CROSS-ORIGIN ENTRIES" : `${externalHostsCount} EXT`}
-                  </span>
-                </div>
-                <p className="mt-1.5 leading-relaxed text-[var(--muted)]">
-                  {t(
-                    `PerformanceResourceTiming mencatat ${externalHostsCount} entri resource lintas origin. Ini bukan pengukuran byte unggahan dan tidak mencakup semua aktivitas jaringan. Aset yang belum tersedia memerlukan koneksi.`,
-                    `PerformanceResourceTiming recorded ${externalHostsCount} cross-origin resource entries. This is not an upload-byte measurement or complete network audit. Uncached assets may require a connection.`,
-                  )}
-                </p>
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-2 text-[11px]">
-                  <span className="font-semibold text-[var(--muted)]">
-                    {t("Verifikasi Origin:", "Origin Verification:")}
-                  </span>
-                  <span
-                    className={`telemetry-mono inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      originTrust.status === "official"
-                        ? "bg-[var(--clean-soft)] text-[var(--clean)]"
-                        : originTrust.status === "local-dev"
-                          ? "border border-[var(--line)] bg-[var(--subtle)] text-[var(--ink)]"
-                          : "bg-[var(--danger-soft)] text-[var(--danger)]"
-                    }`}
-                  >
-                    {originTrust.status === "official"
-                      ? t("Origin Resmi · sirna.limaraya.com", "Official · sirna.limaraya.com")
-                      : originTrust.status === "local-dev"
-                        ? t(`Build Lokal · ${originTrust.host}`, `Local Build · ${originTrust.host}`)
-                        : t(`Mirror Tidak Resmi (${originTrust.host})`, `Unofficial Mirror (${originTrust.host})`)}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <h1 className="mx-auto max-w-3xl text-[clamp(32px,5vw,54px)] font-extrabold leading-[1.08] tracking-[-0.045em]">
-            {t("Privasi, lebih sederhana.", "Privacy, made simple.")}
+        <section id="heroSection" className="sirna-hero pt-5 sm:pt-10 pb-3 text-left">
+          <h1 className="sirna-home-title">
+            {t("Sebelum kamu berbagi.", "Before you share.")}
           </h1>
-          <p className="mx-auto mt-2.5 max-w-lg text-sm sm:text-base leading-relaxed text-[var(--muted)]">
-            {t("Bersihkan metadata dan lindungi informasi sensitif tanpa mengunggah file.",
-               "Remove metadata and protect sensitive information without uploading files.")}
+          <p className="mt-2 max-w-lg text-sm sm:text-base leading-relaxed text-[var(--muted)]">
+            {t("Periksa dan lindungi informasi pribadimu.", "Inspect and protect your private information.")}
           </p>
-
-          {saveHistory && localStats.filesCleaned > 0 && (
-            <div
-              id="localStatsBar"
-              className="mt-3.5 inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-full glass-pill px-3.5 py-1.5 text-[11.5px] font-semibold text-[var(--muted)]"
-            >
-              <span>
-                <strong className="telemetry-mono font-extrabold text-[var(--ink)]">{localStats.filesCleaned}</strong>{" "}
-                {t("file dibersihkan", "files cleaned")}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                <strong className="telemetry-mono font-extrabold text-[var(--clean)]">{localStats.tracesRemoved}</strong>{" "}
-                {t("jejak dihapus", "traces removed")}
-              </span>
-              {localStats.bytesSaved > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {t("hemat", "saved")}{" "}
-                    <strong className="telemetry-mono font-extrabold text-[var(--ink)]">{formatBytes(localStats.bytesSaved)}</strong>
-                  </span>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={onResetStats}
-                aria-label={t("Reset statistik lokal", "Reset local stats")}
-                title={t("Reset statistik lokal di perangkat ini", "Reset local stats on this device")}
-                className="ml-0.5 text-[10.5px] font-bold text-[var(--muted)] underline decoration-[var(--line)] hover:text-[var(--danger)]"
-              >
-                Reset
-              </button>
-            </div>
-          )}
 
           {queueCount > 0 && (
             <div className="mt-4 inline-flex items-center gap-2.5 rounded-full border border-[var(--line)] bg-[var(--surface)] py-1.5 pl-4 pr-2 text-xs font-semibold shadow-2xs">
@@ -528,43 +421,9 @@ export function HomeView({
             </div>
           )}
 
-          {/* Goal-First Quick Intent Pills */}
-          <div className="sirna-goals mx-auto mt-5 max-w-[720px]">
-            <p className="mb-2 text-[11.5px] font-semibold text-[var(--muted)]">
-              {t("Apa yang ingin kamu lakukan?", "What would you like to do?")}
-            </p>
-            <div
-              id="homeModeRail"
-              role="group"
-              aria-label={t("Pilih tujuan cepat", "Choose quick goal")}
-              className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
-            >
-              {HOME_MODES.map(m => {
-                const Icon = m.icon;
-                const active = homeMode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    data-home-mode={m.id}
-                    aria-pressed={active}
-                    onClick={() => onChangeHomeMode(m.id)}
-                    className={`relative inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors ${
-                      active
-                        ? "bg-[var(--brand)] text-[var(--brand-ink)]"
-                        : "bg-[var(--subtle)] text-[var(--ink)] hover:bg-[var(--brand-soft)]"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{isEn ? m.labelEn : m.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
+          {homeMode !== "all" && <button type="button" onClick={() => onChangeHomeMode("all")} className="sirna-text-action min-h-11 inline-flex items-center gap-2"><ArrowLeft className="h-4 w-4" />{t("Kembali ke file", "Back to files")}</button>}
           {/* Primary Universal Stage Card */}
-          <div className="sirna-stage mx-auto mt-3 max-w-[720px]">
+          <div className="sirna-stage mt-4">
             {homeMode === "text" ? (
               <div id="textCleanerStage" className="flex flex-col gap-3 rounded-[16px] bg-[var(--bg)] p-4 sm:p-5 text-left">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -719,7 +578,7 @@ export function HomeView({
                       }}
                       className="btn-action-tile inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold"
                     >
-                      <EyeSlash weight="duotone" className="h-4 w-4" />
+                      <EyeOff className="h-4 w-4" />
                       <span>{t("Sensor Permanen", "Mask Permanently")}</span>
                     </button>
 
@@ -741,7 +600,7 @@ export function HomeView({
                       onClick={() => void handleCleanAndCopyText()}
                       className="btn-save-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-[12.5px] font-extrabold"
                     >
-                      {copiedText ? <Check className="h-4 w-4" /> : <CopySimple weight="duotone" className="h-4 w-4" />}
+                      {copiedText ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                       <span>{copiedText ? t("Disalin ✓", "Copied ✓") : t("Bersihkan & Salin", "Clean & Copy")}</span>
                     </button>
                   </div>
@@ -842,11 +701,7 @@ export function HomeView({
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
-                  className={`sirna-drop-surface flex flex-col items-center justify-center rounded-[16px] border-[1.5px] border-dashed px-4 py-5 sm:py-8 text-center transition-colors select-none cursor-pointer ${
-                    dragging
-                      ? "border-[var(--clean)] bg-[var(--clean-soft)]/30"
-                      : "border-[var(--ink)]/20 hover:border-[var(--clean)]/60"
-                  }`}
+                  className="sirna-drop-surface flex flex-col items-center justify-center rounded-[20px] px-4 py-7 sm:py-10 text-center transition-colors select-none cursor-pointer"
                 >
 
                   <div className="grid h-12 w-12 place-items-center text-[var(--ink)]">
@@ -879,9 +734,9 @@ export function HomeView({
                       type="button"
                       id="pickLabel"
                       onClick={onPickFiles}
-                      className="btn-save-primary inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-[13.5px] font-extrabold"
+                      className="btn-save-primary inline-flex min-h-12 w-full sm:w-auto justify-center items-center gap-2 rounded-xl px-6 text-sm font-semibold"
                     >
-                      <ImageIcon className="h-4 w-4" />
+                      <FolderOpen className="h-4 w-4" />
                       <span>{isEn ? activeCfg.ctaEn : activeCfg.cta}</span>
                     </button>
                     {isTouch && homeMode === "all" && (
@@ -992,6 +847,40 @@ export function HomeView({
             )}
           </div>
 
+          {/* Goal-First Quick Intent Pills */}
+          <div className="sirna-goals mt-5">
+            <p className="mb-2 text-sm font-medium text-[var(--muted)]">
+              {t("Alat cepat", "Quick tools")}
+            </p>
+            <div
+              id="homeModeRail"
+              role="group"
+              aria-label={t("Pilih tujuan cepat", "Choose quick goal")}
+              className="grid grid-cols-4 gap-1.5"
+            >
+              {HOME_MODES.map(m => {
+                const Icon = m.icon;
+                const active = homeMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    data-home-mode={m.id}
+                    aria-pressed={active}
+                    onClick={() => onChangeHomeMode(m.id)}
+                    className="sirna-quick-tool"
+                  >
+                    <span className="sirna-quick-icon"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                    <span>{isEn ? m.labelEn : m.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+
+          <details className="sirna-examples mt-4" id="examplesDisclosure">
+            <summary className="sirna-disclosure">{t("Coba file contoh", "Try sample files")}</summary>
           {/* Contextual Sample Try-Out Rows */}
           {homeMode === "all" && (
             <div id="sampleRow" className="mx-auto mt-5 max-w-[640px]">
@@ -1134,158 +1023,78 @@ export function HomeView({
               </div>
             </div>
           )}
-        </section>
+          </details>
+          <div className="mt-4 flex flex-col items-start gap-2">
+            <button
+              type="button"
+              id="airgapPill"
+              aria-expanded={airgapOpen}
+              aria-controls="airgapPanel"
+              onClick={() => setAirgapOpen(v => !v)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
+            >
+              {isOnline ? (
+                <span className="h-2 w-2 rounded-full bg-[var(--clean)] local-pulse" aria-hidden="true" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5 text-[var(--clean)]" />
+              )}
+              <span>
+                {isOnline
+                  ? t("Diproses di perangkat · Detail", "On-device processing · Details")
+                  : t("Offline · Diproses di perangkat", "Offline · On-device processing")}
+              </span>
+            </button>
 
-        {/* Interactive Sirna Bento Hub (#voidDeck) */}
-        <section id="voidDeck" className="mt-8">
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h2 className="text-[18px] font-extrabold tracking-[-0.03em]">
-                {t("Sirna · Akses Instan", "Sirna · Quick Actions")}
-              </h2>
-              <p className="text-xs text-[var(--muted)]">
-                {t(
-                  "Klik kartu mana saja untuk langsung masuk ke mode sanitasi atau menguji fitur Sirna.",
-                  "Click any card to jump directly into its sanitization mode or live demo.",
-                )}
-              </p>
-            </div>
-            <span className="telemetry-mono text-[10.5px] font-bold text-[var(--clean)]">
-              2× ESC = BURN SESSION
-            </span>
+            {airgapOpen && (
+              <div
+                id="airgapPanel"
+                className="w-full rounded-xl bg-[var(--surface)] p-3.5 text-left text-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="inline-flex items-center gap-1.5 font-extrabold text-[var(--clean)]">
+                    <ShieldCheck className="h-4 w-4" />
+                    {t("Aktivitas resource browser", "Browser resource activity")}
+                  </strong>
+                  <span className="telemetry-mono rounded-full bg-[var(--clean-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--clean)]">
+                    {externalHostsCount === 0 ? "0 CROSS-ORIGIN ENTRIES" : `${externalHostsCount} EXT`}
+                  </span>
+                </div>
+                <p className="mt-1.5 leading-relaxed text-[var(--muted)]">
+                  {t(
+                    `PerformanceResourceTiming mencatat ${externalHostsCount} entri resource lintas origin. Ini bukan pengukuran byte unggahan dan tidak mencakup semua aktivitas jaringan. Aset yang belum tersedia memerlukan koneksi.`,
+                    `PerformanceResourceTiming recorded ${externalHostsCount} cross-origin resource entries. This is not an upload-byte measurement or complete network audit. Uncached assets may require a connection.`,
+                  )}
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-2 text-[11px]">
+                  <span className="font-semibold text-[var(--muted)]">
+                    {t("Verifikasi Origin:", "Origin Verification:")}
+                  </span>
+                  <span
+                    className={`telemetry-mono inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      originTrust.status === "official"
+                        ? "bg-[var(--clean-soft)] text-[var(--clean)]"
+                        : originTrust.status === "local-dev"
+                          ? "border border-[var(--line)] bg-[var(--subtle)] text-[var(--ink)]"
+                          : "bg-[var(--danger-soft)] text-[var(--danger)]"
+                    }`}
+                  >
+                    {originTrust.status === "official"
+                      ? t("Origin Resmi · sirna.limaraya.com", "Official · sirna.limaraya.com")
+                      : originTrust.status === "local-dev"
+                        ? t(`Build Lokal · ${originTrust.host}`, `Local Build · ${originTrust.host}`)
+                        : t(`Mirror Tidak Resmi (${originTrust.host})`, `Unofficial Mirror (${originTrust.host})`)}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                onChangeHomeMode("text");
-                if (!rawText) {
-                  setRawText(SAMPLE_DIRTY_TEXT);
-                  setCustomTerms("Budi Santoso, Alpha");
-                }
-                requestAnimationFrame(() =>
-                  document.getElementById("textCleanerStage")?.scrollIntoView({ behavior: "smooth", block: "center" }),
-                );
-              }}
-              className="void-bento-card group flex flex-col justify-between gap-2 rounded-2xl p-4 text-left"
-            >
-              <div className="flex w-full items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-0.5 telemetry-mono text-[10px] font-extrabold text-[var(--clean)]">
-                  <KeyRound className="h-3 w-3" />
-                  VAULT LLM RAM-ONLY
-                </span>
-                <ArrowUpRight className="h-4 w-4 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--clean)]" />
-              </div>
-              <div>
-                <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                  {t("Samarkan Prompt ChatGPT & Claude", "Mask ChatGPT & Claude Prompts")}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
-                  {t(
-                    "Ganti API key, NIK, IP & istilah kustom jadi alias sebelum kirim ke AI, lalu restore balasan di RAM.",
-                    "Replace recognized API keys, IPs, IDs and custom terms with reversible aliases. Review before sending.",
-                  )}
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onChangeHomeMode("redact");
-                requestAnimationFrame(() =>
-                  document.getElementById("dropZone")?.scrollIntoView({ behavior: "smooth", block: "center" }),
-                );
-              }}
-              className="void-bento-card group flex flex-col justify-between gap-2 rounded-2xl p-4 text-left"
-            >
-              <div className="flex w-full items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 py-0.5 telemetry-mono text-[10px] font-extrabold text-[var(--ink)]">
-                  <EyeSlash weight="duotone" className="h-3 w-3" />
-                  BLUR · PIXEL · #050506
-                </span>
-                <ArrowUpRight className="h-4 w-4 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--clean)]" />
-              </div>
-              <div>
-                <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                  {t("Sensor Blur & Blok Anti-Deblur", "Smart Blur & Solid Redaction")}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
-                  {t(
-                    "Blur cerdas otomatis untuk wajah/e-KTP/NIK/QR, opsi Hitam Pekat anti-deblur, zoom/pan kanvas, plus watermark verifikasi.",
-                    "Automatic blur for faces/IDs/QR codes, optional irreversible blackout, zoom/pan canvas, plus verification watermarks.",
-                  )}
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onChangeHomeMode("docs");
-                requestAnimationFrame(() =>
-                  document.getElementById("dropZone")?.scrollIntoView({ behavior: "smooth", block: "center" }),
-                );
-              }}
-              className="void-bento-card group flex flex-col justify-between gap-2 rounded-2xl p-4 text-left"
-            >
-              <div className="flex w-full items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 py-0.5 telemetry-mono text-[10px] font-extrabold text-[var(--ink)]">
-                  <FilePdf weight="duotone" className="h-3 w-3" />
-                  MOOV · SCRIPT · RSID · FLAC
-                </span>
-                <ArrowUpRight className="h-4 w-4 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--clean)]" />
-              </div>
-              <div>
-                <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                  {t("Scrub Video MP4, PDF, Office & FLAC", "Deep Scrub MP4, PDF, Office & Audio")}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
-                  {t(
-                    "Hapus EmbeddedFiles & JavaScript PDF, EXIF foto di DOCX/PPTX, speaker notes, atom moov video & 1980 ZIP.",
-                    "Strip PDF EmbeddedFiles/JS, Office embedded media EXIF & speaker notes, video moov timestamps & FLAC.",
-                  )}
-                </p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onChangeProfile("deep");
-                onChangeHomeMode("all");
-                requestAnimationFrame(() =>
-                  document.getElementById("dropZone")?.scrollIntoView({ behavior: "smooth", block: "center" }),
-                );
-                onToast(t("Mode mendalam aktif ✓", "Deep cleaning enabled ✓"));
-              }}
-              className="void-bento-card group flex flex-col justify-between gap-2 rounded-2xl p-4 text-left"
-            >
-              <div className="flex w-full items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-0.5 telemetry-mono text-[10px] font-extrabold text-[var(--clean)]">
-                  <Fingerprint className="h-3 w-3" />
-                  ±1 LSB + RANDOM HEX
-                </span>
-                <ArrowUpRight className="h-4 w-4 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--clean)]" />
-              </div>
-              <div>
-                <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                  {t("Pembersihan mendalam", "Deep cleaning")}
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
-                  {t(
-                    "Potong Motion Photo, strip chunk PNG/WebP, acak ±1 LSB anti-stego, putus SHA-256 & nama acak 10-hex.",
-                    "Truncate Motion Photos, strip PNG/WebP chunks, perturb ±1 LSB against stego, break SHA-256 & hex rename.",
-                  )}
-                </p>
-              </div>
-            </button>
-          </div>
         </section>
 
         {/* Zero-Trace RAM-Only Mode & Optional Local History Tray */}
-        <section id="historySection" className="mt-10">
+        <details id="historySection" className="sirna-section mt-3">
+          <summary className="sirna-disclosure">{t("Riwayat file", "Recent files")}{history.length > 0 ? ` (${history.length})` : ""}</summary>
+          <div className="pt-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
@@ -1293,7 +1102,7 @@ export function HomeView({
                 {!saveHistory && (
                   <span className="telemetry-mono inline-flex items-center gap-1 rounded-full bg-[var(--clean-soft)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--clean)]">
                     <Lock className="h-3 w-3" />
-                    {t("RAM-ONLY · 0 DISIMPAN", "RAM-ONLY · NOTHING SAVED")}
+                    {t("Riwayat nonaktif", "History off")}
                   </span>
                 )}
               </div>
@@ -1301,8 +1110,8 @@ export function HomeView({
                 {saveHistory
                   ? t("Disimpan lokal di IndexedDB browser ini saja.", "Stored locally in this browser's IndexedDB only.")
                   : t(
-                      "Mode RAM-Only aktif: file & riwayat langsung sirna saat tab ditutup atau klik Burn.",
-                      "RAM-Only mode active: files & history vanish when closing this tab or clicking Burn.",
+                      "Riwayat hasil baru tidak disimpan. Salinan yang sudah ada tidak otomatis dihapus.",
+                      "New results are not saved to history. Existing copies are not automatically deleted.",
                     )}
               </p>
             </div>
@@ -1347,8 +1156,8 @@ export function HomeView({
               {saveHistory
                 ? t("Belum ada file yang diproses.", "No files processed yet.")
                 : t(
-                    "Mode RAM-Only aktif — tidak ada file yang ditulis ke penyimpanan browser.",
-                    "RAM-Only mode active — zero files written to browser storage.",
+                    "Riwayat hasil baru dinonaktifkan.",
+                    "New result history is disabled.",
                   )}
             </p>
           ) : (
@@ -1377,7 +1186,7 @@ export function HomeView({
                         type="button"
                         onClick={() => onDownloadHistory(h.id)}
                         aria-label={`${t("Unduh", "Download")} ${h.name}`}
-                        className="grid h-7 w-7 place-items-center rounded-lg border border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]"
+                        className="grid h-11 w-11 place-items-center rounded-lg text-[var(--ink)] hover:border-[var(--brand)]"
                       >
                         <Download className="h-3.5 w-3.5" />
                       </button>
@@ -1385,7 +1194,7 @@ export function HomeView({
                         type="button"
                         onClick={() => onDeleteHistory(h.id)}
                         aria-label={`${t("Hapus", "Delete")} ${h.name}`}
-                        className="grid h-7 w-7 place-items-center rounded-lg border border-[var(--line)] text-[var(--danger)]"
+                        className="grid h-11 w-11 place-items-center rounded-lg text-[var(--danger)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1395,18 +1204,53 @@ export function HomeView({
               ))}
             </div>
           )}
-        </section>
+          {saveHistory && localStats.filesCleaned > 0 && (
+            <div
+              id="localStatsBar"
+              className="mt-3.5 inline-flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-full glass-pill px-3.5 py-1.5 text-[11.5px] font-semibold text-[var(--muted)]"
+            >
+              <span>
+                <strong className="telemetry-mono font-extrabold text-[var(--ink)]">{localStats.filesCleaned}</strong>{" "}
+                {t("file dibersihkan", "files cleaned")}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <strong className="telemetry-mono font-extrabold text-[var(--clean)]">{localStats.tracesRemoved}</strong>{" "}
+                {t("jejak dihapus", "traces removed")}
+              </span>
+              {localStats.bytesSaved > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {t("hemat", "saved")}{" "}
+                    <strong className="telemetry-mono font-extrabold text-[var(--ink)]">{formatBytes(localStats.bytesSaved)}</strong>
+                  </span>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={onResetStats}
+                aria-label={t("Reset statistik lokal", "Reset local stats")}
+                title={t("Reset statistik lokal di perangkat ini", "Reset local stats on this device")}
+                className="ml-0.5 text-[10.5px] font-bold text-[var(--muted)] underline decoration-[var(--line)] hover:text-[var(--danger)]"
+              >
+                Reset
+              </button>
+            </div>
+          )}
 
-        {/* Compact 2-Column FAQ */}
-        <section id="faqSection" className="mt-12">
-          <h2 className="mb-3 text-[19px] font-extrabold tracking-[-0.03em]">
-            {t("Sering ditanya", "Frequently asked")}
-          </h2>
+
+          </div>
+        </details>
+
+        {/* Help */}
+        <details id="faqSection" className="sirna-section mt-3">
+          <summary className="sirna-disclosure">{t("Bantuan & privasi", "Help & privacy")}</summary>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {FAQS.map(f => (
               <details
                 key={f.q}
-                className="group rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-4"
+                className="group rounded-xl bg-[var(--surface)] px-4"
               >
                 <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between gap-3 py-3 text-[13.5px] font-bold">
                   <span>{isEn ? f.qEn : f.q}</span>
@@ -1416,10 +1260,10 @@ export function HomeView({
               </details>
             ))}
           </div>
-        </section>
+        </details>
       </main>
 
-      <footer className="border-t border-[var(--line)] py-5">
+      <footer className="py-4">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6 text-xs text-[var(--muted)]">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>Sirna · sirna.limaraya.com</span>

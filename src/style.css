@@ -345,18 +345,7 @@ html.dark .btn-brand-primary {
 .void-chamber[data-dragging="true"] .void-reticle {
   border-color: var(--clean);
 }
-.void-bento-card {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--ink) 2.5%, var(--surface)) 0%, var(--surface) 100%);
-  border: 1px solid var(--line);
-  box-shadow: inset 0 1px 0 var(--glass-specular), 0 8px 22px -18px rgba(9, 9, 11, 0.35);
-  transition: border-color 180ms var(--ease-tactile), transform 180ms var(--ease-spring), box-shadow 200ms var(--ease-tactile);
-}
-.void-bento-card:hover {
-  border-color: color-mix(in srgb, var(--clean) 55%, var(--line));
-  transform: translateY(-2px);
-  box-shadow: inset 0 1px 0 var(--glass-specular), 0 16px 30px -20px color-mix(in srgb, var(--clean) 32%, transparent);
-}
+
 @keyframes voidBurnFlash {
   0% { opacity: 0; transform: scale(1.02); }
   25% { opacity: 1; transform: scale(1); }
@@ -465,3 +454,25 @@ button.sirna-setting-row:hover, a.sirna-setting-row:hover { background: var(--su
   #panel-cleaner .darkroom-matte { height: auto; overflow: visible; }
   #panel-cleaner aside { height: auto; overflow: visible; }
 }
+
+/* Quiet Privacy: semantic rhythm, matte content. */
+:root { --space-xs: 4px; --space-sm: 8px; --space-md: 16px; --space-lg: 24px; --radius-control: 12px; --radius-surface: 20px; --touch: 44px; }
+.sirna-home-main { max-width: 760px; }
+.sirna-home-title { font-size: clamp(28px, 4.5vw, 42px); font-weight: 700; line-height: 1.13; letter-spacing: -.04em; }
+.sirna-hero::before { display: none; }
+.sirna-drop-surface { border: 0; background: var(--surface); box-shadow: none; }
+.sirna-drop-surface[data-dragging="true"] { outline: 2px dashed var(--clean); outline-offset: -3px; }
+.sirna-quick-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 72px; min-width: 0; padding: 4px 2px; font-size: 12px; font-weight: 550; line-height: 1.2; text-align: center; }
+.sirna-quick-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: var(--radius-control); background: var(--subtle); }
+.sirna-quick-tool[aria-pressed="true"] .sirna-quick-icon { background: var(--ink); color: var(--bg); }
+.sirna-quick-tool:hover .sirna-quick-icon { opacity: .82; }
+.sirna-disclosure { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--touch); padding: 8px 2px; font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; }
+.sirna-disclosure::after { content: ""; width: 8px; height: 8px; border-inline-end: 1.5px solid currentColor; border-block-end: 1.5px solid currentColor; transform: rotate(45deg); margin-inline-end: 5px; flex: none; }
+details[open] > .sirna-disclosure::after { transform: rotate(225deg); }
+.sirna-section { border-top: 1px solid var(--line); }
+.sirna-text-action { color: var(--ink); font-size: 14px; font-weight: 550; }
+#homeTopBar .sirna-header-frame { max-width: 760px; }
+#homeTopBar .sirna-header-glass { padding-inline: 12px 6px; }
+.sirna-home #textCleanInput, .sirna-home #customTermsInput { font-size: 16px; }
+.sirna-home .btn-action-tile, .sirna-home .btn-save-primary { min-height: var(--touch); }
+.sirna-home .sirna-examples button { min-height: var(--touch); }

@@ -230,7 +230,7 @@ function AppContent() {
       showToast(
         next
           ? "Riwayat lokal diaktifkan (disimpan hanya di browser ini) ✓"
-          : "Mode RAM-Only aktif ✓ (file tidak disimpan ke perangkat)",
+          : "Riwayat hasil baru dinonaktifkan ✓",
       );
     },
     [showToast],
@@ -1628,7 +1628,9 @@ function AppContent() {
           onOpenHistory={() => {
             setActiveTool(null);
             requestAnimationFrame(() => {
-              document.getElementById("historySection")?.scrollIntoView({ behavior: "smooth" });
+              const panel = document.getElementById("historySection");
+              if (panel instanceof HTMLDetailsElement) panel.open = true;
+              panel?.scrollIntoView({ block: "start" });
             });
           }}
           onBurnSession={() => void handleBurnSession()}
