@@ -643,11 +643,13 @@ function AppContent() {
 
   const handleTrySample = useCallback(
     async (index: number) => {
+      if (clearingSession.current) return;
+      const epoch = sessionEpoch.current;
       setSampleLoading(index);
       try {
         const mod = await import("./sample");
         const file = await mod.makeSampleFile(index);
-        await ingestFiles([file]);
+        if (epoch === sessionEpoch.current && !clearingSession.current) await ingestFiles([file]);
       } catch {
         showToast("Gagal memuat foto contoh.");
       } finally {
@@ -659,11 +661,13 @@ function AppContent() {
 
   const handleTryDocSample = useCallback(
     async (kind: "pdf" | "docx" | "wav") => {
+      if (clearingSession.current) return;
+      const epoch = sessionEpoch.current;
       setDocSampleLoading(kind);
       try {
         const mod = await import("./sample");
         const file = await mod.makeSampleDocumentFile(kind);
-        await ingestFiles([file]);
+        if (epoch === sessionEpoch.current && !clearingSession.current) await ingestFiles([file]);
       } catch {
         showToast("Gagal membuat file contoh.");
       } finally {
@@ -675,11 +679,13 @@ function AppContent() {
 
   const handleTryRedactSample = useCallback(
     async (kind: "pii" | "qr") => {
+      if (clearingSession.current) return;
+      const epoch = sessionEpoch.current;
       setRedactSampleLoading(kind);
       try {
         const mod = await import("./sample");
         const file = await mod.makeSampleRedactFile(kind);
-        await ingestFiles([file]);
+        if (epoch === sessionEpoch.current && !clearingSession.current) await ingestFiles([file]);
       } catch {
         showToast("Gagal membuat contoh sensor.");
       } finally {
@@ -691,10 +697,13 @@ function AppContent() {
 
   const handleChangeProfile = useCallback(
     async (profile: CleanProfile) => {
+      const epoch = sessionEpoch.current;
+      if (clearingSession.current) return;
       const nextOpts: ExportOptions = { ...options, profile };
       setOptions(nextOpts);
       const targetItems = items.filter(i => i.kind === "image" || i.kind === "pdf");
       for (const it of targetItems) {
+        if (epoch !== sessionEpoch.current || clearingSession.current) return;
         await cleanOneItem(it, nextOpts);
       }
     },
@@ -702,12 +711,18 @@ function AppContent() {
   );
 
   const handleApplyChanges = useCallback(async () => {
+    const epoch = sessionEpoch.current;
+    if (clearingSession.current) return;
     const imageItems = items.filter(i => i.kind === "image");
+    let failures = 0;
     for (const it of imageItems) {
-      await cleanOneItem(it, options);
+      if (epoch !== sessionEpoch.current || clearingSession.current) return;
+      const result = await cleanOneItem(it, options);
+      if (result.outcome === "error") failures++;
     }
-    showToast("Perubahan diterapkan ✓");
-  }, [cleanOneItem, items, options, showToast]);
+    if (epoch !== sessionEpoch.current || clearingSession.current) return;
+    showToast(failures ? t("Gagal menerapkan sebagian perubahan. Tinjau hasil.", "Failed to apply some changes. Review results.") : t("Perubahan diterapkan ✓", "Changes applied ✓"));
+  }, [cleanOneItem, items, options, showToast, t]);
 
   const handleApplyRedactions = useCallback(
     async (boxes: RedactBox[], watermarkText = "", watermarkOpacity = 0.36) => {
@@ -1692,14 +1707,16 @@ function AppContent() {
           history={history}
           historyThumbs={historyThumbs}
           onOpenHistory={async id => {
+            const epoch = sessionEpoch.current;
             const rec = await getHistory(id);
-            if (!rec?.blob) return;
+            if (!rec?.blob || epoch !== sessionEpoch.current || clearingSession.current) return;
             const file = new File([rec.blob], rec.name, { type: rec.blob.type || "image/png" });
             await ingestFiles([file]);
           }}
           onDownloadHistory={async id => {
+            const epoch = sessionEpoch.current;
             const rec = await getHistory(id);
-            if (!rec?.blob) return;
+            if (!rec?.blob || epoch !== sessionEpoch.current || clearingSession.current) return;
             downloadBlob(rec.blob, rec.name);
             showToast("File diunduh ✓");
           }}

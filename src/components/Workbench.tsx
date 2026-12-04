@@ -1425,6 +1425,7 @@ export function Workbench({
                 {curInsp.traces.filter(x => x.kind !== "filename").map((x, i) => <li key={i}>{x.label}</li>)}
               </ul>
             )}
+            {selected.kind === "image" && activeTool === "clean" && <button type="button" onClick={() => onSwitchTool("redact")} className="min-h-11 rounded-lg px-2 inline-flex items-center gap-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--brand-soft)]"><EyeOff className="h-4 w-4" />{t("Periksa dan sensor informasi yang terlihat", "Review and redact visible information")}</button>}
             <p className="text-xs text-[var(--muted)] leading-relaxed">{t("Pemeriksaan metadata bukan audit isi dokumen, PII visual, watermark sinyal, atau validasi tanda tangan C2PA. Tinjau hasil sebelum dibagikan.", "Metadata inspection does not audit document contents, visual PII, signal watermarks, or C2PA signatures. Review before sharing.")}</p>
           </section>
 

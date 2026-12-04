@@ -1248,7 +1248,7 @@ test('createWebMcpTools exposes 4 read-only local privacy tools and executes acc
   }
   const caps = await tools[0].execute({});
   assert.equal(caps.officialUrl, 'https://sirna.limaraya.com/');
-  assert.equal(caps.privacyGuarantee.bytesUploaded, 0);
+  assert.equal(caps.privacyGuarantee.bytesUploaded, null);
 
   const cleaned = await tools[1].execute({
     text: 'Halo\u200B https://instagram.com/p/123/?igsh=abc&utm_source=ig',

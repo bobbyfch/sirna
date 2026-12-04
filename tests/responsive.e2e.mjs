@@ -18,7 +18,7 @@ try {
       const req = route.request();
       const target = new URL(req.url());
       if (target.protocol === 'http:' || target.protocol === 'https:') {
-        if (target.origin !== new URL(url).origin || !['GET','HEAD'].includes(req.method()) || req.postData()) {
+        if (target.origin !== new URL(url).origin || !['GET','HEAD'].includes(req.method()) || req.postData() || target.href.includes('SIRNA_SYNTHETIC_CANARY')) {
           unexpectedRequests.push(req.method() + ' ' + target.origin);
           return route.abort();
         }
