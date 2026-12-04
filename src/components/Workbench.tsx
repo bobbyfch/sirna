@@ -202,7 +202,7 @@ export function Workbench({
   const [spacePan, setSpacePan] = useState(false);
   const [multiTouchPinching, setMultiTouchPinching] = useState(false);
   const stageBoxRef = useRef<HTMLDivElement>(null);
-  const [redactStyle, setRedactStyle] = useState<RedactStyle>("blur");
+  const [redactStyle, setRedactStyle] = useState<RedactStyle>("solid");
   const [redactEmoji, setRedactEmoji] = useState<string>(REDACT_EMOJIS[0]);
   const [redactStrength, setRedactStrength] = useState<number>(0.75);
   const [redactBoxes, setRedactBoxes] = useState<RedactBox[]>([]);
@@ -430,12 +430,12 @@ export function Workbench({
   }, [curVersion?.mime, options.naming, selected.file.name, selected.file.type, selected.id]);
 
   const beforeInsp = selected.origInspection;
-  const curInsp = selected.currentInspection ?? beforeInsp;
+  const curInsp = isOriginal ? beforeInsp : selected.currentInspection;
+  const inspectionLimited = !curInsp || curInsp.limited;
   const beforeTraces = beforeInsp ? beforeInsp.traces.filter(t => t.kind !== "filename").length : 0;
   const afterTraces = curInsp ? curInsp.traces.filter(t => t.kind !== "filename").length : 0;
-  const removedCount = !isOriginal
-    ? Math.max(selected.docMeta?.removedFields?.length ?? 0, Math.max(0, beforeTraces - afterTraces))
-    : 0;
+  const comparable = !!beforeInsp && !!curInsp && !beforeInsp.limited && !curInsp.limited;
+  const removedCount = !isOriginal && comparable ? Math.max(0, beforeTraces - afterTraces) : 0;
   const bytesSaved = !isOriginal && curVersion ? Math.max(0, selected.file.size - curVersion.blob.size) : 0;
   const scoreBefore = beforeInsp?.privacyScore ?? 100;
   const scoreAfter = curInsp?.privacyScore ?? scoreBefore;
@@ -1360,7 +1360,7 @@ export function Workbench({
                 <AlertTriangle className="h-3.5 w-3.5" />
                 {t("Perlu perhatian", "Needs attention")}
               </span>
-            ) : selected.alreadyClean && isOriginal ? (
+            ) : selected.alreadyClean && isOriginal && !inspectionLimited ? (
               <span
                 id="alreadyCleanBadge"
                 className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--clean)]"
@@ -1382,7 +1382,7 @@ export function Workbench({
                     ? t(`Versi asli · Dari ${originSummary.displayName}`, `Original · From ${originSummary.displayName}`)
                     : t("Versi asli · Terdeteksi jejak AI", "Original · AI trace detected")
                   : selected.aiVerdict === "camera-c2pa"
-                    ? t("Versi asli · Foto kamera asli (C2PA)", "Original · Verified camera photo (C2PA)")
+                    ? t("Versi asli · Klaim kamera C2PA belum divalidasi", "Original · Unvalidated C2PA camera claim")
                     : t("Versi asli · Ada info kamera & metadata", "Original · Camera info & metadata found")}
               </span>
             ) : curScan?.hasAI ? (
@@ -1391,10 +1391,12 @@ export function Workbench({
                 {t("Masih ada penanda AI", "AI markers remain")}
               </span>
             ) : (
-              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${selected.currentInspection && afterTraces === 0 ? "bg-[var(--clean-soft)] text-[var(--clean)]" : "bg-[var(--warn-soft)] text-[var(--warn)]"}`}>
-                {selected.currentInspection && afterTraces === 0 ? <Check className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
-                {selected.currentInspection
-                  ? afterTraces === 0
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${!inspectionLimited && afterTraces === 0 && curInsp?.credentials === "not-seen" && curInsp.aiHints.length === 0 ? "bg-[var(--clean-soft)] text-[var(--clean)]" : "bg-[var(--warn-soft)] text-[var(--warn)]"}`}>
+                {!inspectionLimited && afterTraces === 0 && curInsp?.credentials === "not-seen" && curInsp.aiHints.length === 0 ? <Check className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
+                {!inspectionLimited && curInsp
+                  ? curInsp.credentials !== "not-seen" || curInsp.aiHints.length > 0
+                    ? t("Penanda asal masih terdeteksi", "Provenance markers detected")
+                    : afterTraces === 0
                     ? t("Tidak ada jejak terdeteksi", "No detected traces remaining")
                     : t(`${afterTraces} jejak terdeteksi`, `${afterTraces} detected ${afterTraces === 1 ? "trace remains" : "traces remain"}`)
                   : t("Diproses · Verifikasi terbatas", "Processed · Limited verification")}
@@ -1411,42 +1413,22 @@ export function Workbench({
             </div>
           )}
 
-          {/* Compact 3-Cell Privacy Strip (Clean mode or non-image) */}
-          {beforeInsp && (activeTool === "clean" || selected.kind !== "image") && (
-            <div
-              id="privacyReceipt"
-              className="grid grid-cols-3 gap-2 rounded-xl bg-[var(--subtle)]"
-            >
-              <div className="min-w-0 px-2.5 py-2">
-                <span className="block text-[10px] font-semibold text-[var(--muted)]">
-                  {t("Estimasi privasi", "Privacy estimate")}
-                </span>
-                <strong
-                  className={`telemetry-mono text-[13px] font-extrabold ${
-                    scoreAfter >= 85 ? "text-[var(--clean)]" : "text-[var(--brand)]"
-                  }`}
-                >
-                  {!isOriginal && scoreBefore !== scoreAfter ? `${scoreBefore} → ${scoreAfter}` : scoreAfter}
-                </strong>
-              </div>
-              <div className="min-w-0 px-2.5 py-2">
-                <span className="block text-[10px] font-semibold text-[var(--muted)]">
-                  {t("Jejak Dihapus", "Traces Removed")}
-                </span>
-                <strong className="telemetry-mono text-[13px] font-extrabold">
-                  {removedCount}
-                </strong>
-              </div>
-              <div className="px-2.5 py-2">
-                <span className="block text-[10px] font-semibold text-[var(--muted)]">
-                  {t("Ukuran hasil", "Output size")}
-                </span>
-                <strong className="telemetry-mono text-[13px] font-extrabold">
-                  {formatBytes(curVersion?.blob.size ?? selected.file.size)}
-                </strong>
-              </div>
+          {/* Bounded local inspection, not a safety score. */}
+          <section id="privacyReceipt" className="rounded-xl bg-[var(--subtle)] p-3 space-y-2" aria-label={t("Laporan pemeriksaan", "Inspection report")}>
+            <h2 className="font-bold text-sm">{t("Hasil pemeriksaan", "Inspection results")}</h2>
+            <div className="grid grid-cols-3 gap-2">
+              <div><span className="block text-xs text-[var(--muted)]">{t("Temuan awal", "Initial findings")}</span><strong>{beforeInsp ? beforeTraces : "—"}{beforeInsp?.limited ? "+" : ""}</strong></div>
+              <div><span className="block text-xs text-[var(--muted)]">{t("Temuan tersisa", "Remaining findings")}</span><strong>{curInsp ? afterTraces : "—"}{curInsp?.limited ? "+" : ""}</strong></div>
+              <div><span className="block text-xs text-[var(--muted)]">{t("Ukuran", "File size")}</span><strong>{formatBytes(curVersion?.blob.size ?? selected.file.size)}</strong></div>
             </div>
-          )}
+            {inspectionLimited && <p className="text-[var(--warn)] text-xs">{t("Pemeriksaan tidak lengkap atau gagal; jangan anggap hasil bebas risiko.", "Inspection incomplete or unavailable; do not assume the output is risk-free.")}</p>}
+            {curInsp && curInsp.traces.filter(x => x.kind !== "filename").length > 0 && (
+              <ul className="text-xs text-[var(--muted)] space-y-1">
+                {curInsp.traces.filter(x => x.kind !== "filename").map((x, i) => <li key={i}>{x.label}</li>)}
+              </ul>
+            )}
+            <p className="text-xs text-[var(--muted)] leading-relaxed">{t("Pemeriksaan metadata bukan audit isi dokumen, PII visual, watermark sinyal, atau validasi tanda tangan C2PA. Tinjau hasil sebelum dibagikan.", "Metadata inspection does not audit document contents, visual PII, signal watermarks, or C2PA signatures. Review before sharing.")}</p>
+          </section>
 
           {/* Live Forensic Diff Card (Filename & SHA-256 Proof) */}
           {selected.status === "done" && !isOriginal && curVersion && (
@@ -1467,7 +1449,7 @@ export function Workbench({
                         : "bg-[var(--subtle)] text-[var(--muted)]"
                     }`}
                   >
-                    {voidHashes.orig !== voidHashes.clean ? t("HASH BERUBAH", "HASH CHANGED") : t("IDENTIK", "IDENTICAL")}
+                    {voidHashes.orig !== voidHashes.clean ? t("SIDIK JARI BERUBAH", "FINGERPRINT CHANGED") : t("PREFIKS SAMA", "PREFIX MATCH")}
                   </span>
                 )}
               </div>
@@ -1481,7 +1463,7 @@ export function Workbench({
               </div>
               {voidHashes && (
                 <div className="flex items-center justify-between gap-2 px-0.5 telemetry-mono text-[10px] text-[var(--muted)]">
-                  <span>SHA-256</span>
+                  <span>{t("Prefiks SHA-256", "SHA-256 prefix")}</span>
                   <span className="truncate font-semibold">
                     {voidHashes.orig} → <strong className="text-[var(--clean)]">{voidHashes.clean}</strong>
                   </span>
@@ -1642,125 +1624,30 @@ export function Workbench({
             </div>
           )}
 
-          {/* Anonymous Social Share Bar with crisp inline brand icons (zero PII / no filename shared) */}
-          {(activeTool === "clean" || selected.kind !== "image") &&
-            selected.status === "done" &&
-            (!isOriginal || selected.alreadyClean) &&
-            !settingsOutdated && (
-              <div
-                id="socialShareBar"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--line)] bg-[var(--bg)] px-3 py-2"
-              >
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
-                  <ShareNetwork weight="duotone" className="h-3.5 w-3.5 text-[var(--brand)]" />
-                  <span>{t("Bagikan skor", "Share score")}</span>
-                </span>
-                {(() => {
-                  const summaryText = buildPrivacyShareText({
-                    removedCount,
-                    scoreBefore,
-                    scoreAfter,
-                    bytesSaved,
-                    isAi: selected.aiVerdict === "ai-detected",
+          {selected.status === "done" && !settingsOutdated && curVersion && (
+            <button type="button" id="receiptCardBtn" className="btn-action-tile min-h-11 rounded-xl px-3 inline-flex items-center justify-center gap-2 text-xs font-semibold"
+              onClick={async () => {
+                try {
+                  const { inspectFile } = await import("../inspection");
+                  const verified = await inspectFile(curVersion.blob, "output");
+                  const { renderPrivacyReceiptPng } = await import("../engine/receipt");
+                  const { blob } = await renderPrivacyReceiptPng(curVersion.blob, {
+                    scoreBefore: 0, scoreAfter: 0,
+                    remainingCount: verified.traces.filter(x => x.kind !== "filename").length,
+                    limited: verified.limited, removedCount: comparable ? removedCount : 0,
+                    bytesSaved, outputSize: curVersion.blob.size, removedLabels: [],
+                    lang: isEn ? "en" : "id", unofficialMirror: originTrust.status === "unofficial-mirror",
                   });
-                  const encoded = encodeURIComponent(summaryText);
-                  return (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <a
-                        href={`https://x.com/intent/tweet?text=${encoded}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Bagikan ringkasan privasi ke X"
-                        title="Bagikan ke X"
-                        className="btn-social-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold hover:border-[var(--ink)]"
-                      >
-                        <svg viewBox="0 0 24 24" className="h-3 w-3 fill-current" aria-hidden="true">
-                          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                        </svg>
-                        <span>X</span>
-                      </a>
-                      <a
-                        href={`https://wa.me/?text=${encoded}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Bagikan ringkasan privasi ke WhatsApp"
-                        title="Bagikan ke WhatsApp"
-                        className="btn-social-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold hover:border-[#25D366] hover:text-[#158059]"
-                      >
-                        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current text-[#25D366]" aria-hidden="true">
-                          <path d="M12.03 2C6.5 2 2 6.48 2 12c0 1.97.57 3.81 1.56 5.36L2 22l4.79-1.52A9.96 9.96 0 0 0 12.03 22c5.52 0 10-4.48 10-10S17.55 2 12.03 2zm5.8 14.12c-.24.68-1.41 1.3-1.95 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.37.79-.37h.57c.18 0 .43-.07.67.51.25.59.84 2.05.91 2.2.07.15.12.32.02.52-.1.2-.15.32-.3.49-.15.17-.31.38-.44.51-.15.15-.3.31-.13.61.17.3.76 1.26 1.64 2.04 1.13 1 2.08 1.31 2.38 1.46.3.15.47.12.64-.07.17-.2.74-.86.94-1.16.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.96.3.15.49.22.57.34.07.12.07.72-.17 1.4z" />
-                        </svg>
-                        <span>WA</span>
-                      </a>
-                      <a
-                        href={`https://www.threads.net/intent/post?text=${encoded}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Bagikan ringkasan privasi ke Threads"
-                        title="Bagikan ke Threads"
-                        className="btn-social-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                      >
-                        <span className="text-[12px] font-black leading-none" aria-hidden="true">@</span>
-                        <span>Threads</span>
-                      </a>
-                      <button
-                        type="button"
-                        id="receiptCardBtn"
-                        onClick={async () => {
-                          const targetBlob = curVersion?.blob ?? selected.file;
-                          try {
-                            const { renderPrivacyReceiptPng } = await import("../engine/receipt");
-                            const { blob, sha256 } = await renderPrivacyReceiptPng(targetBlob, {
-                              scoreBefore,
-                              scoreAfter,
-                              removedCount,
-                              bytesSaved,
-                              outputSize: targetBlob.size,
-                              removedLabels,
-                              originName: originSummary?.displayName ?? null,
-                              lang: isEn ? "en" : "id",
-                              unofficialMirror: originTrust.status === "unofficial-mirror",
-                            });
-                            downloadBlob(blob, "clean-receipt.png");
-                            onToast(
-                              t(
-                                `Kartu Bukti PNG diunduh ✓ (SHA-256: ${sha256})`,
-                                `Privacy Receipt PNG saved ✓ (SHA-256: ${sha256})`,
-                              ),
-                            );
-                          } catch {
-                            onToast(t("Gagal membuat Kartu Bukti.", "Failed to generate Privacy Receipt."));
-                          }
-                        }}
-                        aria-label={t("Unduh Kartu Bukti Privasi PNG (anonim + SHA-256)", "Download Anonymous Privacy Receipt PNG (with SHA-256)")}
-                        title={t("Unduh Kartu Bukti Privasi PNG (0 PII, dengan SHA-256)", "Download Anonymous Privacy Receipt PNG (0 PII, with SHA-256)")}
-                        className="btn-social-pill inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                      >
-                        <Receipt weight="duotone" className="h-3.5 w-3.5 text-[var(--brand)]" />
-                        <span>{t("Kartu Bukti", "Receipt")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        id="copyShareSummaryBtn"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(summaryText);
-                            onToast(t("Ringkasan anonim disalin ✓ (tanpa nama file)", "Anonymous summary copied ✓ (no filename)"));
-                          } catch {
-                            onToast(t("Gagal menyalin ringkasan.", "Failed to copy summary."));
-                          }
-                        }}
-                        aria-label={t("Salin ringkasan anonim", "Copy anonymous summary")}
-                        title={t("Salin teks ringkasan anonim", "Copy anonymous summary text")}
-                        className="btn-social-pill grid h-7 w-7 place-items-center rounded-full text-[var(--muted)] hover:border-[var(--brand)] hover:text-[var(--brand)]"
-                      >
-                        <LinkSimple weight="duotone" className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
+                  downloadBlob(blob, "sirna-inspection.png");
+                  onToast(t("Laporan pemeriksaan diunduh ✓", "Inspection report downloaded ✓"));
+                } catch {
+                  onToast(t("Gagal membuat laporan pemeriksaan.", "Failed to create inspection report."));
+                }
+              }}>
+              <Receipt className="h-4 w-4" />
+              {t("Unduh laporan pemeriksaan", "Download inspection report")}
+            </button>
+          )}
 
           {activeTool === "clean" && isOriginal && selected.alreadyClean && !settingsOutdated && (
             <div
@@ -1771,7 +1658,7 @@ export function Workbench({
                 Tidak perlu diproses ulang
               </strong>
               <p className="mt-0.5 text-[var(--muted)]">
-                Tidak ditemukan penanda AI (C2PA/prompt) maupun metadata privasi tertanam di file ini.
+                Pemeriksaan tidak menemukan penanda yang dikenali. Ini bukan jaminan file aman.
                 {selected.kind === "image"
                   ? " Kamu tetap bisa memakai Sensor, ubah format, atau Smart Compress jika diperlukan."
                   : ""}
@@ -2322,6 +2209,7 @@ export function Workbench({
                         ))}
                       </div>
 
+                      {redactStyle !== "solid" && <p role="note" className="text-xs text-[var(--warn)] leading-relaxed">{t("Blur, pixel dan emoji bukan redaksi aman untuk NIK, rekening atau teks rahasia. Gunakan blok solid dan tinjau setiap area.", "Blur, pixelation and emoji are not secure redaction for IDs, accounts or secret text. Use solid blocks and review each area.")}</p>}
                       {(redactStyle === "blur" || redactStyle === "pixelate") && (
                         <div>
                           <div className="mb-1 flex items-center justify-between text-[11px]">
@@ -2582,7 +2470,7 @@ export function Workbench({
                                       ? t("Waspada Phishing / .APK", "Phishing / .APK Risk")
                                       : safety.level === "warn"
                                         ? t("Hati-hati", "Caution")
-                                        : t("Link Aman (HTTPS)", "Safe Link (HTTPS)")}
+                                        : t("Tidak ada indikator terdeteksi", "No indicators detected")}
                                 </span>
                                 <button
                                   type="button"

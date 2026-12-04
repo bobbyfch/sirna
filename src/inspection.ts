@@ -407,6 +407,7 @@ function extractPromptHint(b: Uint8Array, mime: string): string | null {
   return null;
 }
 
+// Legacy compatibility metric only; not a safety probability.
 function computePrivacyScore(traces: Trace[], credentials: Inspection["credentials"], aiHints: string[]): number {
   let score = 100;
   if (traces.some(t => t.kind === "gps")) score -= 35;
@@ -489,7 +490,8 @@ export function computeAiVerdict(
   scan: { hasAI: boolean; found: string[]; types: string[] } | null,
   inspection: Inspection | null,
 ): DetectionVerdict {
-  const hasAiC2pa = inspection?.c2paSummary?.sourceType === "ai";
+  if (!inspection || inspection.limited) return "metadata-only";
+  const hasAiC2pa = inspection.c2paSummary?.sourceType === "ai";
   const hasAiHints = (inspection?.aiHints.length ?? 0) > 0;
   if (scan?.hasAI || hasAiC2pa || hasAiHints) {
     return "ai-detected";

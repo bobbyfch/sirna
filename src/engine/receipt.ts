@@ -4,6 +4,8 @@
 import { formatBytes } from "./media";
 
 export interface ReceiptInput {
+  remainingCount?: number;
+  limited?: boolean;
   scoreBefore: number;
   scoreAfter: number;
   removedCount: number;
@@ -34,37 +36,19 @@ export async function computeShortSha256(blob: Blob): Promise<string> {
       .join("");
     return `${hex.slice(0, 4)}·${hex.slice(4, 8)}·${hex.slice(8, 12)}·${hex.slice(12, 16)}`;
   } catch {
-    return "LOCAL·VERIFIED";
+    throw new Error("SHA-256 unavailable");
   }
 }
 
 export function buildReceiptData(input: ReceiptInput): ReceiptData {
   const isEn = input.lang === "en";
-  const scoreText =
-    input.scoreBefore !== input.scoreAfter
-      ? `${input.scoreBefore} → ${input.scoreAfter}`
-      : `${input.scoreAfter} / 100`;
-
-  const removedLabel = isEn
-    ? `${input.removedCount} ${input.removedCount === 1 ? "trace" : "traces"}`
-    : `${input.removedCount} jejak`;
-
-  const sizeLabel =
-    input.bytesSaved > 0 ? `−${formatBytes(input.bytesSaved)}` : formatBytes(input.outputSize);
-
-  const originNote = input.originName
-    ? isEn
-      ? `${input.originName} trace wiped`
-      : `Jejak ${input.originName} dihapus`
-    : null;
-
-  const wipedBadges: string[] = [];
-  const lower = input.removedLabels.map(s => s.toLowerCase());
-  if (lower.some(s => s.includes("c2pa"))) wipedBadges.push("C2PA · WIPED");
-  if (lower.some(s => s.includes("exif"))) wipedBadges.push("EXIF / GPS · WIPED");
-  if (lower.some(s => s.includes("iptc") || s.includes("xmp"))) wipedBadges.push("XMP / IPTC · WIPED");
-  if (input.originName || lower.some(s => s.includes("ai"))) wipedBadges.push("AI LABELS · WIPED");
-  if (wipedBadges.length === 0) wipedBadges.push("METADATA · CLEAN", "0 TRACKERS · VERIFIED");
+  const scoreText = input.remainingCount === undefined ? "—" : `${input.remainingCount}${input.limited ? "+" : ""}`;
+  const removedLabel = isEn ? `${input.removedCount} fewer` : `${input.removedCount} berkurang`;
+  const sizeLabel = formatBytes(input.outputSize);
+  const originNote = input.limited || input.remainingCount === undefined
+    ? (isEn ? "Limited or unavailable inspection" : "Pemeriksaan terbatas")
+    : (isEn ? "Recognized metadata findings only" : "Hanya temuan metadata dikenal");
+  const wipedBadges = [isEn ? "NOT A SAFETY CERTIFICATE" : "BUKAN SERTIFIKAT KEAMANAN"];
 
   const now = new Date();
   const timestampUtc = `${now.toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -187,7 +171,7 @@ export async function renderPrivacyReceiptPng(
   ctx.fillStyle = "#9595A2";
   ctx.font = '700 13px ui-monospace, "SFMono-Regular", Menlo, monospace';
   ctx.fillText(
-    isEn ? "ZERO-TRACE RECEIPT // ZERO UPLOAD" : "BUKTI SANITASI SIRNA // 0 KB DIUNGGAH",
+    isEn ? "LOCAL INSPECTION REPORT" : "LAPORAN PEMERIKSAAN LOKAL",
     logoX + 64,
     logoY + 45,
   );
@@ -210,7 +194,7 @@ export async function renderPrivacyReceiptPng(
   ctx.fill();
   ctx.font = '700 13px ui-monospace, "SFMono-Regular", Menlo, monospace';
   ctx.fillText(
-    isUnofficial ? "UNOFFICIAL MIRROR" : isEn ? "AIRGAP · 0 TRACES" : "AIRGAP · 0 JEJAK",
+    isUnofficial ? "UNOFFICIAL MIRROR" : isEn ? "SELF-REPORTED" : "LAPORAN MANDIRI",
     pillX + 34,
     pillY + 23.5,
   );
@@ -225,7 +209,7 @@ export async function renderPrivacyReceiptPng(
   /* 6. Hero Metric Block */
   ctx.fillStyle = "#9595A2";
   ctx.font = '700 14px ui-monospace, "SFMono-Regular", Menlo, monospace';
-  ctx.fillText(isEn ? "PRIVACY SCORE" : "SKOR PRIVASI", cardX + 44, cardY + 158);
+  ctx.fillText(isEn ? "REMAINING FINDINGS" : "TEMUAN TERSISA", cardX + 44, cardY + 158);
 
   ctx.fillStyle = "#34D399";
   ctx.font = '800 84px ui-monospace, "SFMono-Regular", Menlo, monospace';
@@ -255,8 +239,8 @@ export async function renderPrivacyReceiptPng(
     ctx.font = '800 30px ui-monospace, "SFMono-Regular", Menlo, monospace';
     ctx.fillText(val, statX + 20, y + 70);
   };
-  drawStatTile(cardY + 142, isEn ? "TRACES WIPED" : "JEJAK DIHAPUS", data.removedLabel, "#F5F5F7");
-  drawStatTile(cardY + 248, isEn ? "OUTPUT / SAVED" : "UKURAN / HEMAT", data.sizeLabel, "#E5E7EB");
+  drawStatTile(cardY + 142, isEn ? "FINDINGS REDUCED" : "TEMUAN BERKURANG", data.removedLabel, "#F5F5F7");
+  drawStatTile(cardY + 248, isEn ? "OUTPUT SIZE" : "UKURAN HASIL", data.sizeLabel, "#E5E7EB");
 
   /* 8. Wiped Layer Pills Row */
   let bx = cardX + 44;
@@ -290,7 +274,7 @@ export async function renderPrivacyReceiptPng(
 
   ctx.fillStyle = "#9595A2";
   ctx.font = '700 12px ui-monospace, "SFMono-Regular", Menlo, monospace';
-  ctx.fillText("OUTPUT SHA-256", cardX + 44, cardY + cardH - 68);
+  ctx.fillText("OUTPUT SHA-256 PREFIX (64 BIT)", cardX + 44, cardY + cardH - 68);
   ctx.fillStyle = "#F5F5F7";
   ctx.font = '700 17px ui-monospace, "SFMono-Regular", Menlo, monospace';
   ctx.fillText(sha256, cardX + 44, cardY + cardH - 42);

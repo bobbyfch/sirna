@@ -520,11 +520,11 @@ test('Anonymous Privacy Receipt computes real SHA-256 fingerprint and formats ze
     originName: 'Seedream',
     lang: 'id',
   });
-  assert.equal(idReceipt.scoreText, '42 → 100');
-  assert.equal(idReceipt.removedLabel, '4 jejak');
-  assert.equal(idReceipt.originNote, 'Jejak Seedream dihapus');
-  assert.ok(idReceipt.wipedBadges.includes('C2PA · WIPED'));
-  assert.ok(idReceipt.wipedBadges.includes('EXIF / GPS · WIPED'));
+  assert.equal(idReceipt.scoreText, '—');
+  assert.equal(idReceipt.removedLabel, '4 berkurang');
+  assert.equal(idReceipt.originNote, 'Pemeriksaan terbatas');
+  assert.ok(idReceipt.wipedBadges.includes('BUKAN SERTIFIKAT KEAMANAN'));
+  assert.ok(!idReceipt.wipedBadges.some(x => x.includes('WIPED')));
 
   const enReceipt = buildReceiptData({
     scoreBefore: 55,
@@ -536,8 +536,8 @@ test('Anonymous Privacy Receipt computes real SHA-256 fingerprint and formats ze
     originName: 'OpenAI',
     lang: 'en',
   });
-  assert.equal(enReceipt.removedLabel, '1 trace');
-  assert.equal(enReceipt.originNote, 'OpenAI trace wiped');
+  assert.equal(enReceipt.removedLabel, '1 fewer');
+  assert.equal(enReceipt.originNote, 'Limited or unavailable inspection');
 });
 
 test('Offline URL safety inspector flags .APK scams, bank phishing lookalikes, shortlinks, and approves clean HTTPS', () => {

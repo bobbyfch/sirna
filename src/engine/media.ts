@@ -210,17 +210,7 @@ export function buildPrivacyShareText(params: {
   bytesSaved: number;
   isAi: boolean;
 }): string {
-  const parts: string[] = [];
-  if (params.removedCount > 0) {
-    parts.push(`${params.removedCount} jejak ${params.isAi ? "AI & metadata" : "metadata"} dibersihkan`);
-  } else {
-    parts.push("file sudah bersih & aman dibagikan");
-  }
-  if (params.scoreAfter > params.scoreBefore) {
-    parts.push(`Skor Privasi ${params.scoreBefore} → ${params.scoreAfter}`);
-  }
-  if (params.bytesSaved > 0) {
-    parts.push(`hemat ${formatBytes(params.bytesSaved)}`);
-  }
-  return `Baru saja cek & bersihkan file pakai Sirna (${parts.join(" · ")}). 100% lokal di browser, 0 KB diunggah. Coba cek filemu di https://sirna.limaraya.com/`;
+  const parts = [`${params.removedCount} temuan berkurang`];
+  if (params.bytesSaved > 0) parts.push(`hemat ${formatBytes(params.bytesSaved)}`);
+  return `Pemeriksaan lokal Sirna (${parts.join(" · ")}). Hasil bukan jaminan keamanan. https://sirna.limaraya.com/`;
 }
