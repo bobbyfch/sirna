@@ -12,7 +12,19 @@ try {
     await new Promise(r=>setTimeout(r,250));
   }
   for(const width of [320,360,390,600,768,1024,1280,1920]){
-    const page = await browser.newPage({viewport:{width,height:800},acceptDownloads:true});
+    const page = await browser.newPage({viewport:{width,height:800},acceptDownloads:true,serviceWorkers:'block'});
+    const unexpectedRequests = [];
+    await page.route('**/*', async route => {
+      const req = route.request();
+      const target = new URL(req.url());
+      if (target.protocol === 'http:' || target.protocol === 'https:') {
+        if (target.origin !== new URL(url).origin || !['GET','HEAD'].includes(req.method()) || req.postData()) {
+          unexpectedRequests.push(req.method() + ' ' + target.origin);
+          return route.abort();
+        }
+      }
+      return route.continue();
+    });
     page.on('pageerror',e=>errors.push(width+': '+e.message));
     await page.goto(url,{waitUntil:'networkidle'});
     const checkHeader = async (id) => {
@@ -59,6 +71,7 @@ try {
     await page.click('#headerSettingsBtn');
     await page.click('#editorHistoryBtn');
     if(await page.locator('#historySection').evaluate(el=>el.classList.contains('hidden')))throw Error('History inaccessible @'+width);
+    if (unexpectedRequests.length) throw Error('Unexpected network request @'+width+': '+unexpectedRequests.join(', '));
     await page.close();
     console.log('PASS '+width+'px');
   }

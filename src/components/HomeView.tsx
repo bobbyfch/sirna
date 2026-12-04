@@ -142,8 +142,8 @@ const HOME_MODES: Array<{
     icon: EyeOff,
     title: "Sensor wajah, area intim, NIK, atau QR secara presisi",
     titleEn: "Blur or redact faces, intimate areas, IDs, or QR precisely",
-    subtitle: "Default Blur + opsi Hitam Pekat anti-deblur, preset KTP/transfer/chat, zoom/pan kanvas & scan.",
-    subtitleEn: "Smooth Blur default + irreversible blackout option, ID/receipt presets, zoom/pan canvas & scan cleanup.",
+    subtitle: "Blok solid, preset KTP/transfer/chat, dan zoom/pan. Tinjau semua area yang disarankan.",
+    subtitleEn: "Solid masking, ID/receipt presets and zoom/pan. Review all suggested areas.",
     formats: "JPG · PNG · WebP · HEIC · SVG · Ekspor PDF Bersih",
     formatsEn: "JPG · PNG · WebP · HEIC · SVG · Clean PDF Export",
     cta: "Pilih Foto",
@@ -438,7 +438,7 @@ export function HomeView({
                     {t("Aktivitas resource browser", "Browser resource activity")}
                   </strong>
                   <span className="telemetry-mono rounded-full bg-[var(--clean-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--clean)]">
-                    {externalHostsCount === 0 ? "0 EXTERNAL HOSTS" : `${externalHostsCount} EXT`}
+                    {externalHostsCount === 0 ? "0 CROSS-ORIGIN ENTRIES" : `${externalHostsCount} EXT`}
                   </span>
                 </div>
                 <p className="mt-1.5 leading-relaxed text-[var(--muted)]">
@@ -1184,7 +1184,7 @@ export function HomeView({
                 <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
                   {t(
                     "Ganti API key, NIK, IP & istilah kustom jadi alias sebelum kirim ke AI, lalu restore balasan di RAM.",
-                    "Replace API keys, IPs, IDs & custom terms with safe aliases before prompting, then restore in RAM.",
+                    "Replace recognized API keys, IPs, IDs and custom terms with reversible aliases. Review before sending.",
                   )}
                 </p>
               </div>

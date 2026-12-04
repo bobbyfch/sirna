@@ -7,8 +7,8 @@
 <script>
 (function(){var d=true;try{var t=localStorage.getItem("sirna-theme");if(t==="light")d=false;else if(t==="dark")d=true;}catch(e){}if(d)document.documentElement.classList.add("dark");})();
 </script>
-<title>Sirna · Privasi Tanpa Jejak: Hapus Metadata, Sensor Blur, Vault AI &amp; PDF 100% Lokal</title>
-<meta name="description" content="Ruang privasi tanpa jejak 100% lokal di browser: hapus paksa EXIF/GPS/C2PA/MP4 moov, sensor Blur/Hitam e-KTP + watermark dengan zoom/pan, samarkan prompt LLM di RAM, bersihkan SVG/FLAC/Office, serta olah PDF tanpa upload 0 KB.">
+<title>Sirna · Alat privasi untuk file dan teks</title>
+<meta name="description" content="Periksa metadata, sensor data sensitif, dan samarkan pola teks sebelum berbagi. Pemrosesan dirancang berjalan di browser; tinjau hasil dan batas pemeriksaan.">
 <meta name="keywords" content="hapus metadata foto, hapus exif gps, hapus c2pa ai, sensor blur ktp lokal, sensor ktp hitam pekat, vault prompt llm lokal, anonimkan prompt chatgpt claude, hapus metadata video mp4 mov, bersihkan metadata flac svg office, gabung pdf tanpa upload, pisah halaman pdf, tanda tangan pdf lokal, ocr ambil teks dari gambar, kompres foto sscasn cpns 200kb, hapus pelacak link ig tiktok, remove ai metadata, strip exif gps locally, remove c2pa content credentials, blur redaction canvas browser, local llm prompt anonymizer, zero trace privacy airlock, webmcp local privacy tool">
 <meta name="author" content="Bobby Fajar Christian">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
@@ -26,17 +26,17 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://sirna.limaraya.com/">
 <meta property="og:site_name" content="Sirna">
-<meta property="og:title" content="Sirna · Zero-Trace Privacy Airlock: Strip Traces &amp; Blur Redact 100% Locally">
-<meta property="og:description" content="Hapus C2PA/GPS/MP4 moov, sensor Blur/Hitam e-KTP dengan zoom/pan, anonimkan prompt LLM di RAM, bersihkan SVG/FLAC/Office &amp; PDF tanpa upload 0 KB.">
+<meta property="og:title" content="Sirna · Privacy, made simple">
+<meta property="og:description" content="Periksa metadata, sensor data sensitif, dan samarkan pola teks sebelum berbagi. Pemrosesan dirancang berjalan di browser; tinjau hasil dan batas pemeriksaan.">
 <meta property="og:image" content="https://sirna.limaraya.com/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Sirna, 100% browser-local Zero-Trace privacy toolkit for metadata removal, blur redaction, LLM prompt vault, and PDF tools">
+<meta property="og:image:alt" content="Sirna privacy tools">
 <meta property="og:locale" content="id_ID">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Sirna · Privasi Tanpa Jejak: Hapus Jejak &amp; Sensor Blur 100% Lokal">
-<meta name="twitter:description" content="Ruang privasi tanpa jejak 100% lokal: hapus C2PA/GPS/MP4 moov, sensor Blur/Hitam e-KTP dengan zoom/pan, Vault prompt LLM di RAM, hingga PDF tanpa upload. 0 KB diunggah.">
+<meta name="twitter:title" content="Sirna · Privacy, made simple">
+<meta name="twitter:description" content="Periksa metadata, sensor data sensitif, dan samarkan pola teks sebelum berbagi. Pemrosesan dirancang berjalan di browser; tinjau hasil dan batas pemeriksaan.">
 <meta name="twitter:image" content="https://sirna.limaraya.com/assets/og-image.png">
 <link rel="manifest" href="/assets/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -52,38 +52,48 @@
       "@type": "WebSite",
       "@id": "https://sirna.limaraya.com/#website",
       "url": "https://sirna.limaraya.com/",
-      "name": "Sirna · Privasi Tanpa Jejak",
-      "inLanguage": ["id", "en"]
+      "name": "Sirna",
+      "inLanguage": [
+        "id",
+        "en"
+      ]
     },
     {
       "@type": "WebApplication",
       "@id": "https://sirna.limaraya.com/#app",
       "name": "Sirna",
-      "alternateName": ["Sirna Zero-Trace", "Sirna Privacy Airlock", "Sirna Lokal"],
+      "alternateName": [
+        "Sirna Privacy Tools"
+      ],
       "url": "https://sirna.limaraya.com/",
-      "sameAs": ["https://github.com/bobbyfch/sirna"],
+      "sameAs": [
+        "https://github.com/bobbyfch/sirna"
+      ],
       "applicationCategory": "UtilitiesApplication",
-      "applicationSubCategory": "Zero-Trace Privacy Airlock, Metadata Sanitizer, Blur Redaction & Local PDF Toolkit",
+      "applicationSubCategory": "Local privacy utilities",
       "softwareVersion": "2.6.0",
       "datePublished": "2026-01-15",
       "dateModified": "2026-12-04",
       "license": "https://www.gnu.org/licenses/agpl-3.0.en.html",
       "operatingSystem": "All",
       "browserRequirements": "Requires a modern web browser with HTML5 Canvas and WebAssembly",
-      "inLanguage": ["id", "en"],
+      "inLanguage": [
+        "id",
+        "en"
+      ],
       "isAccessibleForFree": true,
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "IDR" },
-      "description": "Ruang privasi tanpa jejak 100% lokal di browser (0 KB diunggah, default RAM-only + Hanguskan Sesi 1-klik + browser WebMCP read-only tools): hapus EXIF/GPS/C2PA/Motion Photo/LSB stego, scrub atom moov/tkhd/mdhd pada MP4/MOV, bersihkan SVG & FLAC lossless, sensor Blur default & Hitam Pekat anti-deblur dengan zoom/pan presisi tinggi, samarkan prompt LLM dengan Vault & Restore multi-turn di RAM, olah PDF/Office lokal, serta hapus pelacak link.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "IDR"
+      },
+      "description": "Periksa metadata, sensor data sensitif, dan samarkan pola teks sebelum berbagi. Pemrosesan dirancang berjalan di browser; tinjau hasil dan batas pemeriksaan.",
       "featureList": [
-        "Hapus EXIF, GPS, prompt AI, C2PA Content Credentials, chunk ancillary PNG, VP8X WebP, payload Motion Photo, sanitasi SVG termasuk iframe/CSS tracking URL, serta ±1 LSB noise anti-steganalisis (JPG, PNG, WebP, HEIC, SVG)",
-        "Scrubbing video MP4/MOV lokal tanpa re-encode: hapus udta/meta/uuid bersarang di dalam moov/trak/mdia, nolkan timestamp kamera mvhd/tkhd/mdhd, dan patch offset stco/co64 (termasuk box 64-bit)",
-        "Nama file acak hex (10-hex kriptografis tanpa nama asli/timestamp) + ZIP timestamp 1980-01-01 + Mode RAM-Only default dengan tombol Hanguskan Sesi 1-klik",
-        "Vault Prompt & Log LLM multi-turn di RAM: samarkan NIK, HP, email, secret API/JWT/Private Key, IPv4, dan kata kunci kustom jadi token unik tanpa bentrok alias sebelum ditempel ke AI, lalu pulihkan balasan AI ke teks asli",
-        "Sensor Blur default + Pixel, Emoji, dan Hitam Pekat (#050506) anti-rekonstruksi, kanvas Zoom/Pan (wheel, pinch, Spasi+drag), Auto-Crop, Auto-Straighten, Scan Dokumen tanpa watermark, dan Watermark Verifikasi",
-        "Detektor AI 2 Lapis Desember 2026 (GPT Image 2, Nano Banana 2.1, Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, fal.ai) dengan pengungkapan jujur tentang watermark piksel SynthID",
-        "Alat PDF lokal bebas EmbeddedFiles, JavaScript, OpenAction, PieceInfo & trailer ID: Gabung PDF, Pisah & Putar halaman, Watermark PDF, Tanda Tangan PDF, dan Ekspor Gambar ke PDF",
-        "Pembersih mendalam Office (DOCX, XLSX, PPTX termasuk EXIF gambar tertanam, people.xml, w:rsid, catatan presenter, tanggal ZIP 1980) dan Audio (MP3, WAV, M4A 64-bit, FLAC lossless + samarkan suara 4-tahap)",
-        "Cek Isi QR Code offline, Cek Link phishing/.APK, Pas Foto Merah/Biru lokal, OCR lokal dengan sensor PII, Smart Compress < 200 KB (SSCASN), Resi Privasi PNG (SHA-256 + segel Origin Resmi), dan dukungan alat WebMCP baca-saja"
+        "Pemeriksaan metadata terbatas dan pembersihan format yang didukung",
+        "Sensor solid dengan peninjauan manual, template dokumen Indonesia, OCR dan QR",
+        "Pengolahan PDF, Office dan audio lokal",
+        "Pseudonimisasi pola teks dan pemeriksaan heuristik tautan",
+        "Laporan pemeriksaan lokal; bukan sertifikat keamanan"
       ],
       "image": "https://sirna.limaraya.com/assets/og-image.png",
       "screenshot": "https://sirna.limaraya.com/assets/og-image.png",
@@ -91,91 +101,66 @@
         "@type": "Person",
         "name": "Bobby Fajar Christian",
         "url": "https://limaraya.com/",
-        "sameAs": ["https://github.com/bobbyfch"]
+        "sameAs": [
+          "https://github.com/bobbyfch"
+        ]
       }
     },
     {
       "@type": "SoftwareSourceCode",
       "name": "Sirna Source Code",
       "codeRepository": "https://github.com/bobbyfch/sirna",
-      "programmingLanguage": ["TypeScript", "React"],
+      "programmingLanguage": [
+        "TypeScript",
+        "React"
+      ],
       "license": "https://www.gnu.org/licenses/agpl-3.0.en.html",
-      "targetProduct": { "@id": "https://sirna.limaraya.com/#app" }
+      "targetProduct": {
+        "@id": "https://sirna.limaraya.com/#app"
+      }
     },
     {
       "@type": "FAQPage",
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "Apa maksud konsep Zero-Trace / Tanpa Jejak di Sirna?",
+          "name": "Apakah hasil dijamin aman?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Sirna membersihkan metadata, penanda device/kamera, riwayat revisi, nama file asli, dan PII secara menyeluruh di RAM browser tanpa menyimpan riwayat ke disk secara default, dilengkapi tombol Hanguskan Sesi 1-klik dan audit Airgap langsung."
+            "text": "Tidak. Pemeriksaan terbatas pada format dan penanda yang dikenali; tinjau hasil sebelum berbagi."
           }
         },
         {
           "@type": "Question",
-          "name": "Kenapa foto bisa terdeteksi sebagai AI dan apakah 100% bisa dihapus?",
+          "name": "Apakah Sirna berjalan offline?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Platform membaca metadata C2PA, EXIF, dan penanda standar AIGC (termasuk model Desember 2026 seperti GPT Image 2, Nano Banana 2.1, Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, dan fal.ai) yang bisa dihapus bersih oleh Sirna. Watermark piksel tersembunyi seperti SynthID tidak dapat dijamin hilang 100%."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Apakah aman untuk e-KTP, prompt rahasia ke AI/LLM, bukti transfer, dan PDF lamaran?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Aman. Semua proses berjalan 100% lokal di browser (0 KB diunggah), sensor e-KTP mendukung Blur default maupun blok Hitam Pekat (#050506) anti-rekonstruksi untuk angka sensitif dengan kanvas zoom/pan presisi, dan Vault AI & Link menyediakan Vault RAM-only multi-turn untuk menyamarkan prompt/log sebelum dikirim ke LLM cloud."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Bagaimana cara kerja Vault Prompt & Log LLM?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Tempel teks kode, log error, atau dokumen ke Vault AI & Link, tekan Anonimkan untuk LLM: Sirna mengganti NIK, email, nomor HP, API key, token JWT, IP, dan kata kunci kustom Anda menjadi placeholder konsisten bebas bentrok di RAM, lalu memulihkan balasan LLM kembali ke nilai asli."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Format file apa saja yang didukung Sirna?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Foto & Vektor (JPG, PNG, WebP, HEIC iPhone, SVG, AVIF, TIFF), Video (MP4, MOV, WebM), Dokumen (PDF, DOCX, XLSX, PPTX), dan Audio (MP3, WAV, M4A, FLAC), plus ekspor ke PDF bebas metadata dan Resi Privasi PNG (SHA-256)."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Di mana data sesi disimpan, apakah bisa offline, dan bagaimana mengecek keaslian situs Sirna?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Secara default Sirna berjalan di mode RAM-Only (0 byte di IndexedDB) dan semua hasil lenyap saat tab ditutup atau menekan Hanguskan Sesi. Aplikasi berjalan offline (PWA) setelah dimuat. Domain resmi Sirna hanyalah https://sirna.limaraya.com/; mirror tiruan akan memunculkan peringatan merah otomatis."
+            "text": "Pemrosesan dirancang lokal; aset aplikasi dan model perlu tersedia sebelum menggunakan fitur secara offline."
           }
         }
       ]
     },
     {
       "@type": "HowTo",
-      "name": "Cara masuk ke Sirna: bersihkan jejak file, sensor Blur e-KTP/PII, atau anonimkan prompt LLM secara lokal",
+      "name": "Periksa dan lindungi file sebelum berbagi",
       "step": [
         {
           "@type": "HowToStep",
           "position": 1,
-          "name": "Pilih ruang sanitasi atau taruh file",
-          "text": "Pilih Sirnakan, Sensor & Blur, Dokumen & Audio, atau Vault AI & Link di https://sirna.limaraya.com/, lalu seret file dari perangkatmu (atau nyalakan Airplane Mode untuk verifikasi Airgap)."
+          "name": "Pilih file",
+          "text": "Pilih file atau teks."
         },
         {
           "@type": "HowToStep",
           "position": 2,
-          "name": "Hilangkan metadata, sensor Blur/Hitam, atau samarkan PII di RAM",
-          "text": "Sirna otomatis menyingkirkan C2PA/EXIF/GPS/moov MP4/skrip PDF/media Office, menyensor area sensitif dengan Blur default atau Hitam Pekat dengan zoom/pan, serta mengganti rahasia prompt dengan token RAM-only tanpa 1 byte pun keluar perangkat."
+          "name": "Periksa dan lindungi",
+          "text": "Tinjau temuan; gunakan sensor solid untuk data sensitif."
         },
         {
           "@type": "HowToStep",
           "position": 3,
-          "name": "Unduh dengan nama acak hex dan hanguskan sesi",
-          "text": "Unduh file bersih bernama acak hex kriptografis, cetak Resi Privasi SHA-256, lalu tekan Hanguskan Sesi untuk menyapu seluruh memori sesi."
+          "name": "Tinjau hasil",
+          "text": "Buka hasil ekspor, periksa isinya dan bagikan jika sesuai kebutuhan."
         }
       ]
     }
@@ -185,29 +170,7 @@
 </head>
 <body class="bg-[var(--bg)] text-[var(--ink)] antialiased">
   <div id="root"></div>
-  <noscript>
-    <main style="max-width:720px;margin:40px auto;padding:0 20px;font-family:system-ui,-apple-system,sans-serif;line-height:1.6">
-      <h1>Sirna: Privasi Tanpa Jejak, Pembersih Metadata, Sensor Blur Lokal &amp; Vault LLM 100% Lokal</h1>
-      <p>Sirna (<strong>https://sirna.limaraya.com/</strong>) adalah ruang privasi tanpa jejak open source (GNU AGPL-3.0) serba-lokal di browser untuk melucuti semua jejak digital sebelum file dibagikan: hapus paksa EXIF, GPS, C2PA, AIGC, payload Motion Photo, atom moov video MP4/MOV, skrip/URL pelacak SVG, ID/skrip PDF, serta metadata Office &amp; FLAC; sensor wajah/e-KTP dengan <strong>Blur default</strong> atau <strong>Hitam Pekat (#050506)</strong> + watermark verifikasi &amp; zoom/pan; anonimkan prompt &amp; log untuk AI/LLM dengan Vault RAM-only multi-turn + Restore; dan hanguskan seluruh sesi dalam 1 klik. 0 KB file diunggah ke server.</p>
-      <h2>Kenapa Memilih Sirna Dibanding Situs Upload Cloud?</h2>
-      <table>
-        <thead><tr><th>Aspek</th><th>Sirna (100% Lokal di Browser)</th><th>Situs Upload Cloud</th></tr></thead>
-        <tbody>
-          <tr><td>Upload &amp; Memori</td><td>0 KB diunggah, default RAM-only, verifikasi Airgap offline</td><td>File diunggah ke server pihak ketiga</td></tr>
-          <tr><td>Forensik &amp; Anonimitas</td><td>Nama acak hex kriptografis, scrub moov MP4, timestamp ZIP 1980, sensor Blur / Hitam anti-rekonstruksi dengan zoom/pan</td><td>Sering menyisakan filename, tanggal ZIP, atau upload server</td></tr>
-          <tr><td>Privasi KTP &amp; Prompt LLM</td><td>Vault RAM-only menyamarkan NIK/API key/secret multi-turn sebelum ke ChatGPT/Claude</td><td>Berisiko terekam di server cloud atau training AI</td></tr>
-        </tbody>
-      </table>
-      <h2>Fitur Utama (Zero-Trace Privacy Airlock, Update Desember 2026)</h2>
-      <ul>
-        <li><strong>Sirnakan &amp; Mode Total Ekstrem:</strong> Hapus EXIF, GPS, prompt AI, C2PA, standar AIGC (GPT Image 2, Nano Banana 2.1, Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, fal.ai), Motion Photo, sanitasi SVG (termasuk iframe/CSS tracking URL), ±1 LSB anti-stego, scrub <code>moov/tkhd/mdhd</code> MP4/MOV, nama acak 10-hex, dan Resi Privasi PNG (SHA-256).</li>
-        <li><strong>Sensor Blur Cerdas, Zoom/Pan, Scan Dokumen &amp; Pas Foto:</strong> Blur default dengan slider intensitas, Pixel, Emoji, &amp; Hitam Pekat (#050506) anti-rekonstruksi untuk e-KTP/Kartu Bank/Resi/Bukti Transfer/Chat WA, Zoom/Pan kanvas, Watermark Verifikasi, Scan Dokumen 0 watermark, Hapus Background PNG &amp; Pas Foto Merah/Biru, serta OCR lokal berpresisi kata.</li>
-        <li><strong>PDF, Office &amp; Audio Mendalam:</strong> Lucuti <code>EmbeddedFiles</code>, <code>JavaScript</code>, <code>OpenAction</code>, <code>PieceInfo</code>, dan trailer <code>Document ID</code> PDF; gabung/pisah/putar/watermark/tanda tangan PDF; scrub EXIF media dalam DOCX/XLSX/PPTX + <code>people.xml</code> + catatan presenter + tanggal ZIP 1980; serta bersihkan MP3/WAV/M4A/FLAC &amp; samarkan suara.</li>
-        <li><strong>Vault Prompt LLM, Cek Link &amp; WebMCP Lokal:</strong> Anonimkan NIK, API key, Private Key, JWT, IPv4, dan kata kunci kustom multi-turn di RAM lalu pulihkan balasan AI; hapus Unicode tak terlihat; cek isi QR &amp; link phishing offline; buang pelacak UTM/igsh/fbclid; dan dukungan WebMCP baca-saja di browser kompatibel.</li>
-      </ul>
-      <p>Situs resmi: <a href="https://sirna.limaraya.com/">https://sirna.limaraya.com/</a> | Kode sumber (GNU AGPL-3.0): <a href="https://github.com/bobbyfch/sirna">github.com/bobbyfch/sirna</a> | Referensi AI Agent: <a href="/llms.txt">llms.txt</a> | <a href="/llms-full.txt">llms-full.txt</a> | <a href="/.well-known/agent-card.json">agent-card.json</a></p>
-    </main>
-  </noscript>
+  <noscript><main style="max-width:720px;margin:40px auto;padding:0 20px;font-family:system-ui"><h1>Sirna · Privasi, lebih sederhana</h1><p>Periksa metadata, sensor data sensitif, dan samarkan pola teks sebelum berbagi. Pemrosesan dirancang berjalan di browser; tinjau hasil dan batas pemeriksaan.</p><p>Aktifkan JavaScript untuk menggunakan alat lokal.</p><a href="https://github.com/bobbyfch/sirna">Kode sumber</a></main></noscript>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

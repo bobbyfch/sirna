@@ -1,8 +1,8 @@
 {
   "schemaVersion": "1.0",
   "name": "Sirna",
-  "alternateName": "Sirna Zero-Trace Privacy Airlock",
-  "description": "Open-source 100% browser-local privacy airlock that strips EXIF/GPS/C2PA/AI metadata, blurs or blacks out faces/IDs/QR codes with zoom/pan precision, scrubs MP4/PDF/Office/Audio traces, masks LLM prompt secrets in RAM, and cleans tracking URLs with 0 KB uploaded.",
+  "alternateName": "Sirna Privacy Tools",
+  "description": "Inspect metadata, redact sensitive data and mask recognized text patterns before sharing. Processing is designed to run locally; review results and inspection limits.",
   "url": "https://sirna.limaraya.com/",
   "version": "2.6.0",
   "updatedAt": "2026-12-04",
@@ -13,14 +13,20 @@
     "name": "Bobby Fajar Christian",
     "url": "https://limaraya.com/"
   },
-  "languages": ["id", "en"],
+  "languages": [
+    "id",
+    "en"
+  ],
   "privacy": {
     "localOnly": true,
-    "bytesUploaded": 0,
+    "processing": "Designed for on-device processing; app/model asset requests may occur",
+    "networkAudit": "Not independently verified",
     "ramOnlyDefault": true,
     "telemetry": false,
     "requiresAccount": false,
-    "offlinePwa": true
+    "offlinePwa": true,
+    "offlineCondition": "Required assets must be cached",
+    "guaranteesAnonymity": false
   },
   "documentation": {
     "summary": "https://sirna.limaraya.com/llms.txt",
@@ -48,7 +54,7 @@
     {
       "name": "sirna_get_capabilities",
       "readOnly": true,
-      "description": "Inspect official Sirna origin, privacy guarantees, and supported formats."
+      "description": "Return documented capabilities and limitations, not a network audit."
     },
     {
       "name": "sirna_clean_text",
@@ -65,5 +71,11 @@
       "readOnly": true,
       "description": "Irreversibly mask PII and developer secrets locally."
     }
+  ],
+  "limitations": [
+    "Bounded format-specific inspection; no guarantee of anonymity or safety",
+    "C2PA signatures and signal watermarks are not validated",
+    "Text aliasing is reversible and may miss information",
+    "Clear session is not physical memory erasure"
   ]
 }

@@ -28,7 +28,7 @@ export function createWebMcpTools(): WebMcpToolDef[] {
     {
       name: "sirna_get_capabilities",
       description:
-        "Return Sirna's official origin, zero-upload local privacy guarantees, and supported media/document/text capabilities.",
+        "Return Sirna's official origin, documented local-processing behavior and limitations, and supported media/document/text capabilities.",
       inputSchema: {
         type: "object",
         properties: {},
@@ -37,13 +37,15 @@ export function createWebMcpTools(): WebMcpToolDef[] {
       annotations: { readOnlyHint: true },
       execute: async () => ({
         name: "Sirna",
-        edition: "Zero-Trace Privacy Airlock (Dec 2026)",
+        edition: "Quiet Privacy (Dec 2026)",
         officialUrl: "https://sirna.limaraya.com/",
         repository: "https://github.com/bobbyfch/sirna",
         license: "GNU AGPL-3.0 (brand & trademarks reserved under TRADEMARKS.md)",
-        privacyGuarantee: {
+        privacyGuarantee: { // Legacy field name; describes design, not verified guarantees.
           localOnly: true,
-          bytesUploaded: 0,
+          bytesUploaded: null,
+          networkAudit: "not independently verified",
+          limitations: "Not a safety or anonymity guarantee; required assets may use network",
           ramOnlyDefault: true,
           telemetry: false,
         },
@@ -52,7 +54,7 @@ export function createWebMcpTools(): WebMcpToolDef[] {
           video: ["MP4 (moov/tkhd/mdhd scrub + stco/co64 patch)", "MOV", "WebM"],
           documents: ["PDF (strip scripts/EmbeddedFiles/ID, merge, split, rotate, watermark, e-sign)", "DOCX", "XLSX", "PPTX"],
           audio: ["MP3", "WAV", "M4A", "FLAC (lossless metadata strip + 4-stage voice disguise)"],
-          redaction: ["Blur default", "Pixel", "Irreversible Solid Black #050506", "Emoji", "Zoom/Pan canvas", "Auto face/QR/NIK OCR"],
+          redaction: ["Solid Black #050506 default; review output", "Visual blur/pixel masking", "Emoji", "Zoom/Pan canvas", "Auto face/QR/NIK OCR"],
           text: ["LLM Prompt Vault (RAM-only)", "Unicode AI watermark stripper", "URL tracker cleaner", "Offline phishing URL checker"],
         },
       }),
@@ -60,7 +62,7 @@ export function createWebMcpTools(): WebMcpToolDef[] {
     {
       name: "sirna_clean_text",
       description:
-        "Locally strip hidden Unicode AI watermarks (zero-width, bidi, Unicode tags) and tracking query parameters (utm_*, igsh, fbclid, si) from pasted text.",
+        "Locally normalize recognized invisible Unicode characters (zero-width, bidi, Unicode tags) and tracking query parameters (utm_*, igsh, fbclid, si) from pasted text.",
       inputSchema: {
         type: "object",
         properties: {

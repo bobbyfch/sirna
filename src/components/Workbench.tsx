@@ -49,7 +49,6 @@ import {
 import type { ExportOptions, MediaItem, ToolId, VersionLabel } from "../types";
 import { optionSignature } from "../types";
 import {
-  buildPrivacyShareText,
   canShareFilesNatively,
   downloadBlob,
   formatBytes,
@@ -437,8 +436,6 @@ export function Workbench({
   const comparable = !!beforeInsp && !!curInsp && !beforeInsp.limited && !curInsp.limited;
   const removedCount = !isOriginal && comparable ? Math.max(0, beforeTraces - afterTraces) : 0;
   const bytesSaved = !isOriginal && curVersion ? Math.max(0, selected.file.size - curVersion.blob.size) : 0;
-  const scoreBefore = beforeInsp?.privacyScore ?? 100;
-  const scoreAfter = curInsp?.privacyScore ?? scoreBefore;
   const promptText = beforeInsp?.promptHint || origScan?.interesting[0] || "";
   const c2paInfo = beforeInsp?.c2paSummary ?? curInsp?.c2paSummary ?? null;
   const originSummary = detectOriginSummary(
@@ -1421,6 +1418,7 @@ export function Workbench({
               <div><span className="block text-xs text-[var(--muted)]">{t("Temuan tersisa", "Remaining findings")}</span><strong>{curInsp ? afterTraces : "—"}{curInsp?.limited ? "+" : ""}</strong></div>
               <div><span className="block text-xs text-[var(--muted)]">{t("Ukuran", "File size")}</span><strong>{formatBytes(curVersion?.blob.size ?? selected.file.size)}</strong></div>
             </div>
+            {curInsp && curInsp.credentials !== "not-seen" && <p className="text-xs text-[var(--muted)]">{t("Penanda C2PA ditemukan; tanda tangan tidak divalidasi.", "C2PA marker found; signature not validated.")}</p>}
             {inspectionLimited && <p className="text-[var(--warn)] text-xs">{t("Pemeriksaan tidak lengkap atau gagal; jangan anggap hasil bebas risiko.", "Inspection incomplete or unavailable; do not assume the output is risk-free.")}</p>}
             {curInsp && curInsp.traces.filter(x => x.kind !== "filename").length > 0 && (
               <ul className="text-xs text-[var(--muted)] space-y-1">

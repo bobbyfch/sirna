@@ -1267,3 +1267,14 @@ test('createWebMcpTools exposes 4 read-only local privacy tools and executes acc
   assert.equal(masked.totalMasked, 2);
   assert.doesNotMatch(String(masked.maskedText), /3171051203900001|user@sirna\.id/);
 });
+
+test('Incomplete inspections cannot be treated as clean', () => {
+  assert.equal(computeAiVerdict({hasAI:false,found:[],types:[]}, null), 'metadata-only');
+  assert.equal(computeAiVerdict({hasAI:false,found:[],types:[]}, {limited:true}), 'metadata-only');
+});
+test('Receipt reports bounded findings instead of safety scores', () => {
+  const report = buildReceiptData({ scoreBefore: 0, scoreAfter: 100, remainingCount: 2, limited: true, removedCount: 1, bytesSaved: 0, outputSize: 123, removedLabels: [], lang: 'en' });
+  assert.equal(report.scoreText, '2+');
+  assert.equal(report.originNote, 'Limited or unavailable inspection');
+  assert.ok(report.wipedBadges.includes('NOT A SAFETY CERTIFICATE'));
+});

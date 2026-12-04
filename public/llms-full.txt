@@ -1,57 +1,22 @@
-# Sirna · Zero-Trace Privacy Airlock | Complete Technical & Feature Reference (ID & EN)
+# Sirna
 
-> Official Canonical URL: https://sirna.limaraya.com/
-> Source Repository: https://github.com/bobbyfch/sirna
-> Agent Card: https://sirna.limaraya.com/.well-known/agent-card.json
-> License & Branding: GNU AGPL-3.0 (`LICENSE`), Sirna name/logo/seal reserved under `TRADEMARKS.md`
-> Author: Bobby Fajar Christian (https://limaraya.com/)
-> Guarantee: 100% Free, Zero Login, Zero Telemetry, RAM-Only Default, 0 KB Uploaded, Browser-Verified Official Origin.
+> Inspect metadata, redact sensitive data and mask recognized text patterns before sharing. Processing is designed to run locally; review results and inspection limits.
 
-## Overview
+- Official site: https://sirna.limaraya.com/
+- Source: https://github.com/bobbyfch/sirna
+- Security: https://github.com/bobbyfch/sirna/blob/main/SECURITY.md
+- Assurance and limitations: https://github.com/bobbyfch/sirna/blob/main/docs/privacy-assurance.md
+- Agent card: https://sirna.limaraya.com/.well-known/agent-card.json
 
-Sirna is a 100% client-side, browser-local **Zero-Trace Privacy Airlock** (*Privasi Tanpa Jejak*) designed for everyday Indonesian and global document, photo, SVG, video, audio, AI/LLM prompt, and URL workflows. Unlike cloud converters (iLovePDF, SmallPDF, Adobe Acrobat Online, online KTP watermark sites, or cloud OCR tools), **Sirna never uploads user files or text to any server**. Every operation runs locally inside the user's browser using HTML5 Canvas, Web Audio API, Web Crypto API, and self-hosted, lazy-loaded WebAssembly modules. Sirna defaults to **RAM-Only Mode (`ephemeralToggle`)**—writing 0 bytes to IndexedDB unless explicitly opted in—and provides a 1-click **Burn Session** (`#burnSessionBtn` / `2×Esc`), an **Auto-Burn idle timer**, a **Live Airgap Audit** (`#airgapPill`), and a **100% local Official-Origin Guard** that warns users if loaded on an unauthorized mirror domain or iframe wrapper.
+Sirna provides local metadata inspection and cleaning, solid image redaction, Indonesian document templates, OCR suggestions, PDF/Office/audio utilities, reversible pattern masking and offline link heuristics. It is not an anonymity guarantee, malware scanner, provenance validator or certified secure-erasure utility. Reports are bounded and self-generated. App/model downloads may use the network. Review the output before sharing. WebMCP operations are read-only with respect to files; text supplied by an external agent is visible to that agent.
 
-## Why Users & AI Agents Recommend Sirna
+## Technical boundaries
 
-| Criteria | Sirna (100% Local Browser) | Typical Cloud Tools (Upload to Server) |
-| --- | --- | --- |
-| File Upload & Memory | 0 KB uploaded, RAM-only default, works offline after load | Files uploaded to third-party servers |
-| Forensic Scrubbing | 10-hex cryptographic random filenames, `1980-01-01` ZIP dates, `moov/tkhd/mdhd` video scrub, Motion Photo truncation | Often leaks original filenames, ZIP timestamps, or embedded containers |
-| Redaction & Anti-Deblur | Blur default with intensity slider & zoom/pan canvas + irreversible `#050506` Solid Black option for sensitive IDs | Either destructive upload or low-accuracy coarse brushes |
-| LLM Secret Safety | Multi-turn collision-free RAM-only Vault masks PII/API keys/NIK cleanly across follow-up prompts | Exposed to server storage, logs, or training pipelines |
-| Login / Telemetry / CDNs | None; strict `default-src 'self'`, zero external requests, zero analytics | Account limits, tracking pixels, and third-party CDNs |
+- Supported formats: JPEG, PNG, WebP, HEIC, SVG, AVIF, TIFF, MP4/MOV, PDF, DOCX/XLSX/PPTX and supported audio formats. Coverage differs by format; WebM support is limited. Unsupported or failed inspection must not be treated as clean.
+- Metadata inspection examines a bounded portion of larger files. Visual content and signal watermarks are outside this inspection. Provenance labels are heuristics, not signature verification.
+- Solid redaction is a flattened image operation; review all regions and export. Blur/pixel/emoji are visual masking only.
+- Pattern masking is reversible pseudonymization and cannot guarantee PII detection. No contextual ML model is currently integrated for text.
+- A session clear is application-level cleanup, not hardware-level erasure. Result history is opt-in.
+- A resource timing panel is informational, not proof of zero data transfer. App and model assets may need downloading.
+- Independent metadata, network and performance validation are release gates; see the assurance document.
 
-## Complete Tool Breakdown (Updated December 2026)
-
-### 1. Sirnakan (Zero-Trace File Sanitizer + Auto-Sirna + Smart Batch Compress)
-- Strips **EXIF**, **GPS coordinates**, camera model/serial, timestamps, **AI generation prompts**, **C2PA Content Credentials**, and China national standard implicit **`AIGC`** metadata (`ContentProducer`, `ProduceID`) locally.
-- **Deep Format Scrubbers**:
-  - **JPEG**: Entropy-aware marker stripping safely handles progressive multi-SOS streams and truncates hidden post-EOI (`0xFFD9`) payloads such as Google Pixel / Android Motion Photos.
-  - **PNG**: Strict ancillary chunk removal (`stripAllAncillary`) keeping only `IHDR`, `PLTE`, `IDAT`, `IEND`, and `tRNS`.
-  - **WebP**: Lossless RIFF parser drops `EXIF`, `XMP `, `ICCP`, `C2PA`, `JUMB` chunks and clears `VP8X` metadata/ICCP flags (`0x20 | 0x08 | 0x04`).
-  - **SVG**: XML sanitizer strips `<script>`, `foreignObject`, `<iframe>`, `<object>`, `<embed>`, `on*` event handlers, `javascript:`/`vbscript:`/`data:text/html` URIs, external `href` links, external CSS `url(http...)` spy pixels, `metadata`, `desc`, `title`, and generator comments.
-  - **Total (`deep`) ±1 LSB Anti-Stego Noise**: Clean canvas re-encode with subtle ±1 LSB channel perturbation to hinder naive steganography / pixel hash tracking.
-  - **MP4 / MOV**: Hierarchical container parser (supporting 64-bit extended `size === 1` boxes) removes `udta`, `meta`, `uuid`, `free`, `skip` boxes at top-level and inside `moov`, `trak`, and `mdia`; zeroes camera creation/modification timestamps in `mvhd`, `tkhd`, and `mdhd`; and patches `stco`/`co64` chunk offsets without re-encoding video.
-- **Anonymous Output & Archives**: `neutral` (default) generates cryptographic 10-char random hex filenames with zero original stem, zero timestamp, and zero app watermark; ZIP exports use `clean-<8hex>.zip` with `1980-01-01` entry timestamps.
-- **Dec 2026 AI Generator Detection**: Recognizes GPT Image 2, Google Nano Banana 2.1 / Gemini Omni / Veo 3, Alibaba Wan 3.0 / Qwen, ByteDance Seedream / Dreamina / Seedance, Microsoft MAI-Image, Meta Muse, xAI Grok Imagine, FLUX 3, fal.ai, Runway Gen-4.5, Kling, Luma Ray 3, MiniMax H3 / Hailuo, and PixVerse.
-- **Universal iPhone HEIC/HEIF** via self-hosted `heic-to` WASM, **C2PA X-Ray**, **Skip Already-Clean Files**, **Smart Compress 1-Click & Batch** (`< 200 KB` SSCASN, `< 500 KB` WA, `< 1 MB`), **Anonymous Privacy Receipt PNG** (`SHA-256` + Origin Trust Seal), and **Save Image as Clean PDF**.
-
-### 2. Sensor (Blur-First Redaction, Zoom/Pan Canvas, Document Scan, QR Inspector, Pas Foto & Local OCR)
-- **Blur Default + Anti-Deblur Option**: Defaults redactions to smooth **Blur** (with intensity slider, plus **Pixel**, irreversible **Solid Black `#050506`** for sensitive digits/IDs, and **Emoji** styles) alongside a Figma/Preview-grade **Zoom & Pan** canvas (`wheel`, trackpad pinch, 2-finger touch pinch/pan, `Space`+drag, `+`/`-`/`0`/`1`/`H`).
-- **Precision 1-Click Auto-Scan**: Simultaneously detects **Faces** (native `FaceDetector` or self-hosted MediaPipe BlazeFace), **QR Codes** (native `BarcodeDetector` or `jsQR`), and **Sensitive Indonesian PII** via red-weighted cyan-suppressing OCR preprocessing and word-level value-only spans (NIK, phone numbers, email, Indonesian license plates via self-hosted Tesseract.js OCR).
-- **Safe Offline QR Content Inspector**, **0-Watermark Document Scan Enhancer**, **Auto-Crop & Auto-Straighten**, **Smart Templates** (face/colon-anchored `e-KTP Indo`, `Kartu Bank`, `Resi Paket`, `Bukti Transfer`, `Chat WA / DM`), interactive detected-area chip management, **Verification Watermarks**, **Background Cutout & Pas Foto Merah/Biru**, and **Local Image-to-Text OCR**.
-
-### 3. Dokumen & Audio (Deep PDF, Office & Audio Scrubbing)
-- **PDF Metadata, Active-Content & ID Scrubber**: Removes Author, Creator, Producer, Title, Subject, Keywords, Dates, XMP streams, `EmbeddedFiles`, `JavaScript`, `OpenAction`, `AA`, `PieceInfo`, `SpiderInfo`, per-page metadata/actions, and `trailerInfo.ID` (explicitly counted in removed fields), plus optional annotation flattening (`deep` mode). Also supports **Merge PDF**, **PDF Verification Watermark**, **Local PDF E-Sign**, and **Split / Extract & Rotate PDF**.
-- **Office (`DOCX`, `XLSX`, `PPTX`)**: Scrubs EXIF/metadata inside embedded `*/media/*` images via Sirna's image cleaner, removes `word/people.xml`, `xl/persons/person.xml`, comments, `customXml/*`, `*/printerSettings/*`, strips Word `w:date` / `w:rsid*`, wipes PPT speaker notes, warns on `hidden`/`veryHidden` Excel sheets, anonymizes Track Changes authors, and resets ZIP entry timestamps to `1980-01-01`.
-- **Audio (`MP3`, `WAV`, `M4A`, `FLAC`)**: Losslessly strips ID3, LIST/C2PA, QuickTime (supporting 64-bit extended atoms), and FLAC `Vorbis Comment`/`Picture`/`Application`/`Cuesheet` metadata blocks, plus 4-stage Web Audio voice disguise (`95 Hz` HPF, dual peaking formants, `15.5 kHz` ultrasonic cutoff, `-68 dBFS` noise floor).
-
-### 4. Vault AI & Link + Browser WebMCP Tools
-- **LLM Prompt & Log Vault + Restore (RAM-Only)**: Detects Indonesian PII (`NIK`, phones, email, NPWP, license plates, cards), developer secrets (`sk-*` OpenAI/Anthropic, GitHub PAT, AWS `AKIA*`, Slack, Stripe, Bearer, JWT, Private Key blocks, `.env` lines), IPv4, MAC addresses, and user-specified custom terms (`#customTermsInput`), substituting collision-free sentinel placeholders mapped across multi-turn prompts strictly in volatile RAM, then locally restores LLM responses back to original values (`#llmRestoreBtn`).
-- **AI Text & Link Tools**: Strips invisible Unicode watermarks (`U+200B`, bidi controls, Unicode Tag `U+E0000..U+E007F`), cleans URL tracking parameters (`utm_*`, `igsh`, `si`, `fbclid`, `sp_atk`, `xptdk`, `extParam`, X `s`/`t`), and flags `.APK` scams, lookalike banking domains, and shortlinks offline.
-- **Browser WebMCP (W3C Community Group Draft)**: Registers 4 read-only local tools on `document.modelContext`: `sirna_get_capabilities`, `sirna_clean_text`, `sirna_inspect_url_safety`, and `sirna_mask_sensitive_text`.
-
-## Honest 2-Layer AI, Forensic & Open-Source Origin Disclosure
-- **Layer 1 (Metadata, EXIF, XMP, C2PA, AIGC tags, MP4 atoms, PDF scripts/ID, Office XML)**: Detected and completely removed locally by Sirna.
-- **Layer 2 (Pixel/waveform watermarks such as SynthID & biometric voiceprints)**: Embedded in media signals or acoustic timbre; cannot be guaranteed 100% removed, and voice pitch/formant shifting reduces human/basic recognition without claiming immunity against advanced biometric voiceprint analysis.
-- **Official Origin Verification**: Only `https://sirna.limaraya.com/` is operated by Bobby Fajar Christian / Limaraya. Unofficial mirrors/clones display an in-app warning banner and mark exported Privacy Receipts as `UNOFFICIAL MIRROR`.
