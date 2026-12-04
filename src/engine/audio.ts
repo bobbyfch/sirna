@@ -211,24 +211,32 @@ function shiftMoovChunkOffsets(box: Uint8Array, delta: number): void {
   function walk(start: number, end: number) {
     let p = start;
     while (p + 8 <= end) {
-      const size = u32be(box, p);
-      if (size < 8 || p + size > end) break;
+      let size = u32be(box, p);
+      let hdrLen = 8;
+      if (size === 1 && p + 16 <= end) {
+        const dv64 = new DataView(box.buffer, box.byteOffset + p, 16);
+        size = Number(dv64.getBigUint64(8));
+        hdrLen = 16;
+      } else if (size === 0) {
+        size = end - p;
+      }
+      if (size < hdrLen || p + size > end) break;
       const type = ascii(box, p + 4, 4);
       if (CONTAINERS.has(type)) {
-        walk(p + 8, p + size);
-      } else if (type === "stco" && size >= 16) {
-        const count = u32be(box, p + 12);
+        walk(p + hdrLen, p + size);
+      } else if (type === "stco" && size >= hdrLen + 8) {
+        const count = u32be(box, p + hdrLen + 4);
         for (let i = 0; i < count; i++) {
-          const entryOff = p + 16 + i * 4;
+          const entryOff = p + hdrLen + 8 + i * 4;
           if (entryOff + 4 > p + size) break;
           const oldVal = u32be(box, entryOff);
           writeU32be(box, entryOff, Math.max(0, oldVal + delta));
         }
-      } else if (type === "co64" && size >= 16) {
+      } else if (type === "co64" && size >= hdrLen + 8) {
         const dv = new DataView(box.buffer, box.byteOffset, box.byteLength);
-        const count = u32be(box, p + 12);
+        const count = u32be(box, p + hdrLen + 4);
         for (let i = 0; i < count; i++) {
-          const entryOff = p + 16 + i * 8;
+          const entryOff = p + hdrLen + 8 + i * 8;
           if (entryOff + 8 > p + size) break;
           const oldVal = Number(dv.getBigUint64(entryOff));
           dv.setBigUint64(entryOff, BigInt(Math.max(0, oldVal + delta)));
@@ -241,12 +249,20 @@ function shiftMoovChunkOffsets(box: Uint8Array, delta: number): void {
 }
 
 /** Rebuild moov atom without udta/meta/uuid children and return byte size reduction. */
-function stripMoovChildren(moov: Uint8Array, removed: string[]): Uint8Array {
+function stripMoovChildren(moov: Uint8Array, hdrLen: number, removed: string[]): Uint8Array {
   const kept: Uint8Array[] = [];
-  let p = 8;
+  let p = hdrLen;
   while (p + 8 <= moov.length) {
-    const size = u32be(moov, p);
-    if (size < 8 || p + size > moov.length) {
+    let size = u32be(moov, p);
+    let childHdr = 8;
+    if (size === 1 && p + 16 <= moov.length) {
+      const dv64 = new DataView(moov.buffer, moov.byteOffset + p, 16);
+      size = Number(dv64.getBigUint64(8));
+      childHdr = 16;
+    } else if (size === 0) {
+      size = moov.length - p;
+    }
+    if (size < childHdr || p + size > moov.length) {
       return moov.slice();
     }
     const type = ascii(moov, p + 4, 4);
@@ -275,6 +291,7 @@ export function stripM4aMeta(bytes: Uint8Array): { out: Uint8Array; removed: str
   if (bytes.length < 12 || ascii(bytes, 4, 4) !== "ftyp") {
     throw new Error("File M4A tidak valid atau rusak.");
   }
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const atoms: Array<{ type: string; origOffset: number; data: Uint8Array }> = [];
   const removed: string[] = [];
   let pos = 0;
@@ -282,14 +299,20 @@ export function stripM4aMeta(bytes: Uint8Array): { out: Uint8Array; removed: str
   while (pos + 8 <= bytes.length) {
     let size = u32be(bytes, pos);
     const type = ascii(bytes, pos + 4, 4);
-    if (size === 0) size = bytes.length - pos;
-    if (size < 8 || pos + size > bytes.length) {
+    let hdrLen = 8;
+    if (size === 1 && pos + 16 <= bytes.length) {
+      size = Number(dv.getBigUint64(pos + 8));
+      hdrLen = 16;
+    } else if (size === 0) {
+      size = bytes.length - pos;
+    }
+    if (size < hdrLen || pos + size > bytes.length) {
       throw new Error("Struktur atom M4A tidak valid.");
     }
     if (type === "uuid" || type === "meta" || type === "udta") {
       removed.push(type === "uuid" ? "C2PA/UUID" : `Atom ${type}`);
     } else if (type === "moov") {
-      atoms.push({ type, origOffset: pos, data: stripMoovChildren(bytes.subarray(pos, pos + size), removed) });
+      atoms.push({ type, origOffset: pos, data: stripMoovChildren(bytes.subarray(pos, pos + size), hdrLen, removed) });
     } else {
       atoms.push({ type, origOffset: pos, data: bytes.subarray(pos, pos + size) });
     }

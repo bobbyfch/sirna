@@ -38,6 +38,7 @@ import {
 import type { HistoryEntry } from "../history";
 import type { CleanProfile } from "../engine/cleaner";
 import { formatBytes } from "../engine/media";
+import type { OriginTrustReport } from "../engine/originGuard";
 import type { LocalPrivacyStats } from "../engine/stats";
 import {
   anonymizeTextForLlm,
@@ -53,6 +54,7 @@ import type { HomeMode } from "../types";
 
 interface HomeViewProps {
   dark: boolean;
+  originTrust: OriginTrustReport;
   homeMode: HomeMode;
   onChangeHomeMode: (mode: HomeMode) => void;
   onToggleTheme: () => void;
@@ -236,6 +238,7 @@ function fmtBurnClock(sec: number): string {
 
 export function HomeView({
   dark,
+  originTrust,
   homeMode,
   onChangeHomeMode,
   onToggleTheme,
@@ -376,16 +379,10 @@ export function HomeView({
     if (!rawText) return;
     const inv = cleanInvisibleText(rawText);
     const url = stripTrackingUrls(inv.cleaned);
-    const res = anonymizeTextForLlm(url.cleaned, customTerms);
+    const res = anonymizeTextForLlm(url.cleaned, customTerms, llmVault);
     setRawText(res.anonymized);
     if (res.vault.length > 0) {
-      setLlmVault(prev => {
-        const merged = [...prev];
-        for (const v of res.vault) {
-          if (!merged.some(m => m.token === v.token && m.original === v.original)) merged.push(v);
-        }
-        return merged;
-      });
+      setLlmVault(res.vault);
     }
     try {
       await navigator.clipboard.writeText(res.anonymized);
@@ -568,6 +565,26 @@ export function HomeView({
                     `Strict CSP (default-src 'self') enforced. PerformanceResourceTiming recorded ${externalHostsCount} external requests. Turn off Wi-Fi or enable Airplane Mode — all tools keep running 100% locally.`,
                   )}
                 </p>
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-2 text-[11px]">
+                  <span className="font-semibold text-[var(--muted)]">
+                    {t("Verifikasi Origin:", "Origin Verification:")}
+                  </span>
+                  <span
+                    className={`telemetry-mono inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      originTrust.status === "official"
+                        ? "bg-[var(--clean-soft)] text-[var(--clean)]"
+                        : originTrust.status === "local-dev"
+                          ? "border border-[var(--line)] bg-[var(--subtle)] text-[var(--ink)]"
+                          : "bg-[var(--danger-soft)] text-[var(--danger)]"
+                    }`}
+                  >
+                    {originTrust.status === "official"
+                      ? t("Origin Resmi · sirna.limaraya.com", "Official · sirna.limaraya.com")
+                      : originTrust.status === "local-dev"
+                        ? t(`Build Lokal · ${originTrust.host}`, `Local Build · ${originTrust.host}`)
+                        : t(`Mirror Tidak Resmi (${originTrust.host})`, `Unofficial Mirror (${originTrust.host})`)}
+                  </span>
+                </div>
               </div>
             )}
           </div>

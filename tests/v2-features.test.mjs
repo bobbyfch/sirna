@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PDFDocument, PDFName } from 'pdf-lib';
+import { PDFDocument, PDFHexString, PDFName } from 'pdf-lib';
 import JSZip from 'jszip';
 import { encodePng, chunk } from './fixtures/png-io.mjs';
 
@@ -33,6 +33,8 @@ const compile = spawnSync(
     'src/engine/media.ts',
     'src/engine/receipt.ts',
     'src/engine/nudenet.ts',
+    'src/engine/originGuard.ts',
+    'src/engine/webmcp.ts',
     '--ignoreConfig',
     '--module', 'esnext',
     '--moduleResolution', 'bundler',
@@ -52,6 +54,7 @@ function fixImports(relPath) {
     .replaceAll('from "./heic"', 'from "./heic.js"')
     .replaceAll('from "./media"', 'from "./media.js"')
     .replaceAll('from "./redact"', 'from "./redact.js"')
+    .replaceAll('from "./textclean"', 'from "./textclean.js"')
     .replaceAll('from "./cleaner"', 'from "./cleaner.js"');
   writeFileSync(full, src);
   return pathToFileURL(full).href;
@@ -75,6 +78,8 @@ const moduleUrls = Object.fromEntries(
     'engine/office.js',
     'engine/receipt.js',
     'engine/nudenet.js',
+    'engine/originGuard.js',
+    'engine/webmcp.js',
   ].map(rel => [rel, fixImports(rel)]),
 );
 
@@ -108,7 +113,7 @@ const {
 const { cleanPdfBlob, addWatermarkToPdfBlob, mergeFilesToCleanPdf, parsePageRanges, extractPdfPages, rotatePdfPages, signPdfBlob } = await import(moduleUrls['engine/pdf.js']);
 const { cleanOfficeBlob } = await import(moduleUrls['engine/office.js']);
 const { scanBuffer, detectOriginSummary } = await import(moduleUrls['engine/brands.js']);
-const { buildOutputName, buildPrivacyShareText } = await import(moduleUrls['engine/media.js']);
+const { buildOutputName, buildPrivacyShareText, extForMime } = await import(moduleUrls['engine/media.js']);
 const { computeShortSha256, buildReceiptData } = await import(moduleUrls['engine/receipt.js']);
 const {
   binarySearchQuality,
@@ -119,6 +124,8 @@ const {
   stripMp4Meta,
 } = await import(moduleUrls['engine/cleaner.js']);
 const { decodeNudeNetOutput } = await import(moduleUrls['engine/nudenet.js']);
+const { evaluateOriginTrust } = await import(moduleUrls['engine/originGuard.js']);
+const { createWebMcpTools } = await import(moduleUrls['engine/webmcp.js']);
 
 function png(extra = []) {
   const raw = encodePng({ width: 1, height: 1, data: Buffer.from([1, 2, 3, 255]) });
@@ -1129,4 +1136,134 @@ test('extractSensitiveBoxesFromLayout bounds only matched PII values including s
   assert.ok(nik.x >= 0.27 && nik.x + nik.w <= 0.62);
   assert.ok(hp.x >= 0.27 && hp.x + hp.w <= 0.60);
   assert.ok(plat.x >= 0.14 && plat.x + plat.w <= 0.42);
+});
+
+test('Multi-turn anonymizeTextForLlm with existingVault prevents token collisions and restores accurately', () => {
+  const turn1 = anonymizeTextForLlm('Hubungi alice@sirna.id dan kode rahasia ACME Corp', ['ACME Corp']);
+  assert.equal(turn1.anonymized, 'Hubungi [EMAIL_1] dan kode rahasia [TERM_1]');
+  assert.equal(turn1.vault.length, 2);
+
+  const turn2 = anonymizeTextForLlm('Forward ke bob@sirna.id, salin alice@sirna.id, vendor ACME Corp & Beta LLC', ['ACME Corp', 'Beta LLC'], turn1.vault);
+  assert.equal(turn2.anonymized, 'Forward ke [EMAIL_2], salin [EMAIL_1], vendor [TERM_1] & [TERM_2]');
+  assert.equal(turn2.vault.length, 4);
+
+  const restored = restoreAnonymizedText('Reply to [EMAIL_1] & [EMAIL_2] for [TERM_1] / [TERM_2]', turn2.vault);
+  assert.equal(restored.restored, 'Reply to alice@sirna.id & bob@sirna.id for ACME Corp / Beta LLC');
+  assert.equal(restored.count, 4);
+});
+
+test('cleanPdfBlob counts Document ID when stripping trailerInfo.ID only PDF', async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage([200, 200]);
+  doc.context.trailerInfo.ID = doc.context.obj([
+    PDFHexString.of('0123456789ABCDEF0123456789ABCDEF'),
+    PDFHexString.of('FEDCBA9876543210FEDCBA9876543210'),
+  ]);
+  const bytes = await doc.save();
+  const res = await cleanPdfBlob(new Blob([bytes], { type: 'application/pdf' }));
+  assert.ok(res.removedFields.includes('Document ID'), `Expected Document ID in removedFields, got ${JSON.stringify(res.removedFields)}`);
+  const reloaded = await PDFDocument.load(await res.blob.arrayBuffer());
+  assert.equal(reloaded.context.trailerInfo.ID, undefined);
+});
+
+test('cleanSvgText strips iframe, object, embed, vbscript/data:text/html URIs, and CSS external spy pixels', () => {
+  const dirty = [
+    '<svg xmlns="http://www.w3.org/2000/svg">',
+    '<style>.a{background:url("https://tracker.evil/pixel.png")}</style>',
+    '<iframe src="https://evil.example"></iframe>',
+    '<embed src="https://evil.example/a.swf" />',
+    '<a xlink:href="vbscript:msgbox(1)">bad</a>',
+    '<a href="data:text/html,<script>alert(1)</script>">xss</a>',
+    '<rect width="10" height="10" style="fill:url(http://spy.test/1.gif)"/>',
+    '</svg>',
+  ].join('\n');
+  const { cleaned, removed } = cleanSvgText(dirty);
+  assert.doesNotMatch(cleaned, /<iframe/i);
+  assert.doesNotMatch(cleaned, /<embed/i);
+  assert.doesNotMatch(cleaned, /vbscript:/i);
+  assert.doesNotMatch(cleaned, /data:text\/html/i);
+  assert.doesNotMatch(cleaned, /tracker\.evil|spy\.test/i);
+  assert.ok(removed.includes('Iframe SVG'));
+  assert.ok(removed.includes('Embed SVG'));
+  assert.ok(removed.includes('Script URI'));
+  assert.ok(removed.includes('External CSS tracking URL'));
+});
+
+test('stripM4aMeta handles 64-bit extended atom size (size === 1) cleanly without throwing', () => {
+  const mkBox32 = (type, payload) => {
+    const out = new Uint8Array(8 + payload.length);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, out.length, false);
+    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+    out.set(payload, 8);
+    return out;
+  };
+  const mkBox64 = (type, payload) => {
+    const out = new Uint8Array(16 + payload.length);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, 1, false);
+    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+    dv.setBigUint64(8, BigInt(out.length), false);
+    out.set(payload, 16);
+    return out;
+  };
+  const ftyp = mkBox32('ftyp', new Uint8Array([0x4d, 0x34, 0x41, 0x20, 0, 0, 0, 0]));
+  const udta = mkBox32('udta', new Uint8Array([1, 2, 3, 4]));
+  const mvhd = mkBox32('mvhd', new Uint8Array(12));
+  const moovPayload = new Uint8Array(mvhd.length + udta.length);
+  moovPayload.set(mvhd, 0);
+  moovPayload.set(udta, mvhd.length);
+  const moov = mkBox64('moov', moovPayload);
+  const mdat = mkBox64('mdat', new Uint8Array([0xaa, 0xbb, 0xcc, 0xdd]));
+
+  const full = new Uint8Array(ftyp.length + moov.length + mdat.length);
+  full.set(ftyp, 0);
+  full.set(moov, ftyp.length);
+  full.set(mdat, ftyp.length + moov.length);
+
+  const { out, removed } = stripM4aMeta(full);
+  assert.ok(removed.includes('Atom udta'));
+  assert.ok(out.length < full.length);
+});
+
+test('extForMime maps video/mp4 and video/quicktime accurately', () => {
+  assert.equal(extForMime('clip', 'video/mp4'), '.mp4');
+  assert.equal(extForMime('clip', 'video/quicktime'), '.mov');
+});
+
+test('evaluateOriginTrust verifies official origin, localhost dev, unauthorized mirrors, and framed embeds', () => {
+  assert.equal(evaluateOriginTrust('sirna.limaraya.com', 'https:', false).status, 'official');
+  assert.equal(evaluateOriginTrust('sirna.limaraya.com', 'http:', false).status, 'unofficial-mirror');
+  assert.equal(evaluateOriginTrust('sirna.limaraya.com', 'https:', true).status, 'unofficial-mirror');
+  assert.equal(evaluateOriginTrust('localhost', 'http:', false).status, 'local-dev');
+  assert.equal(evaluateOriginTrust('127.0.0.1', 'http:', false).status, 'local-dev');
+  assert.equal(evaluateOriginTrust('fake-sirna-clone.example', 'https:', false).status, 'unofficial-mirror');
+});
+
+test('createWebMcpTools exposes 4 read-only local privacy tools and executes accurately', async () => {
+  const tools = createWebMcpTools();
+  assert.equal(tools.length, 4);
+  for (const tool of tools) {
+    assert.equal(tool.annotations.readOnlyHint, true);
+  }
+  const caps = await tools[0].execute({});
+  assert.equal(caps.officialUrl, 'https://sirna.limaraya.com/');
+  assert.equal(caps.privacyGuarantee.bytesUploaded, 0);
+
+  const cleaned = await tools[1].execute({
+    text: 'Halo\u200B https://instagram.com/p/123/?igsh=abc&utm_source=ig',
+  });
+  assert.equal(cleaned.invisibleCharsRemoved, 1);
+  assert.equal(cleaned.trackingParamsRemoved, 2);
+
+  const safety = await tools[2].execute({
+    text: 'Unduh undangan https://brimo-verifikasi.xyz/undangan.apk sekarang',
+  });
+  assert.equal(safety.level, 'danger');
+
+  const masked = await tools[3].execute({
+    text: 'NIK 3171051203900001 dan email user@sirna.id',
+  });
+  assert.equal(masked.totalMasked, 2);
+  assert.doesNotMatch(String(masked.maskedText), /3171051203900001|user@sirna\.id/);
 });

@@ -52,8 +52,24 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang;
     document.title =
       lang === "en"
-        ? "Sirna · Zero-Trace Privacy Airlock · Strip Every Trace 100% Locally"
-        : "Sirna · Privasi Tanpa Jejak · Hapus Metadata, Sensor & Vault AI 100% Lokal";
+        ? "Sirna · Zero-Trace Privacy Airlock · Strip EXIF/C2PA, Blur Redact & LLM Vault Locally"
+        : "Sirna · Privasi Tanpa Jejak · Hapus Metadata, Sensor Blur, Vault AI & PDF 100% Lokal";
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) {
+      descEl.setAttribute(
+        "content",
+        lang === "en"
+          ? "100% browser-local Zero-Trace Privacy Airlock: strip EXIF, GPS, C2PA & MP4 moov, blur or black-out IDs with zoom/pan, mask LLM prompts in RAM, sanitize PDF/Office/Audio with 0 KB uploaded."
+          : "Ruang privasi tanpa jejak 100% lokal di browser: hapus paksa EXIF/GPS/C2PA/MP4 moov, sensor Blur/Hitam e-KTP + watermark dengan zoom/pan, samarkan prompt LLM di RAM, bersihkan SVG/FLAC/Office, dan olah PDF tanpa upload 0 KB.",
+      );
+    }
+    const canonEl = document.querySelector('link[rel="canonical"]');
+    if (canonEl) {
+      canonEl.setAttribute(
+        "href",
+        lang === "en" ? "https://sirna.limaraya.com/?lang=en" : "https://sirna.limaraya.com/",
+      );
+    }
   }, [lang]);
 
   const t = useCallback((idText: string, enText: string) => (lang === "en" ? enText : idText), [lang]);

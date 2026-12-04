@@ -155,7 +155,12 @@ export async function cleanPdfBlob(
     }
     doc.context.trailerInfo.Info = undefined;
   }
-  doc.context.trailerInfo.ID = undefined;
+  if (doc.context.trailerInfo.ID) {
+    doc.context.trailerInfo.ID = undefined;
+    removedFields.push("Document ID");
+  } else {
+    doc.context.trailerInfo.ID = undefined;
+  }
 
   const outBytes = await doc.save({ useObjectStreams: true });
   const blob = new Blob([outBytes.buffer as ArrayBuffer], { type: "application/pdf" });

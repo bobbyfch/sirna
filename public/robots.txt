@@ -1,5 +1,7 @@
-# Sirna: situs publik, boleh diindeks oleh mesin pencari dan AI agent
-# AI Agent index: https://sirna.limaraya.com/llms.txt
+# Sirna: official public instance, open to all traditional search engines and AI search/citation bots
+# AI Agent Index: https://sirna.limaraya.com/llms.txt
+# Full Technical Reference: https://sirna.limaraya.com/llms-full.txt
+# AI Agent Card: https://sirna.limaraya.com/.well-known/agent-card.json
 
 User-agent: *
 Allow: /
@@ -7,7 +9,22 @@ Allow: /
 User-agent: Googlebot
 Allow: /
 
+User-agent: Google-Extended
+Allow: /
+
 User-agent: Bingbot
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
+User-agent: DuckAssistBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+User-agent: Applebot-Extended
 Allow: /
 
 User-agent: OAI-SearchBot
@@ -16,13 +33,28 @@ Allow: /
 User-agent: ChatGPT-User
 Allow: /
 
-User-agent: PerplexityBot
+User-agent: GPTBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
 Allow: /
 
 User-agent: ClaudeBot
 Allow: /
 
-User-agent: Applebot
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Meta-ExternalAgent
+Allow: /
+
+User-agent: MistralAI-User
 Allow: /
 
 Sitemap: https://sirna.limaraya.com/sitemap.xml

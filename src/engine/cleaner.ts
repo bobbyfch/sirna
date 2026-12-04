@@ -227,6 +227,10 @@ export function cleanSvgText(svg: string): { cleaned: string; removed: string[] 
   apply(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "", "Script SVG");
   apply(/<script\b[^>]*\/>/gi, "", "Script SVG");
   apply(/<foreignObject\b[^>]*>[\s\S]*?<\/foreignObject>/gi, "", "ForeignObject");
+  apply(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, "", "Iframe SVG");
+  apply(/<iframe\b[^>]*\/>/gi, "", "Iframe SVG");
+  apply(/<object\b[^>]*>[\s\S]*?<\/object>/gi, "", "Object SVG");
+  apply(/<embed\b[^>]*\/?>/gi, "", "Embed SVG");
   apply(
     /<(?:sodipodi|inkscape|illustrator|i|sketch|serif|x|xap):[A-Za-z0-9_-]+\b[^>]*>[\s\S]*?<\/(?:sodipodi|inkscape|illustrator|i|sketch|serif|x|xap):[A-Za-z0-9_-]+>/gi,
     "",
@@ -238,8 +242,13 @@ export function cleanSvgText(svg: string): { cleaned: string; removed: string[] 
     "Tag Editor SVG",
   );
   apply(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "", "Event Handler");
-  apply(/\s+((?:xlink:)?href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, "", "Script URI");
+  apply(
+    /\s+((?:xlink:)?href)\s*=\s*(?:"\s*(?:javascript:|vbscript:|data:\s*text\/html)[^"]*"|'\s*(?:javascript:|vbscript:|data:\s*text\/html)[^']*')/gi,
+    "",
+    "Script URI",
+  );
   apply(/\s+((?:xlink:)?href)\s*=\s*(?:"\s*https?:\/\/[^"]*"|'\s*https?:\/\/[^']*')/gi, "", "Link Eksternal SVG");
+  apply(/url\(\s*['"]?https?:\/\/[^)'"]+['"]?\s*\)/gi, "none", "External CSS tracking URL");
   apply(
     /\s+(?:inkscape|sodipodi|sketch|serif|i|x|xap):[A-Za-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*')/gi,
     "",
@@ -564,24 +573,32 @@ function shiftMp4ChunkOffsets(box: Uint8Array, delta: number): void {
   function walk(start: number, end: number) {
     let p = start;
     while (p + 8 <= end) {
-      const size = u32be(box, p);
-      if (size < 8 || p + size > end) break;
+      let size = u32be(box, p);
+      let hdrLen = 8;
+      if (size === 1 && p + 16 <= end) {
+        const dv64 = new DataView(box.buffer, box.byteOffset + p, 16);
+        size = Number(dv64.getBigUint64(8));
+        hdrLen = 16;
+      } else if (size === 0) {
+        size = end - p;
+      }
+      if (size < hdrLen || p + size > end) break;
       const type = asciiAt(box, p + 4, 4);
       if (CONTAINERS.has(type)) {
-        walk(p + 8, p + size);
-      } else if (type === "stco" && size >= 16) {
-        const count = u32be(box, p + 12);
+        walk(p + hdrLen, p + size);
+      } else if (type === "stco" && size >= hdrLen + 8) {
+        const count = u32be(box, p + hdrLen + 4);
         for (let i = 0; i < count; i++) {
-          const entryOff = p + 16 + i * 4;
+          const entryOff = p + hdrLen + 8 + i * 4;
           if (entryOff + 4 > p + size) break;
           const oldVal = u32be(box, entryOff);
           writeU32be(box, entryOff, Math.max(0, oldVal + delta));
         }
-      } else if (type === "co64" && size >= 16) {
+      } else if (type === "co64" && size >= hdrLen + 8) {
         const dv = new DataView(box.buffer, box.byteOffset, box.byteLength);
-        const count = u32be(box, p + 12);
+        const count = u32be(box, p + hdrLen + 4);
         for (let i = 0; i < count; i++) {
-          const entryOff = p + 16 + i * 8;
+          const entryOff = p + hdrLen + 8 + i * 8;
           if (entryOff + 8 > p + size) break;
           const oldVal = Number(dv.getBigUint64(entryOff));
           dv.setBigUint64(entryOff, BigInt(Math.max(0, oldVal + delta)));

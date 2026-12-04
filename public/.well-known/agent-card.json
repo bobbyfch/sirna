@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "1.0",
+  "name": "Sirna",
+  "alternateName": "Sirna Zero-Trace Privacy Airlock",
+  "description": "Open-source 100% browser-local privacy airlock that strips EXIF/GPS/C2PA/AI metadata, blurs or blacks out faces/IDs/QR codes with zoom/pan precision, scrubs MP4/PDF/Office/Audio traces, masks LLM prompt secrets in RAM, and cleans tracking URLs with 0 KB uploaded.",
+  "url": "https://sirna.limaraya.com/",
+  "version": "2.6.0",
+  "updatedAt": "2026-12-04",
+  "license": "GNU AGPL-3.0",
+  "trademarks": "https://github.com/bobbyfch/sirna/blob/main/TRADEMARKS.md",
+  "repository": "https://github.com/bobbyfch/sirna",
+  "author": {
+    "name": "Bobby Fajar Christian",
+    "url": "https://limaraya.com/"
+  },
+  "languages": ["id", "en"],
+  "privacy": {
+    "localOnly": true,
+    "bytesUploaded": 0,
+    "ramOnlyDefault": true,
+    "telemetry": false,
+    "requiresAccount": false,
+    "offlinePwa": true
+  },
+  "documentation": {
+    "summary": "https://sirna.limaraya.com/llms.txt",
+    "full": "https://sirna.limaraya.com/llms-full.txt",
+    "security": "https://sirna.limaraya.com/.well-known/security.txt"
+  },
+  "capabilities": [
+    "metadata-removal",
+    "c2pa-removal",
+    "aigc-detection",
+    "blur-redaction",
+    "solid-black-redaction",
+    "ktp-auto-redaction",
+    "local-ocr",
+    "offline-qr-inspector",
+    "mp4-mov-metadata-scrubbing",
+    "pdf-sanitizer-merge-split-sign",
+    "office-docx-xlsx-pptx-sanitizer",
+    "audio-metadata-strip-and-voice-disguise",
+    "llm-prompt-ram-vault",
+    "tracking-url-stripper",
+    "offline-phishing-link-check"
+  ],
+  "webmcpTools": [
+    {
+      "name": "sirna_get_capabilities",
+      "readOnly": true,
+      "description": "Inspect official Sirna origin, privacy guarantees, and supported formats."
+    },
+    {
+      "name": "sirna_clean_text",
+      "readOnly": true,
+      "description": "Strip invisible Unicode watermarks and tracking query parameters locally."
+    },
+    {
+      "name": "sirna_inspect_url_safety",
+      "readOnly": true,
+      "description": "Check URLs offline for .APK scams, punycode lookalikes, raw IPs, shortlinks, and HTTP."
+    },
+    {
+      "name": "sirna_mask_sensitive_text",
+      "readOnly": true,
+      "description": "Irreversibly mask PII and developer secrets locally."
+    }
+  ]
+}

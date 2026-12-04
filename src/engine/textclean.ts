@@ -195,10 +195,23 @@ export interface LlmAnonymizeResult {
  * Assigns consistent tokens ([EMAIL_1], [TOKEN_1], [TERM_1], etc.) using collision-free sentinels
  * so identical values keep the same alias and AI replies can be restored 100% locally.
  */
-export function anonymizeTextForLlm(input: string, customTermsInput: string | string[] = []): LlmAnonymizeResult {
-  const vault: LlmVaultEntry[] = [];
+export function anonymizeTextForLlm(
+  input: string,
+  customTermsInput: string | string[] = [],
+  existingVault: LlmVaultEntry[] = [],
+): LlmAnonymizeResult {
+  const vault: LlmVaultEntry[] = existingVault.map(e => ({ ...e }));
   const valToPlaceholder = new Map<string, string>();
   const prefixCounts = new Map<string, number>();
+  existingVault.forEach((entry, idx) => {
+    const m = /^\[([A-Z]+)_(\d+)\]$/.exec(entry.token);
+    if (m) {
+      const prefix = m[1];
+      const num = Number(m[2]);
+      prefixCounts.set(prefix, Math.max(prefixCounts.get(prefix) ?? 0, num));
+      valToPlaceholder.set(`${prefix}::${entry.original}`, `\uE100${idx}\uE101`);
+    }
+  });
   const catCounts = new Map<string, number>();
   let totalReplaced = 0;
   let text = input;

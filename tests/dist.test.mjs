@@ -13,9 +13,16 @@ async function allJs() {
 
 test('Production build exposes only public static assets under 25 MiB', async () => {
   const names = await readdir(dir);
-  for (const name of ['index.html', '404.html', '_headers', 'robots.txt', 'sitemap.xml', 'assets', 'sw.js']) {
+  for (const name of ['index.html', '404.html', '_headers', 'robots.txt', 'sitemap.xml', 'llms.txt', 'llms-full.txt', '.well-known', 'assets', 'sw.js']) {
     assert.ok(names.includes(name), `Missing ${name}`);
   }
+  const agentCardRaw = await readFile(new URL('.well-known/agent-card.json', dir), 'utf8');
+  const agentCard = JSON.parse(agentCardRaw);
+  assert.equal(agentCard.url, 'https://sirna.limaraya.com/');
+  assert.equal(agentCard.privacy?.localOnly, true);
+  assert.ok(Array.isArray(agentCard.webmcpTools) && agentCard.webmcpTools.length === 4);
+  const securityTxt = await readFile(new URL('.well-known/security.txt', dir), 'utf8');
+  assert.match(securityTxt, /Canonical: https:\/\/sirna\.limaraya\.com\/\.well-known\/security\.txt/);
   for (const name of ['AGENTS.md', 'package.json', '.env', 'scripts', 'node_modules', 'wrangler.jsonc']) {
     assert.equal(names.includes(name), false, `Source accidentally published: ${name}`);
   }

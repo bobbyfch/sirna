@@ -12,6 +12,7 @@ export interface ReceiptInput {
   removedLabels: string[];
   originName?: string | null;
   lang?: "id" | "en";
+  unofficialMirror?: boolean;
 }
 
 export interface ReceiptData {
@@ -191,23 +192,28 @@ export async function renderPrivacyReceiptPng(
     logoY + 45,
   );
 
-  /* Top-Right Verified Emerald Pill */
-  const pillW = 228;
+  /* Top-Right Verified Emerald Pill (or Amber UNOFFICIAL MIRROR alert pill) */
+  const isUnofficial = Boolean(input.unofficialMirror);
+  const pillW = isUnofficial ? 248 : 228;
   const pillH = 38;
   const pillX = cardX + cardW - 44 - pillW;
   const pillY = logoY + 5;
   roundRectPath(ctx, pillX, pillY, pillW, pillH, 19);
-  ctx.fillStyle = "rgba(52, 211, 153, 0.14)";
+  ctx.fillStyle = isUnofficial ? "rgba(251, 191, 36, 0.16)" : "rgba(52, 211, 153, 0.14)";
   ctx.fill();
-  ctx.strokeStyle = "rgba(52, 211, 153, 0.35)";
+  ctx.strokeStyle = isUnofficial ? "rgba(251, 191, 36, 0.45)" : "rgba(52, 211, 153, 0.35)";
   ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.fillStyle = "#34D399";
+  ctx.fillStyle = isUnofficial ? "#FBBF24" : "#34D399";
   ctx.beginPath();
   ctx.arc(pillX + 20, pillY + 19, 4.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.font = '700 13px ui-monospace, "SFMono-Regular", Menlo, monospace';
-  ctx.fillText(isEn ? "AIRGAP · 0 TRACES" : "AIRGAP · 0 JEJAK", pillX + 34, pillY + 23.5);
+  ctx.fillText(
+    isUnofficial ? "UNOFFICIAL MIRROR" : isEn ? "AIRGAP · 0 TRACES" : "AIRGAP · 0 JEJAK",
+    pillX + 34,
+    pillY + 23.5,
+  );
 
   /* Hairline divider */
   ctx.strokeStyle = "rgba(245, 245, 247, 0.10)";
@@ -293,9 +299,13 @@ export async function renderPrivacyReceiptPng(
   ctx.fillStyle = "#9595A2";
   ctx.font = '700 12px ui-monospace, "SFMono-Regular", Menlo, monospace';
   ctx.fillText(data.timestampUtc, cardX + cardW - 44, cardY + cardH - 68);
-  ctx.fillStyle = "#F5F5F7";
+  ctx.fillStyle = isUnofficial ? "#FBBF24" : "#F5F5F7";
   ctx.font = '800 17px "Plus Jakarta Sans", -apple-system, system-ui, sans-serif';
-  ctx.fillText("sirna.limaraya.com", cardX + cardW - 44, cardY + cardH - 42);
+  ctx.fillText(
+    isUnofficial ? "UNOFFICIAL MIRROR · NOT VERIFIED" : "sirna.limaraya.com",
+    cardX + cardW - 44,
+    cardY + cardH - 42,
+  );
   ctx.textAlign = "left";
 
   const blob = await new Promise<Blob>((resolve, reject) => {

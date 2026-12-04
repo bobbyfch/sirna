@@ -1,7 +1,7 @@
 /* Sirna — Offline-first PWA Service Worker (Obsidian Zero-Trace edition).
-   Navigation: network-first with cached shell fallback (works with ?lang=en offline).
-   Static & ML assets: cache-first with background refresh, 100% same-origin. */
-var CACHE = 'sirna-v11-zerotrace';
+   Navigation & SEO/agent discovery endpoints: network-first with cached shell fallback.
+   Hashed/static & ML assets: cache-first with background refresh, 100% same-origin. */
+var CACHE = 'sirna-v12-zerotrace';
 var PRECACHE = [
   './',
   'index.html',
@@ -19,6 +19,19 @@ var PRECACHE = [
   'assets/samples/portrait-studio.webp', 'assets/samples/matcha-cafe.webp',
   'assets/samples/tokyo-rain.webp', 'assets/samples/bali-villa.webp'
 ];
+
+var NETWORK_FIRST_PATHS = [
+  '/robots.txt',
+  '/sitemap.xml',
+  '/llms.txt',
+  '/llms-full.txt',
+  '/assets/manifest.webmanifest'
+];
+
+function isNetworkFirstPath(pathname) {
+  if (pathname.indexOf('/.well-known/') === 0) return true;
+  return NETWORK_FIRST_PATHS.indexOf(pathname) !== -1;
+}
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -48,14 +61,35 @@ self.addEventListener('fetch', function (e) {
     e.respondWith(
       fetch(req)
         .then(function (r) {
-          if (r.ok) {
+          if (r.ok && r.type === 'basic') {
             var copy = r.clone();
             caches.open(CACHE).then(function (c) { c.put('./', copy); });
           }
           return r;
         })
         .catch(function () {
-          return caches.match('./').then(function (hit) { return hit || caches.match('index.html'); });
+          return caches.match('./').then(function (hit) {
+            return hit || caches.match('index.html') || new Response('', { status: 503, statusText: 'Offline' });
+          });
+        })
+    );
+    return;
+  }
+
+  if (isNetworkFirstPath(url.pathname)) {
+    e.respondWith(
+      fetch(req)
+        .then(function (r) {
+          if (r.ok && r.type === 'basic') {
+            var copy = r.clone();
+            caches.open(CACHE).then(function (c) { c.put(req, copy); });
+          }
+          return r;
+        })
+        .catch(function () {
+          return caches.match(req).then(function (hit) {
+            return hit || new Response('', { status: 503, statusText: 'Offline' });
+          });
         })
     );
     return;
@@ -64,12 +98,14 @@ self.addEventListener('fetch', function (e) {
   e.respondWith(
     caches.match(req).then(function (hit) {
       var net = fetch(req).then(function (r) {
-        if (r.ok) {
+        if (r.ok && r.type === 'basic') {
           var copy = r.clone();
           caches.open(CACHE).then(function (c) { c.put(req, copy); });
         }
         return r;
-      }).catch(function () { return hit; });
+      }).catch(function () {
+        return hit || new Response('', { status: 503, statusText: 'Offline' });
+      });
       return hit || net;
     })
   );

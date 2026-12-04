@@ -145,7 +145,7 @@ export function SignaturePad({ onExportPng, disabled = false, submitLabel = "Tem
         id="applyPdfSignBtn"
         disabled={!hasInk || disabled}
         onClick={() => void handleSubmit()}
-        className="inline-flex h-8 items-center justify-center rounded-lg bg-[var(--brand)] px-3 text-[11.5px] font-bold text-white hover:opacity-90"
+        className="inline-flex h-8 items-center justify-center rounded-lg bg-[var(--brand)] px-3 text-[11.5px] font-bold text-[var(--brand-ink)] hover:opacity-90"
       >
         {disabled ? "Menempel tanda tangan…" : submitLabel}
       </button>

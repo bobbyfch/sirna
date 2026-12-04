@@ -41,8 +41,10 @@ test('Sirna v2 Workbench preserves file-first, 4-tool rail, version chips and ex
   assert.match(wb, /id="voidDiffCard"/);
   assert.match(wb, /id="downloadBurnBtn"/);
   const sw = await text('public/sw.js');
-  assert.match(sw, /sirna-v11-zerotrace/);
+  assert.match(sw, /sirna-v12-zerotrace/);
   assert.match(app, /metaedit\.isMetaDirty\(\)/);
+  assert.match(app, /id="unofficialMirrorBanner"/);
+  assert.match(app, /registerSirnaWebMcp\(\)/);
   assert.match(cleaner, /File video rusak atau bukan MP4\/MOV yang valid/);
   assert.match(cleaner, /Video terlalu besar untuk dibersihkan di memori browser/);
 });
@@ -54,6 +56,7 @@ test('Sirna Zero-Trace SEO, Obsidian branding, reduced-motion and reduced-transp
   const robots = await text('public/robots.txt');
   const manifest = await text('public/assets/manifest.webmanifest');
   assert.match(html, /rel="canonical" href="https:\/\/sirna\.limaraya\.com\/"/);
+  assert.match(html, /\/\.well-known\/agent-card\.json/);
   assert.match(html, /property="og:image" content="https:\/\/sirna\.limaraya\.com\/assets\/og-image\.png"/);
   assert.match(html, /name="twitter:card" content="summary_large_image"/);
   assert.match(html, /type="application\/ld\+json"/);

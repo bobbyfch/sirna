@@ -1,0 +1,38 @@
+Sirna — Zero-Trace Privacy Airlock
+Copyright (c) 2026 Bobby Fajar Christian (https://limaraya.com/)
+
+Official Origin: https://sirna.limaraya.com/
+Source Repository: https://github.com/bobbyfch/sirna
+License: GNU Affero General Public License v3.0 (see LICENSE)
+Trademark & Brand Policy: See TRADEMARKS.md
+
+========================================================================
+Third-Party Open-Source Components & Attributions
+========================================================================
+
+All inference models and processing libraries listed below are self-hosted
+locally on origin ('self') with zero external CDN requests or uploads:
+
+1. NudeNet v3 (320n ONNX model — AGPL-3.0)
+   https://github.com/notAI-tech/NudeNet
+
+2. Google MediaPipe BlazeFace & Selfie Segmentation (Apache-2.0)
+   https://github.com/google-ai-edge/mediapipe
+
+3. Tesseract.js (Apache-2.0)
+   https://github.com/naptha/tesseract.js
+
+4. ONNX Runtime Web (MIT License)
+   https://github.com/microsoft/onnxruntime
+
+5. pdf-lib (MIT License)
+   https://github.com/Hopding/pdf-lib
+
+6. JSZip (MIT / GPLv3 dual-licensed)
+   https://github.com/Stuk/jszip
+
+7. jsQR (Apache-2.0) & qr-creator (MIT)
+
+8. heic-to / libheif (LGPL-3.0 / MIT WASM wrapper)
+
+9. React 19, Vite, Tailwind CSS, Lucide Icons, Phosphor Icons, Sonner, Motion

@@ -77,6 +77,7 @@ import {
 } from "../engine/viewport";
 import { detectOriginSummary } from "../engine/brands";
 import { inspectUrlSafety, redactSensitiveText } from "../engine/textclean";
+import type { OriginTrustReport } from "../engine/originGuard";
 import { integrityOf } from "../inspection";
 import { LangToggle, useI18n } from "../i18n";
 import { BrandChip, BrandLogoMark, OriginCard } from "./BrandChip";
@@ -94,6 +95,7 @@ interface WorkbenchProps {
   isTouch: boolean;
   watermarkRunning: boolean;
   redacting: boolean;
+  originTrust: OriginTrustReport;
   onBack: () => void;
   onOpenHistory: () => void;
   onBurnSession: () => void;
@@ -152,6 +154,7 @@ export function Workbench({
   isTouch,
   watermarkRunning,
   redacting,
+  originTrust,
   onBack,
   onOpenHistory,
   onBurnSession,
@@ -1799,6 +1802,7 @@ export function Workbench({
                               removedLabels,
                               originName: originSummary?.displayName ?? null,
                               lang: isEn ? "en" : "id",
+                              unofficialMirror: originTrust.status === "unofficial-mirror",
                             });
                             downloadBlob(blob, "clean-receipt.png");
                             onToast(

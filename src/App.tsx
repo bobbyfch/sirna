@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { Toaster, toast } from "sonner";
 import { HomeView } from "./components/HomeView";
 import { Workbench } from "./components/Workbench";
-import { I18nProvider } from "./i18n";
+import { I18nProvider, useI18n } from "./i18n";
 import { scanMediaBlob } from "./engine/brands";
 import { celebratePrivacyWin } from "./engine/celebrate";
 import { cleanImageBlob, cleanVideoBlob, type CleanProfile } from "./engine/cleaner";
@@ -17,6 +17,7 @@ import {
   isMediaFile,
   shareCleanFile,
 } from "./engine/media";
+import { getRuntimeOriginTrust } from "./engine/originGuard";
 import { applyRedactionsToBlob, type RedactBox } from "./engine/redact";
 import {
   readLocalStats,
@@ -24,6 +25,7 @@ import {
   resetLocalStats,
   type LocalPrivacyStats,
 } from "./engine/stats";
+import { registerSirnaWebMcp } from "./engine/webmcp";
 import {
   addHistory,
   clearHistory,
@@ -65,6 +67,66 @@ function revokeItemUrls(item: MediaItem): void {
   }
 }
 
+function commitItemVersion(
+  prev: MediaItem[],
+  targetId: number,
+  label: VersionLabel,
+  nextVersion: MediaItem["versions"][number],
+  extraPatch?: (item: MediaItem) => Partial<MediaItem>,
+): MediaItem[] {
+  if (!prev.some(x => x.id === targetId)) {
+    if (nextVersion.url) URL.revokeObjectURL(nextVersion.url);
+    return prev;
+  }
+  return prev.map(x => {
+    if (x.id !== targetId) return x;
+    const prevVer = x.versions.find(v => v.label === label);
+    if (prevVer && prevVer.url !== x.origUrl && prevVer.url !== nextVersion.url) {
+      URL.revokeObjectURL(prevVer.url);
+    }
+    const others = x.versions.filter(v => v.label !== label);
+    return {
+      ...x,
+      versions: [...others, nextVersion],
+      currentVersion: label,
+      ...(extraPatch ? extraPatch(x) : {}),
+    };
+  });
+}
+
+function UnofficialMirrorAlert({ officialUrl, isFramed }: { officialUrl: string; isFramed: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div
+      id="unofficialMirrorBanner"
+      role="alert"
+      className="sticky top-0 z-[70] border-b border-[var(--danger)]/45 bg-[var(--danger)] px-3 py-2 text-white shadow-md"
+    >
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 text-xs font-bold">
+        <span>
+          {isFramed
+            ? t(
+                "PERINGATAN: Halaman ini disematkan di dalam iframe pihak ketiga (mirror tidak resmi). Jangan proses dokumen sensitif di sini.",
+                "WARNING: Loaded inside a third-party iframe (unofficial mirror). Do not process sensitive documents here.",
+              )
+            : t(
+                "PERINGATAN: Anda membuka salinan/mirror tidak resmi Sirna. Keamanan build ini tidak terverifikasi oleh sirna.limaraya.com.",
+                "WARNING: You are viewing an unofficial Sirna mirror/clone. Build integrity is not verified by sirna.limaraya.com.",
+              )}
+        </span>
+        <a
+          href={officialUrl}
+          target="_top"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center rounded-full bg-white px-3 py-1 text-[11px] font-extrabold text-[#991B1B] shadow-xs hover:opacity-90"
+        >
+          {t("Buka Sirna Resmi ↗", "Open Official Sirna ↗")}
+        </a>
+      </div>
+    </div>
+  );
+}
+
 const ACCEPT_ALL =
   "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,image/svg+xml,.heic,.heif,.tif,.tiff,.svg,video/mp4,video/quicktime,video/webm,application/pdf,.pdf,audio/mpeg,audio/wav,audio/mp4,audio/flac,.mp3,.wav,.m4a,.flac,.docx,.xlsx,.pptx";
 const ACCEPT_IMAGES =
@@ -74,6 +136,7 @@ export function App() {
   const [dark, setDark] = useState<boolean>(() =>
     typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : false,
   );
+  const originTrust = useMemo(() => getRuntimeOriginTrust(), []);
   const [homeMode, setHomeMode] = useState<HomeMode>("all");
   const [items, setItems] = useState<MediaItem[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -92,6 +155,10 @@ export function App() {
   const [redacting, setRedacting] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyThumbs, setHistoryThumbs] = useState<Record<number, string>>({});
+  const itemsRef = useRef<MediaItem[]>([]);
+  itemsRef.current = items;
+  const historyThumbsRef = useRef<Record<number, string>>({});
+  historyThumbsRef.current = historyThumbs;
   const [saveHistory, setSaveHistory] = useState<boolean>(() => {
     try {
       return typeof localStorage !== "undefined" && localStorage.getItem("sirna-save-history") === "1";
@@ -182,6 +249,15 @@ export function App() {
   useEffect(() => {
     void refreshHistory();
   }, [refreshHistory]);
+
+  useEffect(() => {
+    const unregisterWebMcp = registerSirnaWebMcp();
+    return () => {
+      unregisterWebMcp();
+      itemsRef.current.forEach(revokeItemUrls);
+      Object.values(historyThumbsRef.current).forEach(u => URL.revokeObjectURL(u));
+    };
+  }, []);
 
   const inspectSafe = useCallback(async (blob: Blob, name: string): Promise<Inspection | null> => {
     try {
@@ -315,35 +391,28 @@ export function App() {
         const finalScan = resScan ?? { found: [], types: [], interesting: [], hasAI: false };
 
         setItems(prev =>
-          prev.map(x => {
-            if (x.id !== item.id) return x;
-            const prevClean = x.versions.find(v => v.label === "Bersih");
-            if (prevClean && prevClean.url !== x.origUrl) URL.revokeObjectURL(prevClean.url);
-            const others = x.versions.filter(v => v.label !== "Bersih");
-            const nextVersions = [
-              ...others,
-              {
-                label: "Bersih" as const,
-                blob: resBlob,
-                url,
-                mime: resMime,
-                scan: finalScan,
-                lossless: resLossless,
-                note: resNote,
-              },
-            ];
-            return {
-              ...x,
+          commitItemVersion(
+            prev,
+            item.id,
+            "Bersih",
+            {
+              label: "Bersih",
+              blob: resBlob,
+              url,
+              mime: resMime,
+              scan: finalScan,
+              lossless: resLossless,
+              note: resNote,
+            },
+            x => ({
               status: "done",
               statusNote: undefined,
               alreadyClean: false,
-              versions: nextVersions,
-              currentVersion: "Bersih",
               currentInspection: curInsp,
               appliedSignature: sig,
               docMeta: docMeta ?? x.docMeta,
-            };
-          }),
+            }),
+          ),
         );
 
         if (saveHistoryRef.current) {
@@ -600,8 +669,8 @@ export function App() {
     async (profile: CleanProfile) => {
       const nextOpts: ExportOptions = { ...options, profile };
       setOptions(nextOpts);
-      const imageItems = items.filter(i => i.kind === "image");
-      for (const it of imageItems) {
+      const targetItems = items.filter(i => i.kind === "image" || i.kind === "pdf");
+      for (const it of targetItems) {
         await cleanOneItem(it, nextOpts);
       }
     },
@@ -619,6 +688,7 @@ export function App() {
   const handleApplyRedactions = useCallback(
     async (boxes: RedactBox[], watermarkText = "", watermarkOpacity = 0.36) => {
       if (!selected || selected.kind !== "image" || (!boxes.length && !watermarkText.trim())) return;
+      const targetId = selected.id;
       setRedacting(true);
       try {
         const curV = selected.versions.find(v => v.label === selected.currentVersion);
@@ -646,30 +716,21 @@ export function App() {
         if (watermarkText.trim()) noteParts.push("watermark verifikasi");
 
         setItems(prev =>
-          prev.map(x => {
-            if (x.id !== selected.id) return x;
-            const prevSensor = x.versions.find(v => v.label === "Sensor");
-            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
-            const others = x.versions.filter(v => v.label !== "Sensor");
-            return {
-              ...x,
-              alreadyClean: false,
-              versions: [
-                ...others,
-                {
-                  label: "Sensor",
-                  blob: outBlob,
-                  url,
-                  mime,
-                  scan,
-                  lossless: false,
-                  note: `${noteParts.join(" + ")} permanen (0 metadata).`,
-                },
-              ],
-              currentVersion: "Sensor",
-              currentInspection: insp,
-            };
-          }),
+          commitItemVersion(
+            prev,
+            targetId,
+            "Sensor",
+            {
+              label: "Sensor",
+              blob: outBlob,
+              url,
+              mime,
+              scan,
+              lossless: false,
+              note: `${noteParts.join(" + ")} permanen (0 metadata).`,
+            },
+            () => ({ alreadyClean: false, currentInspection: insp }),
+          ),
         );
         showToast(`${noteParts.join(" + ")} diterapkan ✓`);
         void celebratePrivacyWin();
@@ -685,6 +746,7 @@ export function App() {
   const handleProcessBackground = useCallback(
     async (mode: "blur" | "transparent" | "red" | "blue" = "blur") => {
       if (!selected || selected.kind !== "image") return;
+      const targetId = selected.id;
       setRedacting(true);
       try {
         const curV = selected.versions.find(v => v.label === selected.currentVersion);
@@ -716,30 +778,21 @@ export function App() {
         } as const;
 
         setItems(prev =>
-          prev.map(x => {
-            if (x.id !== selected.id) return x;
-            const prevSensor = x.versions.find(v => v.label === "Sensor");
-            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
-            const others = x.versions.filter(v => v.label !== "Sensor");
-            return {
-              ...x,
-              alreadyClean: false,
-              versions: [
-                ...others,
-                {
-                  label: "Sensor",
-                  blob: outBlob,
-                  url,
-                  mime,
-                  scan,
-                  lossless: false,
-                  note: labelMap[mode],
-                },
-              ],
-              currentVersion: "Sensor",
-              currentInspection: insp,
-            };
-          }),
+          commitItemVersion(
+            prev,
+            targetId,
+            "Sensor",
+            {
+              label: "Sensor",
+              blob: outBlob,
+              url,
+              mime,
+              scan,
+              lossless: false,
+              note: labelMap[mode],
+            },
+            () => ({ alreadyClean: false, currentInspection: insp }),
+          ),
         );
         showToast(toastMap[mode]);
       } catch (err) {
@@ -756,6 +809,7 @@ export function App() {
       if (!selected || selected.kind !== "image") {
         return { blob: null as Blob | null, changed: false, cropped: false, straightened: false, angleDeg: 0 };
       }
+      const targetId = selected.id;
       setRedacting(true);
       try {
         const curV = selected.versions.find(v => v.label === selected.currentVersion);
@@ -781,30 +835,21 @@ export function App() {
         if (res.straightened) parts.push(`diluruskan ${Math.abs(res.angleDeg)}°`);
 
         setItems(prev =>
-          prev.map(x => {
-            if (x.id !== selected.id) return x;
-            const prevSensor = x.versions.find(v => v.label === "Sensor");
-            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
-            const others = x.versions.filter(v => v.label !== "Sensor");
-            return {
-              ...x,
-              alreadyClean: false,
-              versions: [
-                ...others,
-                {
-                  label: "Sensor",
-                  blob: res.blob,
-                  url,
-                  mime: res.mime,
-                  scan,
-                  lossless: false,
-                  note: `Dokumen dirapikan (${parts.join(" & ")}) lokal.`,
-                },
-              ],
-              currentVersion: "Sensor",
-              currentInspection: insp,
-            };
-          }),
+          commitItemVersion(
+            prev,
+            targetId,
+            "Sensor",
+            {
+              label: "Sensor",
+              blob: res.blob,
+              url,
+              mime: res.mime,
+              scan,
+              lossless: false,
+              note: `Dokumen dirapikan (${parts.join(" & ")}) lokal.`,
+            },
+            () => ({ alreadyClean: false, currentInspection: insp }),
+          ),
         );
         if (!silent) showToast(`Dokumen dirapikan (${parts.join(" & ")}) ✓`);
         return {
@@ -827,6 +872,7 @@ export function App() {
   const handleEnhanceDocScan = useCallback(
     async (look: "color" | "bw" = "color") => {
       if (!selected || selected.kind !== "image") return;
+      const targetId = selected.id;
       setRedacting(true);
       try {
         const curV = selected.versions.find(v => v.label === selected.currentVersion);
@@ -845,30 +891,21 @@ export function App() {
         const labelNote = look === "bw" ? "Scan Hitam Putih tajam" : "Scan Putih Bersih (warna terjaga)";
 
         setItems(prev =>
-          prev.map(x => {
-            if (x.id !== selected.id) return x;
-            const prevSensor = x.versions.find(v => v.label === "Sensor");
-            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
-            const others = x.versions.filter(v => v.label !== "Sensor");
-            return {
-              ...x,
-              alreadyClean: false,
-              versions: [
-                ...others,
-                {
-                  label: "Sensor",
-                  blob: res.blob,
-                  url,
-                  mime: res.mime,
-                  scan,
-                  lossless: false,
-                  note: `${labelNote} lokal (0 watermark, 0 metadata).`,
-                },
-              ],
-              currentVersion: "Sensor",
-              currentInspection: insp,
-            };
-          }),
+          commitItemVersion(
+            prev,
+            targetId,
+            "Sensor",
+            {
+              label: "Sensor",
+              blob: res.blob,
+              url,
+              mime: res.mime,
+              scan,
+              lossless: false,
+              note: `${labelNote} lokal (0 watermark, 0 metadata).`,
+            },
+            () => ({ alreadyClean: false, currentInspection: insp }),
+          ),
         );
         showToast(`${labelNote} selesai ✓ (0 watermark)`);
         void celebratePrivacyWin();
@@ -883,6 +920,7 @@ export function App() {
 
   const handleStripPdfAnnotations = useCallback(async () => {
     if (!selected || selected.kind !== "pdf") return;
+    const targetId = selected.id;
     setRedacting(true);
     try {
       const { cleanPdfBlob } = await import("./engine/pdf");
@@ -891,13 +929,20 @@ export function App() {
       const scan = await scanMediaBlob(res.blob, "pdf");
       const insp = await inspectSafe(res.blob, selected.file.name);
       setItems(prev =>
-        prev.map(x => {
-          if (x.id !== selected.id) return x;
-          const prevClean = x.versions.find(v => v.label === "Bersih");
-          if (prevClean && prevClean.url !== x.origUrl) URL.revokeObjectURL(prevClean.url);
-          const others = x.versions.filter(v => v.label !== "Bersih");
-          return {
-            ...x,
+        commitItemVersion(
+          prev,
+          targetId,
+          "Bersih",
+          {
+            label: "Bersih",
+            blob: res.blob,
+            url,
+            mime: res.mime,
+            scan,
+            lossless: true,
+            note: res.note,
+          },
+          () => ({
             alreadyClean: false,
             docMeta: {
               pageCount: res.summary.pageCount,
@@ -905,22 +950,9 @@ export function App() {
               annotationCount: res.summary.annotationCount,
               hasEmbeddedFiles: res.summary.hasEmbeddedFiles,
             },
-            versions: [
-              ...others,
-              {
-                label: "Bersih",
-                blob: res.blob,
-                url,
-                mime: res.mime,
-                scan,
-                lossless: true,
-                note: res.note,
-              },
-            ],
-            currentVersion: "Bersih",
             currentInspection: insp,
-          };
-        }),
+          }),
+        ),
       );
       showToast("Anotasi & komentar PDF dihapus ✓");
     } catch (err) {
@@ -933,6 +965,7 @@ export function App() {
   const handleWatermarkPdf = useCallback(
     async (text: string, opacity = 0.28) => {
       if (!selected || selected.kind !== "pdf") return;
+      const targetId = selected.id;
       setRedacting(true);
       try {
         const curV = selected.versions.find(v => v.label === selected.currentVersion);
@@ -943,30 +976,21 @@ export function App() {
         const scan = await scanMediaBlob(res.blob, "pdf");
         const insp = await inspectSafe(res.blob, selected.file.name);
         setItems(prev =>
-          prev.map(x => {
-            if (x.id !== selected.id) return x;
-            const prevSensor = x.versions.find(v => v.label === "Sensor");
-            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
-            const others = x.versions.filter(v => v.label !== "Sensor");
-            return {
-              ...x,
-              alreadyClean: false,
-              versions: [
-                ...others,
-                {
-                  label: "Sensor",
-                  blob: res.blob,
-                  url,
-                  mime: res.mime,
-                  scan,
-                  lossless: false,
-                  note: res.note,
-                },
-              ],
-              currentVersion: "Sensor",
-              currentInspection: insp,
-            };
-          }),
+          commitItemVersion(
+            prev,
+            targetId,
+            "Sensor",
+            {
+              label: "Sensor",
+              blob: res.blob,
+              url,
+              mime: res.mime,
+              scan,
+              lossless: false,
+              note: res.note,
+            },
+            () => ({ alreadyClean: false, currentInspection: insp }),
+          ),
         );
         showToast(`Watermark ditambahkan ke ${res.pageCount} halaman PDF ✓`);
       } catch (err) {
@@ -1031,6 +1055,7 @@ export function App() {
   const handleExtractPdfPages = useCallback(
     async (pageSpec: string) => {
       if (!selected || selected.kind !== "pdf") return;
+      const targetId = selected.id;
       setRedacting(true);
       try {
         const curV = selected.versions.find(v => v.label === selected.currentVersion);
@@ -1041,31 +1066,25 @@ export function App() {
         const scan = await scanMediaBlob(res.blob, "pdf");
         const insp = await inspectSafe(res.blob, selected.file.name);
         setItems(prev =>
-          prev.map(x => {
-            if (x.id !== selected.id) return x;
-            const prevSensor = x.versions.find(v => v.label === "Sensor");
-            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
-            const others = x.versions.filter(v => v.label !== "Sensor");
-            return {
-              ...x,
+          commitItemVersion(
+            prev,
+            targetId,
+            "Sensor",
+            {
+              label: "Sensor",
+              blob: res.blob,
+              url,
+              mime: res.mime,
+              scan,
+              lossless: true,
+              note: res.note,
+            },
+            x => ({
               alreadyClean: false,
               docMeta: x.docMeta ? { ...x.docMeta, pageCount: res.pageCount } : undefined,
-              versions: [
-                ...others,
-                {
-                  label: "Sensor",
-                  blob: res.blob,
-                  url,
-                  mime: res.mime,
-                  scan,
-                  lossless: true,
-                  note: res.note,
-                },
-              ],
-              currentVersion: "Sensor",
               currentInspection: insp,
-            };
-          }),
+            }),
+          ),
         );
         showToast(`${res.pageCount} halaman PDF diekstrak ✓`);
       } catch (err) {
@@ -1080,6 +1099,7 @@ export function App() {
   const handleRotatePdf = useCallback(
     async (angleDeg: 90 | 180 | 270 = 90) => {
       if (!selected || selected.kind !== "pdf") return;
+      const targetId = selected.id;
       setRedacting(true);
       try {
         const curV = selected.versions.find(v => v.label === selected.currentVersion);
@@ -1090,30 +1110,21 @@ export function App() {
         const scan = await scanMediaBlob(res.blob, "pdf");
         const insp = await inspectSafe(res.blob, selected.file.name);
         setItems(prev =>
-          prev.map(x => {
-            if (x.id !== selected.id) return x;
-            const prevSensor = x.versions.find(v => v.label === "Sensor");
-            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
-            const others = x.versions.filter(v => v.label !== "Sensor");
-            return {
-              ...x,
-              alreadyClean: false,
-              versions: [
-                ...others,
-                {
-                  label: "Sensor",
-                  blob: res.blob,
-                  url,
-                  mime: res.mime,
-                  scan,
-                  lossless: true,
-                  note: res.note,
-                },
-              ],
-              currentVersion: "Sensor",
-              currentInspection: insp,
-            };
-          }),
+          commitItemVersion(
+            prev,
+            targetId,
+            "Sensor",
+            {
+              label: "Sensor",
+              blob: res.blob,
+              url,
+              mime: res.mime,
+              scan,
+              lossless: true,
+              note: res.note,
+            },
+            () => ({ alreadyClean: false, currentInspection: insp }),
+          ),
         );
         showToast(`PDF diputar ${angleDeg}° ✓`);
       } catch (err) {
@@ -1128,6 +1139,7 @@ export function App() {
   const handleSignPdf = useCallback(
     async (sigPngBlob: Blob, pageTarget: "last" | "first", corner: "bottom-right" | "bottom-center" | "bottom-left") => {
       if (!selected || selected.kind !== "pdf") return;
+      const targetId = selected.id;
       setRedacting(true);
       try {
         const curV = selected.versions.find(v => v.label === selected.currentVersion);
@@ -1138,30 +1150,21 @@ export function App() {
         const scan = await scanMediaBlob(res.blob, "pdf");
         const insp = await inspectSafe(res.blob, selected.file.name);
         setItems(prev =>
-          prev.map(x => {
-            if (x.id !== selected.id) return x;
-            const prevSensor = x.versions.find(v => v.label === "Sensor");
-            if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
-            const others = x.versions.filter(v => v.label !== "Sensor");
-            return {
-              ...x,
-              alreadyClean: false,
-              versions: [
-                ...others,
-                {
-                  label: "Sensor",
-                  blob: res.blob,
-                  url,
-                  mime: res.mime,
-                  scan,
-                  lossless: false,
-                  note: res.note,
-                },
-              ],
-              currentVersion: "Sensor",
-              currentInspection: insp,
-            };
-          }),
+          commitItemVersion(
+            prev,
+            targetId,
+            "Sensor",
+            {
+              label: "Sensor",
+              blob: res.blob,
+              url,
+              mime: res.mime,
+              scan,
+              lossless: false,
+              note: res.note,
+            },
+            () => ({ alreadyClean: false, currentInspection: insp }),
+          ),
         );
         showToast(`Tanda tangan ditempel di halaman ${res.signedPage} ✓`);
       } catch (err) {
@@ -1175,6 +1178,7 @@ export function App() {
 
   const handleAnonymizeVoice = useCallback(async (semitones = -3.2) => {
     if (!selected || selected.kind !== "audio") return;
+    const targetId = selected.id;
     setRedacting(true);
     try {
       const curV = selected.versions.find(v => v.label === selected.currentVersion);
@@ -1185,30 +1189,21 @@ export function App() {
       const scan = await scanMediaBlob(outBlob, "audio");
       const insp = await inspectSafe(outBlob, selected.file.name);
       setItems(prev =>
-        prev.map(x => {
-          if (x.id !== selected.id) return x;
-          const prevSensor = x.versions.find(v => v.label === "Sensor");
-          if (prevSensor && prevSensor.url !== x.origUrl) URL.revokeObjectURL(prevSensor.url);
-          const others = x.versions.filter(v => v.label !== "Sensor");
-          return {
-            ...x,
-            alreadyClean: false,
-            versions: [
-              ...others,
-              {
-                label: "Sensor",
-                blob: outBlob,
-                url,
-                mime: "audio/wav",
-                scan,
-                lossless: false,
-                note: "Suara disamarkan lokal via Web Audio (WAV bersih tanpa metadata).",
-              },
-            ],
-            currentVersion: "Sensor",
-            currentInspection: insp,
-          };
-        }),
+        commitItemVersion(
+          prev,
+          targetId,
+          "Sensor",
+          {
+            label: "Sensor",
+            blob: outBlob,
+            url,
+            mime: "audio/wav",
+            scan,
+            lossless: false,
+            note: "Suara disamarkan lokal via Web Audio (WAV bersih tanpa metadata).",
+          },
+          () => ({ alreadyClean: false, currentInspection: insp }),
+        ),
       );
       showToast("Suara disamarkan secara lokal ✓");
     } catch (err) {
@@ -1218,8 +1213,8 @@ export function App() {
     }
   }, [inspectSafe, selected, showToast]);
 
-  const handleDownload = useCallback(async () => {
-    if (!selected) return;
+  const handleDownload = useCallback(async (): Promise<boolean> => {
+    if (!selected) return false;
     const ready = items
       .map((it, idx) => {
         if (it.currentVersion === "Asli") return null;
@@ -1232,7 +1227,7 @@ export function App() {
       })
       .filter((x): x is { name: string; blob: Blob } => x !== null);
 
-    if (!ready.length) return;
+    if (!ready.length) return false;
     if (ready.length >= 2) {
       await exportZip(ready);
       showToast(`Mengunduh ${ready.length} file (ZIP) ✓`);
@@ -1240,6 +1235,7 @@ export function App() {
       downloadBlob(ready[0].blob, ready[0].name);
       showToast("File diunduh ✓");
     }
+    return true;
   }, [items, options.naming, selected, showToast]);
 
   const handleShareFile = useCallback(async () => {
@@ -1299,31 +1295,26 @@ export function App() {
   const handleMetaApplied = useCallback(
     async (newBlob: Blob, doneText: string) => {
       if (!selected) return;
+      const targetId = selected.id;
       const url = URL.createObjectURL(newBlob);
       const scan = await scanMediaBlob(newBlob, "image");
       const insp = await inspectSafe(newBlob, selected.file.name);
       setItems(prev =>
-        prev.map(x => {
-          if (x.id !== selected.id) return x;
-          const others = x.versions.filter(v => v.label !== "Metadata");
-          return {
-            ...x,
-            versions: [
-              ...others,
-              {
-                label: "Metadata",
-                blob: newBlob,
-                url,
-                mime: newBlob.type || x.file.type,
-                scan,
-                lossless: true,
-                note: doneText,
-              },
-            ],
-            currentVersion: "Metadata",
-            currentInspection: insp,
-          };
-        }),
+        commitItemVersion(
+          prev,
+          targetId,
+          "Metadata",
+          {
+            label: "Metadata",
+            blob: newBlob,
+            url,
+            mime: newBlob.type || selected.file.type,
+            scan,
+            lossless: true,
+            note: doneText,
+          },
+          () => ({ currentInspection: insp }),
+        ),
       );
       showToast(doneText || "Metadata diperbarui ✓");
     },
@@ -1332,6 +1323,7 @@ export function App() {
 
   const handleRunWatermark = useCallback(async () => {
     if (!selected || selected.kind !== "image") return;
+    const targetId = selected.id;
     setWatermarkRunning(true);
     try {
       const curV = selected.versions.find(v => v.label === selected.currentVersion);
@@ -1340,7 +1332,7 @@ export function App() {
       const res = await wm.removeWatermark(srcBlob);
       if (res.kind !== "sparkle") {
         setItems(prev =>
-          prev.map(x => (x.id === selected.id ? { ...x, watermarkNote: res.note } : x)),
+          prev.map(x => (x.id === targetId ? { ...x, watermarkNote: res.note } : x)),
         );
         showToast(res.note);
         return;
@@ -1350,27 +1342,20 @@ export function App() {
       const scan = await scanMediaBlob(outBlob, "image");
       const insp = await inspectSafe(outBlob, selected.file.name);
       setItems(prev =>
-        prev.map(x => {
-          if (x.id !== selected.id) return x;
-          const others = x.versions.filter(v => v.label !== "Watermark");
-          return {
-            ...x,
-            watermarkNote: res.note,
-            versions: [
-              ...others,
-              {
-                label: "Watermark",
-                blob: outBlob,
-                url,
-                mime: outBlob.type || "image/png",
-                scan,
-                lossless: false,
-              },
-            ],
-            currentVersion: "Watermark",
-            currentInspection: insp,
-          };
-        }),
+        commitItemVersion(
+          prev,
+          targetId,
+          "Watermark",
+          {
+            label: "Watermark",
+            blob: outBlob,
+            url,
+            mime: outBlob.type || "image/png",
+            scan,
+            lossless: false,
+          },
+          () => ({ watermarkNote: res.note, currentInspection: insp }),
+        ),
       );
       showToast("Sparkle Gemini dihapus ✓");
     } catch {
@@ -1482,7 +1467,8 @@ export function App() {
   }, [showToast]);
 
   const handleDownloadAndBurn = useCallback(async () => {
-    await handleDownload();
+    const downloaded = await handleDownload();
+    if (!downloaded) return;
     await new Promise(resolve => setTimeout(resolve, 450));
     await handleBurnSession();
   }, [handleBurnSession, handleDownload]);
@@ -1571,6 +1557,9 @@ export function App() {
   return (
     <I18nProvider>
     <MotionConfig reducedMotion="user">
+      {originTrust.status === "unofficial-mirror" && (
+        <UnofficialMirrorAlert officialUrl={originTrust.officialUrl} isFramed={originTrust.isFramed} />
+      )}
       {burningVisual && (
         <div
           role="status"
@@ -1594,6 +1583,7 @@ export function App() {
           isTouch={isTouch}
           watermarkRunning={watermarkRunning}
           redacting={redacting}
+          originTrust={originTrust}
           onBack={() => setActiveTool(null)}
           onOpenHistory={() => {
             setActiveTool(null);
@@ -1640,6 +1630,7 @@ export function App() {
       ) : (
         <HomeView
           dark={dark}
+          originTrust={originTrust}
           homeMode={homeMode}
           onChangeHomeMode={setHomeMode}
           onToggleTheme={toggleTheme}

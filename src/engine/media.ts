@@ -65,6 +65,8 @@ export function extForMime(name: string, mime: string): string {
   if (mime === "audio/wav") return ".wav";
   if (mime === "audio/mp4") return ".m4a";
   if (mime === "audio/flac" || mime === "audio/x-flac") return ".flac";
+  if (mime === "video/mp4") return ".mp4";
+  if (mime === "video/quicktime") return ".mov";
   const dot = name.lastIndexOf(".");
   return dot !== -1 ? name.slice(dot) : ".jpg";
 }
@@ -115,17 +117,38 @@ export async function copyImageToClipboard(blob: Blob): Promise<boolean> {
   }
   let pngBlob = blob;
   if (blob.type !== "image/png") {
-    const bmp = await createImageBitmap(blob);
     const cv = document.createElement("canvas");
-    cv.width = bmp.width;
-    cv.height = bmp.height;
     const ctx = cv.getContext("2d");
-    if (!ctx) {
-      bmp.close();
-      return false;
+    if (!ctx) return false;
+    let decodedWithBitmap = false;
+    if (blob.type !== "image/svg+xml" && typeof createImageBitmap === "function") {
+      try {
+        const bmp = await createImageBitmap(blob);
+        cv.width = bmp.width;
+        cv.height = bmp.height;
+        ctx.drawImage(bmp, 0, 0);
+        bmp.close();
+        decodedWithBitmap = true;
+      } catch {
+        decodedWithBitmap = false;
+      }
     }
-    ctx.drawImage(bmp, 0, 0);
-    bmp.close();
+    if (!decodedWithBitmap) {
+      const objUrl = URL.createObjectURL(blob);
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error("Image decode failed"));
+          el.src = objUrl;
+        });
+        cv.width = Math.max(1, img.naturalWidth || 1024);
+        cv.height = Math.max(1, img.naturalHeight || 1024);
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      } finally {
+        URL.revokeObjectURL(objUrl);
+      }
+    }
     pngBlob = await new Promise<Blob>((resolve, reject) => {
       cv.toBlob(b => (b ? resolve(b) : reject(new Error("PNG conversion failed"))), "image/png");
     });
