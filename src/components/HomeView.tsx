@@ -84,8 +84,8 @@ const HOME_MODES: Array<{
 }> = [
   {
     id: "all",
-    label: "Posting Sosmed",
-    labelEn: "Post to Social",
+    label: "Bersihkan File",
+    labelEn: "Clean Files",
     icon: Sparkle,
     title: "Pilih atau taruh file apa saja",
     titleEn: "Drop or choose any file",
@@ -98,8 +98,8 @@ const HOME_MODES: Array<{
   },
   {
     id: "redact",
-    label: "Kirim KTP & Berkas",
-    labelEn: "Send ID & Receipts",
+    label: "Sensor Informasi",
+    labelEn: "Redact Information",
     icon: EyeSlash,
     title: "Sensor KTP, bukti transfer, atau scan kertas",
     titleEn: "Redact IDs, receipts, or scan paper",
@@ -112,8 +112,8 @@ const HOME_MODES: Array<{
   },
   {
     id: "docs",
-    label: "Lamar Kerja / CPNS",
-    labelEn: "Job & Portal Prep",
+    label: "Alat Dokumen",
+    labelEn: "Document Tools",
     icon: FilePdf,
     title: "Siapkan berkas PDF, pas foto, atau audio",
     titleEn: "Prepare PDFs, ID photos, or audio",
@@ -126,8 +126,8 @@ const HOME_MODES: Array<{
   },
   {
     id: "text",
-    label: "Cek Link & Teks",
-    labelEn: "Check Links & Text",
+    label: "Teks & Link",
+    labelEn: "Text & Links",
     icon: TextAa,
     title: "Cek link mencurigakan & bersihkan teks",
     titleEn: "Check suspicious links & clean text",
@@ -151,7 +151,7 @@ const FAQS = [
     q: "Kenapa foto bisa terdeteksi sebagai AI?",
     qEn: "How do platforms detect AI images?",
     a: "Platform membaca metadata C2PA, EXIF, dan penanda standar AIGC di dalam file (termasuk model terbaru Desember 2026 seperti GPT Image 2, Nano Banana 2.1, Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, dan fal.ai). Semua jejak metadata itu bisa dihapus bersih di sini. Untuk watermark piksel seperti SynthID yang menyatu di gambar, tidak ada alat yang bisa menjamin hilang sepenuhnya.",
-    aEn: "Platforms read embedded C2PA, EXIF, and AIGC metadata tags (including Dec 2026 generators like GPT Image 2, Nano Banana 2.1, Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, and fal.ai). Sirna strips all metadata traces cleanly. Pixel watermarks like SynthID are baked into the image itself and cannot be guaranteed 100% removable.",
+    aEn: "Platforms read embedded C2PA, EXIF, and AIGC metadata tags (including Dec 2026 generators like GPT Image 2, Nano Banana 2.1, Wan 3.0, FLUX 3, Grok Imagine, Seedream, MAI-Image, and fal.ai). Sirna removes supported metadata, but results depend on the file format and what can be inspected. Pixel watermarks like SynthID are baked into the image itself and cannot be guaranteed 100% removable.",
   },
   {
     q: "Apakah aman untuk e-KTP, bukti transfer, dan PDF lamaran?",
@@ -331,19 +331,19 @@ export function HomeView({
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6 pb-12">
         {/* Centered Tool-First Hero & Single Action Stage */}
-        <section id="heroSection" className="pt-6 sm:pt-10 pb-6 text-center">
+        <section id="heroSection" className="sirna-hero pt-8 sm:pt-14 pb-6 text-center">
           <div className="mb-3.5 inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 telemetry-mono text-[10.5px] font-bold text-[var(--muted)] shadow-2xs">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--clean)] local-pulse" aria-hidden="true" />
-            <span>{t("PROSES DI BROWSER · TANPA UPLOAD", "BROWSER-ONLY · NO UPLOAD")}</span>
+            <span>{t("PRIVASI DIMULAI DI PERANGKATMU", "PRIVACY STARTS ON YOUR DEVICE")}</span>
           </div>
           <h1 className="mx-auto max-w-3xl text-[clamp(34px,5.6vw,60px)] font-extrabold leading-[1.05] tracking-[-0.045em]">
-            {t("Bersihkan file", "Clean your files")}<br />
-            <span className="text-[var(--brand)]">{t("sebelum dibagikan.", "before you share.")}</span>
+            {t("Privasi untuk", "Privacy for")}<br />
+            <span className="text-[var(--brand)]">{t("setiap hari.", "everyday life.")}</span>
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-[15px] sm:text-[16.5px] leading-relaxed text-[var(--muted)]">
             {t(
-              "Hapus metadata, sensor data pribadi, rapikan dokumen, dan olah PDF langsung di browser.",
-              "Strip metadata, redact private info, scan documents, and edit PDFs locally in your browser.",
+              "Periksa dan lindungi file, teks, dan dokumen sebelum dibagikan. Diproses langsung di perangkatmu.",
+              "Inspect and protect files, text, and documents before sharing. Processed on your device.",
             )}
           </p>
 
@@ -397,15 +397,15 @@ export function HomeView({
           )}
 
           {/* Goal-First Quick Intent Pills (No Rigid 4-Tab Grid) */}
-          <div className="mx-auto mt-6 max-w-[640px]">
+          <div className="sirna-goals mx-auto mt-8 max-w-[720px]">
             <p className="mb-2 text-[11.5px] font-semibold text-[var(--muted)]">
-              {t("Mau ngapain hari ini?", "What do you want to do?")}
+              {t("Apa yang ingin kamu lindungi hari ini?", "What would you like to protect today?")}
             </p>
             <div
               id="homeModeRail"
               role="group"
               aria-label={t("Pilih tujuan cepat", "Choose quick goal")}
-              className="flex flex-wrap items-center justify-center gap-1.5"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-4"
             >
               {HOME_MODES.map(m => {
                 const Icon = m.icon;
@@ -417,7 +417,7 @@ export function HomeView({
                     data-home-mode={m.id}
                     aria-pressed={active}
                     onClick={() => onChangeHomeMode(m.id)}
-                    className={`relative inline-flex h-9 items-center justify-center gap-1.5 rounded-full border px-3.5 text-[12px] font-bold transition-all ${
+                    className={`relative inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-[12px] font-bold transition-all ${
                       active
                         ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)] shadow-2xs"
                         : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--brand)]/50 hover:text-[var(--ink)]"
@@ -432,7 +432,7 @@ export function HomeView({
           </div>
 
           {/* Primary Universal Stage Card */}
-          <div className="mx-auto mt-3.5 max-w-[640px] rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_20px_50px_-36px_rgba(11,11,13,0.18)]">
+          <div className="sirna-stage mx-auto mt-3 max-w-[720px] rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_20px_50px_-36px_rgba(11,11,13,0.18)]">
             {homeMode === "text" ? (
               <div id="textCleanerStage" className="flex flex-col gap-3 rounded-[16px] bg-[var(--bg)] p-4 sm:p-5 text-left">
                 <div className="flex flex-wrap items-center justify-between gap-2">
