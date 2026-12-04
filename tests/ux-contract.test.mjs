@@ -24,7 +24,7 @@ test('Sirna v2 Workbench preserves file-first, 4-tool rail, version chips and ex
   assert.match(wb, /id="c2paXrayBox"/);
   assert.match(wb, /id="redactPanel"/);
   assert.match(wb, /data-target-kb=/);
-  assert.match(wb, /2 Lapis Deteksi AI 2026/);
+  assert.match(wb, /Provenance inspection limits/);
   assert.match(wb, /Terapkan perubahan/);
   assert.match(wb, /Unduh hasil/);
   assert.match(wb, /Sedang melihat versi asli/);
@@ -96,4 +96,16 @@ test('Privacy hardening distinguishes limited evidence and failure from success'
   assert.match(app, /sessionEpoch\.current \+= 1/);
   assert.match(app, /await Promise\.allSettled\(\[\.\.\.pendingHistory\.current\]\)/);
   assert.doesNotMatch(app, /navigator\.clipboard\.writeText\(""\)/);
+});
+
+test('Quiet Privacy workspace keeps one reachable dock and collapses technical details', async () => {
+  const wb = await text('src/components/Workbench.tsx');
+  const css = await text('src/style.css');
+  assert.match(wb, /<footer id="saveDock"/);
+  assert.match(wb, /<details id="privacyReceipt"/);
+  assert.match(wb, /<details id="exportOptions"/);
+  assert.match(wb, /redactionPending/);
+  assert.doesNotMatch(wb, /@phosphor-icons/);
+  assert.match(css, /@media \(min-width: 768px\)/);
+  assert.match(css, /@media \(min-width: 1024px\)/);
 });

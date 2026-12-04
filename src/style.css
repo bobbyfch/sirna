@@ -476,3 +476,65 @@ details[open] > .sirna-disclosure::after { transform: rotate(225deg); }
 .sirna-home #textCleanInput, .sirna-home #customTermsInput { font-size: 16px; }
 .sirna-home .btn-action-tile, .sirna-home .btn-save-primary { min-height: var(--touch); }
 .sirna-home .sirna-examples button { min-height: var(--touch); }
+
+/* Quiet Privacy workspace: shared glass chrome, no decorative glass inside it. */
+.sirna-header-glass, .sirna-workbench-dock, .glass-chrome, .glass-pill {
+  background: var(--surface); border: 0;
+  box-shadow: var(--glass-shadow);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sirna-header-glass, .sirna-workbench-dock, .glass-chrome, .glass-pill {
+    background: linear-gradient(155deg, color-mix(in srgb, var(--glass-specular) 22%, transparent), transparent 50%), var(--glass);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+    box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-shadow);
+  }
+}
+.sirna-tool-rail { border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sirna-tool-active { background: var(--brand-soft); }
+.btn-save-primary, .btn-brand-primary, html.dark .btn-save-primary, html.dark .btn-brand-primary {
+  background: var(--ink); color: var(--bg); border: 0; box-shadow: none;
+}
+.btn-save-primary:hover:not(:disabled), .btn-brand-primary:hover:not(:disabled) { transform: none; box-shadow: none; opacity: .87; }
+.btn-action-tile, .btn-social-pill { background: var(--subtle); color: var(--ink); border: 0; box-shadow: none; }
+.btn-action-tile:hover:not(:disabled), .btn-social-pill:hover { transform: none; box-shadow: none; background: var(--brand-soft); }
+.sirna-workbench { --dock-reserve: 132px; padding-bottom: calc(var(--dock-reserve) + env(safe-area-inset-bottom, 0px)); }
+.sirna-workspace { display: grid; grid-template-columns: minmax(0,1fr); min-width: 0; }
+.sirna-preview { min-width: 0; }
+.sirna-media-stage { min-height: clamp(180px, 35dvh, 440px); }
+.sirna-inspector { min-width: 0; overflow-wrap: anywhere; }
+.sirna-inspector-heading { font-size: 17px; font-weight: 650; line-height: 1.35; }
+.sirna-inspector button:not([role="switch"]) { min-height: 44px; }
+.sirna-inspector button[role="switch"] { min-height: 32px; }
+.sirna-inspector .sirna-disclosure { min-height: 44px; }
+.sirna-workbench-dock {
+  position: fixed; z-index: 35; bottom: 0; left: 0; right: 0;
+  padding: 6px max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  border-radius: 20px 20px 0 0;
+}
+.sirna-dock-inner { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; align-items: center; max-width: 1440px; margin-inline: auto; }
+.sirna-dock-action { min-width: 0; display: flex; align-items: center; justify-content: center; min-height: 46px; }
+.sirna-dock-action button { min-height: 46px; }
+.sirna-dock-status { font-size: 13px; color: var(--muted); text-align: center; line-height: 1.35; }
+.sirna-workspace button:focus-visible, .sirna-workbench-dock button:focus-visible { outline-offset: 1px; }
+@media (min-width: 768px) {
+  .sirna-workspace { grid-template-columns: minmax(0,1fr) minmax(270px, 36%); align-items: start; }
+  .sirna-preview { position: sticky; top: 76px; max-height: calc(100dvh - 160px); overflow: auto; }
+  .sirna-dock-inner { grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: 16px; }
+  .sirna-workbench { --dock-reserve: 80px; }
+}
+@media (min-width: 1024px) {
+  .sirna-workbench { height: 100dvh; min-height: 0; padding-bottom: 0; overflow: hidden; }
+  .sirna-workspace { grid-template-columns: minmax(0,1fr) clamp(320px, 30vw, 420px); min-height: 0; overflow: hidden; align-items: stretch; }
+  .sirna-preview { position: static; height: 100%; max-height: none; overflow: auto; }
+  .sirna-inspector { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .sirna-workbench-dock { position: relative; flex: none; border-radius: 0; }
+  .sirna-media-stage { min-height: 120px; }
+}
+@media (max-width: 767px) and (max-height: 480px) {
+  .sirna-workbench-dock { position: sticky; }
+  .sirna-workbench { padding-bottom: 0; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .sirna-header-glass, .sirna-workbench-dock, .glass-chrome, .glass-pill { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+}

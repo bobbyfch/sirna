@@ -6,6 +6,12 @@ import {
   Check,
   Clock,
   Copy,
+  Crop,
+  Download,
+  Files,
+  Link,
+  Receipt,
+  Share2,
   EyeOff,
   FileAudio,
   FileCode2,
@@ -34,18 +40,6 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import {
-  CopySimple,
-  Crop as PhCrop,
-  DownloadSimple,
-  EyeSlash,
-  FilePdf,
-  Files,
-  LinkSimple,
-  Receipt,
-  ShareNetwork,
-  Sparkle,
-} from "@phosphor-icons/react";
 import type { ExportOptions, MediaItem, ToolId, VersionLabel } from "../types";
 import { optionSignature } from "../types";
 import {
@@ -356,6 +350,7 @@ export function Workbench({
   ).length;
 
   const canDownload = settingsOutdated || (!isOriginal && !!curVersion && selected.status !== "error");
+  const redactionPending = activeTool === "redact" && (redactBoxes.length > 0 || (wmEnabled && !!wmText.trim()));
   const canCopy =
     !isOriginal &&
     selected.kind === "image" &&
@@ -696,15 +691,15 @@ export function Workbench({
   };
 
   return (
-    <div id="panel-cleaner" className="min-h-dvh flex flex-col lg:h-dvh lg:overflow-hidden">
+    <div id="panel-cleaner" className="sirna-workbench min-h-dvh flex flex-col">
       <AppHeader dark={dark} onToggleTheme={onToggleTheme} onAddFiles={onAddFiles}
         onBack={onBack} onHistory={onOpenHistory} hasSession onBurnSession={onBurnSession}
         autoBurnMinutes={autoBurnMinutes} autoBurnLeftSec={autoBurnLeftSec} onCycleAutoBurn={onCycleAutoBurn} />
 
       {/* Spatial Workbench Grid */}
-      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:overflow-hidden">
+      <div className="sirna-workspace flex-1">
         {/* Left/Center Darkroom Matte Stage */}
-        <section className="darkroom-matte flex flex-col gap-3 p-3 sm:p-5 lg:h-full lg:overflow-hidden min-w-0">
+        <section className="sirna-preview darkroom-matte flex flex-col gap-3 p-3 sm:p-5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
             <div className="flex items-baseline gap-2 min-w-0">
               <strong id="shellFileName" className="truncate text-[13px] font-bold" title={selected.file.name}>
@@ -744,7 +739,7 @@ export function Workbench({
           {/* Media Stage */}
           <div
             ref={stageBoxRef}
-            className={`relative grid flex-1 min-h-[260px] place-items-center rounded-2xl ${
+            className={`sirna-media-stage relative grid flex-1 min-h-[180px] place-items-center rounded-2xl ${
               selected.kind === "image" ? "overflow-hidden select-none" : "overflow-auto"
             }`}
           >
@@ -817,7 +812,7 @@ export function Workbench({
               <div className="my-auto w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 text-center shadow-lg">
                 <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
                   {selected.kind === "pdf" ? (
-                    <FilePdf weight="duotone" className="h-6 w-6" />
+                    <FileText className="h-6 w-6" />
                   ) : (
                     <FileSpreadsheet className="h-6 w-6" />
                   )}
@@ -1205,52 +1200,6 @@ export function Workbench({
 
           {/* Contextual tools and file versions */}
           <div className="flex flex-col items-center justify-center gap-2">
-        {/* 4-Tool Segmented Rail (Liquid Glass WWDC 2026) */}
-        <div
-          id="toolBar"
-          role="group"
-          aria-label={t("Ganti alat", "Switch tool")}
-          className="sirna-tool-rail grid w-full max-w-lg grid-cols-4 items-center gap-1 rounded-[24px] p-1"
-        >
-          {(
-            [
-              { id: "clean", label: t("Bersihkan", "Clean"), icon: Sparkles, nonImgOk: true },
-              { id: "redact", label: t("Sensor", "Redact"), icon: EyeOff, nonImgOk: false },
-              { id: "meta", label: "Metadata", icon: SlidersHorizontal, nonImgOk: false },
-              { id: "watermark", label: "Watermark", icon: Wand2, nonImgOk: false },
-            ] as const
-          ).map(tool => {
-            const Icon = tool.icon;
-            const disabled = selected.kind !== "image" && !tool.nonImgOk;
-            const active = activeTool === tool.id;
-            return (
-              <button
-                key={tool.id}
-                type="button"
-                data-tool-switch={tool.id}
-                disabled={disabled}
-                aria-pressed={active}
-                onClick={() => onSwitchTool(tool.id)}
-                className={`relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-[20px] px-1 py-1.5 text-[10px] sm:text-xs font-semibold transition-colors ${
-                  active ? "text-[var(--brand)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="workbenchToolPill"
-                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                    className="sirna-tool-active absolute inset-0 rounded-[20px]"
-                    aria-hidden="true"
-                  />
-                )}
-                <Icon className="relative z-10 h-[18px] w-[18px] shrink-0" />
-                <span className="relative z-10 leading-tight text-center break-words">{tool.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-
             {items.length > 1 && (
               <div className="flex max-w-full items-center gap-1.5 overflow-x-auto p-1" role="group" aria-label="Antrean file">
                 {items.map(it => {
@@ -1343,7 +1292,7 @@ export function Workbench({
         {/* Right Zero-Scroll Precision Inspector */}
         <aside
           aria-label={t("Inspektor dan aksi", "Inspector and actions")}
-          className="flex flex-col gap-3.5 [&>*]:shrink-0 bg-[var(--surface)] p-4 sm:p-5 pb-[calc(24px+env(safe-area-inset-bottom))] lg:h-full lg:overflow-y-auto min-w-0 text-[12.5px]"
+          className="sirna-inspector flex flex-col gap-4 [&>*]:shrink-0 bg-[var(--surface)] p-4 sm:p-5 min-w-0 text-sm"
         >
           {/* Status Row */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1410,244 +1359,6 @@ export function Workbench({
             </div>
           )}
 
-          {/* Bounded local inspection, not a safety score. */}
-          <section id="privacyReceipt" className="rounded-xl bg-[var(--subtle)] p-3 space-y-2" aria-label={t("Laporan pemeriksaan", "Inspection report")}>
-            <h2 className="font-bold text-sm">{t("Hasil pemeriksaan", "Inspection results")}</h2>
-            <div className="grid grid-cols-3 gap-2">
-              <div><span className="block text-xs text-[var(--muted)]">{t("Temuan awal", "Initial findings")}</span><strong>{beforeInsp ? beforeTraces : "—"}{beforeInsp?.limited ? "+" : ""}</strong></div>
-              <div><span className="block text-xs text-[var(--muted)]">{t("Temuan tersisa", "Remaining findings")}</span><strong>{curInsp ? afterTraces : "—"}{curInsp?.limited ? "+" : ""}</strong></div>
-              <div><span className="block text-xs text-[var(--muted)]">{t("Ukuran", "File size")}</span><strong>{formatBytes(curVersion?.blob.size ?? selected.file.size)}</strong></div>
-            </div>
-            {curInsp && curInsp.credentials !== "not-seen" && <p className="text-xs text-[var(--muted)]">{t("Penanda C2PA ditemukan; tanda tangan tidak divalidasi.", "C2PA marker found; signature not validated.")}</p>}
-            {inspectionLimited && <p className="text-[var(--warn)] text-xs">{t("Pemeriksaan tidak lengkap atau gagal; jangan anggap hasil bebas risiko.", "Inspection incomplete or unavailable; do not assume the output is risk-free.")}</p>}
-            {curInsp && curInsp.traces.filter(x => x.kind !== "filename").length > 0 && (
-              <ul className="text-xs text-[var(--muted)] space-y-1">
-                {curInsp.traces.filter(x => x.kind !== "filename").map((x, i) => <li key={i}>{x.label}</li>)}
-              </ul>
-            )}
-            {selected.kind === "image" && activeTool === "clean" && <button type="button" onClick={() => onSwitchTool("redact")} className="min-h-11 rounded-lg px-2 inline-flex items-center gap-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--brand-soft)]"><EyeOff className="h-4 w-4" />{t("Periksa dan sensor informasi yang terlihat", "Review and redact visible information")}</button>}
-            <p className="text-xs text-[var(--muted)] leading-relaxed">{t("Pemeriksaan metadata bukan audit isi dokumen, PII visual, watermark sinyal, atau validasi tanda tangan C2PA. Tinjau hasil sebelum dibagikan.", "Metadata inspection does not audit document contents, visual PII, signal watermarks, or C2PA signatures. Review before sharing.")}</p>
-          </section>
-
-          {/* Live Forensic Diff Card (Filename & SHA-256 Proof) */}
-          {selected.status === "done" && !isOriginal && curVersion && (
-            <div
-              id="voidDiffCard"
-              className="rounded-xl bg-[var(--bg)] p-3 flex flex-col gap-1.5 text-xs"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 font-extrabold text-[var(--ink)]">
-                  <Fingerprint className="h-3.5 w-3.5 text-[var(--clean)]" />
-                  <span>{t("Perubahan file", "File changes")}</span>
-                </span>
-                {voidHashes && (
-                  <span
-                    className={`telemetry-mono rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
-                      voidHashes.orig !== voidHashes.clean
-                        ? "bg-[var(--clean-soft)] text-[var(--clean)]"
-                        : "bg-[var(--subtle)] text-[var(--muted)]"
-                    }`}
-                  >
-                    {voidHashes.orig !== voidHashes.clean ? t("SIDIK JARI BERUBAH", "FINGERPRINT CHANGED") : t("PREFIKS SAMA", "PREFIX MATCH")}
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                <span className="truncate line-through text-[var(--muted)]" title={selected.file.name}>
-                  {selected.file.name}
-                </span>
-                <span className="telemetry-mono shrink-0 font-extrabold text-[var(--clean)]" title={voidHexPreview}>
-                  {t("Contoh nama:", "Example name:")} {voidHexPreview}
-                </span>
-              </div>
-              {voidHashes && (
-                <div className="flex items-center justify-between gap-2 px-0.5 telemetry-mono text-[10px] text-[var(--muted)]">
-                  <span>{t("Prefiks SHA-256", "SHA-256 prefix")}</span>
-                  <span className="truncate font-semibold">
-                    {voidHashes.orig} → <strong className="text-[var(--clean)]">{voidHashes.clean}</strong>
-                  </span>
-                </div>
-              )}
-              {removedLabels.length > 0 && (
-                <div className="flex flex-wrap gap-1 pt-0.5">
-                  {removedLabels.slice(0, 4).map(lbl => (
-                    <span
-                      key={lbl}
-                      className="rounded-md bg-[var(--subtle)] px-1.5 py-0.5 text-[9.5px] font-bold text-[var(--muted)]"
-                    >
-                      ✕ {lbl}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Dominant Tactile Save / Share / Copy / PDF Action Dock */}
-          {canDownload && (
-            <div id="saveDock" className="flex flex-col gap-2">
-              <button
-                type="button"
-                id="primaryBtn"
-                disabled={isWorking}
-                onClick={settingsOutdated ? onApplyChanges : onDownload}
-                className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] px-4 text-[13.5px] font-bold ${
-                  settingsOutdated ? "btn-brand-primary" : "btn-save-primary"
-                }`}
-              >
-                {settingsOutdated ? (
-                  <>
-                    <Sparkle weight="duotone" className="h-[18px] w-[18px] shrink-0" />
-                    <span>{t("Terapkan perubahan", "Apply changes")}</span>
-                  </>
-                ) : (
-                  <>
-                    <DownloadSimple weight="duotone" className="h-[18px] w-[18px] shrink-0" />
-                    <span>
-                      {downloadableCount >= 2
-                        ? t(`Unduh semua (${downloadableCount} file)`, `Download all (${downloadableCount} files)`)
-                        : t("Unduh hasil", "Download clean file")}
-                    </span>
-                  </>
-                )}
-              </button>
-
-              {!settingsOutdated && (canNativeShare || canCopy || selected.kind === "image") && (
-                <div className="flex items-center gap-1.5">
-                  {canNativeShare && downloadableCount === 1 && (
-                    <button
-                      type="button"
-                      id="shareFileBtn"
-                      onClick={onShareFile}
-                      title={t("Bagikan file bersih langsung ke WhatsApp, IG, X, atau AirDrop", "Share clean file directly to WhatsApp, IG, X, or AirDrop")}
-                      aria-label={t("Bagikan file bersih", "Share clean file")}
-                      className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
-                    >
-                      <ShareNetwork weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
-                      <span>{t("Bagikan file", "Share file")}</span>
-                    </button>
-                  )}
-                  {canCopy && (
-                    <button
-                      type="button"
-                      id="copyResultBtn"
-                      onClick={onCopyResult}
-                      title={t("Salin gambar bersih (⌘C)", "Copy clean image (⌘C)")}
-                      aria-label={t("Salin gambar bersih ke clipboard", "Copy clean image to clipboard")}
-                      className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
-                    >
-                      <CopySimple weight="duotone" className="h-4 w-4 shrink-0 text-[var(--ink)]" />
-                      <span>{t("Salin", "Copy")}</span>
-                    </button>
-                  )}
-                  {selected.kind === "image" && (
-                    <button
-                      type="button"
-                      id="exportImgPdfBtn"
-                      disabled={isWorking}
-                      onClick={() => void onExportImageAsPdf()}
-                      title="Ekspor gambar bersih/bersensor ini langsung jadi PDF tanpa metadata"
-                      className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
-                    >
-                      <FilePdf weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
-                      <span>Jadi PDF</span>
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {!settingsOutdated && downloadableCount >= 1 && (
-                <button
-                  type="button"
-                  id="downloadBurnBtn"
-                  disabled={isWorking}
-                  onClick={onDownloadAndBurn}
-                  className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3 text-[11.5px] font-extrabold text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white transition-colors"
-                >
-                  <Flame className="h-3.5 w-3.5 shrink-0" />
-                  <span>{t("Unduh & Hanguskan Sesi", "Download & Burn Session")}</span>
-                </button>
-              )}
-
-              {!settingsOutdated && mergeablePdfCount >= 2 && (
-                <button
-                  type="button"
-                  id="mergePdfBtn"
-                  disabled={isWorking}
-                  onClick={() => void onMergeQueueToPdf()}
-                  title={t("Gabungkan semua PDF & gambar di antrean jadi 1 file PDF bersih (0 metadata)", "Merge all queued PDFs & images into 1 clean PDF")}
-                  className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[var(--brand)]/35 bg-[var(--brand-soft)] px-3 text-[11.5px] font-extrabold text-[var(--brand)] hover:opacity-92"
-                >
-                  <Files weight="duotone" className="h-4 w-4 shrink-0" />
-                  <span>
-                    {t(`Gabung ${mergeablePdfCount} file jadi 1 PDF`, `Merge ${mergeablePdfCount} files into 1 PDF`)}
-                  </span>
-                </button>
-              )}
-
-              {!settingsOutdated && batchImageCount >= 2 && (
-                <div id="batchCompressRow" className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    disabled={isWorking}
-                    onClick={() => {
-                      onUpdateOptions({ targetSizeKB: 200, format: "image/jpeg" });
-                      onToast(t("Target batch < 200 KB (CPNS) dipilih. Klik Terapkan perubahan ✓", "Batch < 200 KB selected. Click Apply changes ✓"));
-                    }}
-                    className="btn-action-tile inline-flex h-8 items-center justify-center rounded-xl px-2 text-[11px] font-bold"
-                  >
-                    {t(`Batch < 200 KB (${batchImageCount})`, `Batch < 200 KB (${batchImageCount})`)}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isWorking}
-                    onClick={() => {
-                      onUpdateOptions({ targetSizeKB: 500, format: "image/webp" });
-                      onToast(t("Target batch < 500 KB (WA) dipilih. Klik Terapkan perubahan ✓", "Batch < 500 KB selected. Click Apply changes ✓"));
-                    }}
-                    className="btn-action-tile inline-flex h-8 items-center justify-center rounded-xl px-2 text-[11px] font-bold"
-                  >
-                    {t(`Batch < 500 KB (${batchImageCount})`, `Batch < 500 KB (${batchImageCount})`)}
-                  </button>
-                </div>
-              )}
-
-              {settingsOutdated && (
-                <p className="text-[11px] font-semibold text-[var(--warn)]">
-                  Format, kualitas, atau target ukuran berubah. Terapkan sebelum mengunduh.
-                </p>
-              )}
-              {curVersion?.note && !settingsOutdated && (
-                <p className="text-[11px] leading-relaxed text-[var(--muted)]">{curVersion.note}</p>
-              )}
-            </div>
-          )}
-
-          {selected.status === "done" && !settingsOutdated && curVersion && (
-            <button type="button" id="receiptCardBtn" className="btn-action-tile min-h-11 rounded-xl px-3 inline-flex items-center justify-center gap-2 text-xs font-semibold"
-              onClick={async () => {
-                try {
-                  const { inspectFile } = await import("../inspection");
-                  const verified = await inspectFile(curVersion.blob, "output");
-                  const { renderPrivacyReceiptPng } = await import("../engine/receipt");
-                  const { blob } = await renderPrivacyReceiptPng(curVersion.blob, {
-                    scoreBefore: 0, scoreAfter: 0,
-                    remainingCount: verified.traces.filter(x => x.kind !== "filename").length,
-                    limited: verified.limited, removedCount: comparable ? removedCount : 0,
-                    bytesSaved, outputSize: curVersion.blob.size, removedLabels: [],
-                    lang: isEn ? "en" : "id", unofficialMirror: originTrust.status === "unofficial-mirror",
-                  });
-                  downloadBlob(blob, "sirna-inspection.png");
-                  onToast(t("Laporan pemeriksaan diunduh ✓", "Inspection report downloaded ✓"));
-                } catch {
-                  onToast(t("Gagal membuat laporan pemeriksaan.", "Failed to create inspection report."));
-                }
-              }}>
-              <Receipt className="h-4 w-4" />
-              {t("Unduh laporan pemeriksaan", "Download inspection report")}
-            </button>
-          )}
-
           {activeTool === "clean" && isOriginal && selected.alreadyClean && !settingsOutdated && (
             <div
               id="alreadyCleanNotice"
@@ -1698,7 +1409,7 @@ export function Workbench({
 
           {/* Prompt AI Extractor (1-Click Copy — Clean mode) */}
           {activeTool === "clean" && promptText && (
-            <div id="promptCard" className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-2.5">
+            <div id="promptCard" className="rounded-xl bg-[var(--bg)] p-3">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
                   <FileCode2 className="h-3.5 w-3.5" />
@@ -1718,9 +1429,10 @@ export function Workbench({
             </div>
           )}
 
-          {/* Tool-Specific Controls */}
+          {/* Contextual tool controls */}
+          <h2 className="sirna-inspector-heading">{activeTool === "redact" ? t("Lindungi isi foto", "Protect photo contents") : activeTool === "meta" ? t("Metadata", "Metadata") : activeTool === "watermark" ? "Watermark" : t("Pengaturan hasil", "Output settings")}</h2>
           {activeTool === "clean" && selected.kind === "image" && (
-            <div id="settingsCard" className="flex flex-col gap-2.5 border-y border-[var(--line)] py-3">
+            <div id="settingsCard" className="flex flex-col gap-3">
               {/* 1-Row Segmented Profile with Spring Pill & Plain-Language Explanation */}
               <div className="flex flex-col gap-1.5">
                 <div
@@ -1731,8 +1443,8 @@ export function Workbench({
                   {(
                     [
                       { id: "label", label: t("Ringan", "Light") },
-                      { id: "privacy", label: "Strip" },
-                      { id: "deep", label: "Total" },
+                      { id: "privacy", label: t("Standar", "Standard") },
+                      { id: "deep", label: t("Mendalam", "Deep") },
                     ] as const
                   ).map(p => (
                     <button
@@ -1771,8 +1483,8 @@ export function Workbench({
                           "Strip GPS, camera, EXIF, Motion Photo & moov atoms losslessly.",
                         )
                       : t(
-                          "Mode Total: re-save piksel + ±1 LSB anti-stego, chunk ancillary PNG & flatten PDF.",
-                          "Total mode: pixel re-save + ±1 LSB anti-stego, PNG ancillary strip & PDF flatten.",
+                          "Mode mendalam dapat menyimpan ulang piksel atau mengubah struktur file. Tinjau hasil.",
+                          "Deep mode may re-encode pixels or change file structure. Review the output.",
                         )}
                 </p>
               </div>
@@ -1793,7 +1505,7 @@ export function Workbench({
               )}
 
               <details id="advancedSettings" className="group">
-                <summary className="flex h-9 cursor-pointer list-none items-center justify-between text-xs font-bold">
+                <summary className="sirna-disclosure">
                   <span>{t("Atur ukuran, format & nama file", "Format, size & filename")}</span>
                   <span className="text-base text-[var(--brand)] transition-transform group-open:rotate-45">+</span>
                 </summary>
@@ -1945,7 +1657,7 @@ export function Workbench({
 
           {/* Visual Redaction, Document Scan & Pas Foto Controls (3 Clear Sub-Tabs) */}
           {activeTool === "redact" && selected.kind === "image" && (
-            <div id="redactPanel" className="flex flex-col gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
+            <div id="redactPanel" className="flex flex-col gap-3">
               {/* 3-Tab Task Switcher (Sensor | Scan & OCR | Pas Foto) */}
               <div
                 id="sensorSubTabs"
@@ -2004,7 +1716,7 @@ export function Workbench({
                       {autoScanMode === "all" ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
                       ) : (
-                        <Sparkle weight="duotone" className="h-4 w-4 shrink-0" />
+                        <Sparkles className="h-4 w-4 shrink-0" />
                       )}
                       <span>
                         {autoScanMode === "all"
@@ -2380,7 +2092,7 @@ export function Workbench({
                       {redacting ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
                       ) : (
-                        <PhCrop weight="duotone" className="h-4 w-4 shrink-0 text-[var(--brand)]" />
+                        <Crop className="h-4 w-4 shrink-0 text-[var(--brand)]" />
                       )}
                       <span>{t("Auto-Crop & Luruskan Dokumen", "Auto-Crop & Straighten")}</span>
                     </button>
@@ -2622,22 +2334,7 @@ export function Workbench({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    id="applyRedactBtn"
-                    disabled={(redactBoxes.length === 0 && (!wmEnabled || !wmText.trim())) || redacting || autoScanMode !== null}
-                    onClick={() => void handleCommitRedactions()}
-                    className="btn-brand-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[13px] px-4 text-[12.5px] font-extrabold"
-                  >
-                    <EyeSlash weight="duotone" className="h-[17px] w-[17px] shrink-0" />
-                    {redacting
-                      ? t("Memproses…", "Processing…")
-                      : redactBoxes.length > 0 && wmEnabled
-                        ? t(`Terapkan ${redactBoxes.length} area + Watermark`, `Apply ${redactBoxes.length} areas + Watermark`)
-                        : wmEnabled
-                          ? t("Terapkan Watermark Verifikasi", "Apply Verification Watermark")
-                          : t(`Terapkan ${redactBoxes.length} area sensor`, `Apply ${redactBoxes.length} redacted areas`)}
-                  </button>
+
                 </div>
               )}
             </div>
@@ -2659,7 +2356,7 @@ export function Workbench({
                 <BrandLogoMark logo={{ file: "gemini.png", mode: "pad" }} size="lg" />
                 <div className="min-w-0">
                   <strong className="block text-[12.5px] font-extrabold text-[var(--ink)]">
-                    {t("Hapus Bintang Google Gemini", "Remove Google Gemini Sparkle")}
+                    {t("Hapus Bintang Google Gemini", "Remove Google Gemini Sparkles")}
                   </strong>
                   <span className="block text-[11px] text-[var(--muted)]">
                     {t("Pulihkan warna asli di pojok gambar secara otomatis", "Restore original corner pixels automatically")}
@@ -2699,6 +2396,226 @@ export function Workbench({
             </button>
           )}
 
+          {/* Bounded local inspection, not a safety score. */}
+          <details id="privacyReceipt" className="sirna-section" aria-label={t("Laporan pemeriksaan", "Inspection report")}>
+            <summary className="sirna-disclosure">{t("Hasil pemeriksaan", "Inspection results")}</summary>
+            <div className="space-y-3 pb-3">
+            <div className="grid grid-cols-3 gap-2">
+              <div><span className="block text-xs text-[var(--muted)]">{t("Temuan awal", "Initial findings")}</span><strong>{beforeInsp ? beforeTraces : "—"}{beforeInsp?.limited ? "+" : ""}</strong></div>
+              <div><span className="block text-xs text-[var(--muted)]">{t("Temuan tersisa", "Remaining findings")}</span><strong>{curInsp ? afterTraces : "—"}{curInsp?.limited ? "+" : ""}</strong></div>
+              <div><span className="block text-xs text-[var(--muted)]">{t("Ukuran", "File size")}</span><strong>{formatBytes(curVersion?.blob.size ?? selected.file.size)}</strong></div>
+            </div>
+            {curInsp && curInsp.credentials !== "not-seen" && <p className="text-xs text-[var(--muted)]">{t("Penanda C2PA ditemukan; tanda tangan tidak divalidasi.", "C2PA marker found; signature not validated.")}</p>}
+            {inspectionLimited && <p className="text-[var(--warn)] text-xs">{t("Pemeriksaan tidak lengkap atau gagal; jangan anggap hasil bebas risiko.", "Inspection incomplete or unavailable; do not assume the output is risk-free.")}</p>}
+            {curInsp && curInsp.traces.filter(x => x.kind !== "filename").length > 0 && (
+              <ul className="text-xs text-[var(--muted)] space-y-1">
+                {curInsp.traces.filter(x => x.kind !== "filename").map((x, i) => <li key={i}>{x.label}</li>)}
+              </ul>
+            )}
+            {selected.kind === "image" && activeTool === "clean" && <button type="button" onClick={() => onSwitchTool("redact")} className="min-h-11 rounded-lg px-2 inline-flex items-center gap-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--brand-soft)]"><EyeOff className="h-4 w-4" />{t("Periksa dan sensor informasi yang terlihat", "Review and redact visible information")}</button>}
+            <p className="text-xs text-[var(--muted)] leading-relaxed">{t("Pemeriksaan metadata bukan audit isi dokumen, PII visual, watermark sinyal, atau validasi tanda tangan C2PA. Tinjau hasil sebelum dibagikan.", "Metadata inspection does not audit document contents, visual PII, signal watermarks, or C2PA signatures. Review before sharing.")}</p>
+            </div>
+          </details>
+
+          {/* Live Forensic Diff Card (Filename & SHA-256 Proof) */}
+          {selected.status === "done" && !isOriginal && curVersion && (
+            <details id="voidDiffCard" className="sirna-section text-xs">
+              <summary className="sirna-disclosure">{t("Perubahan file", "File changes")}</summary>
+              <div className="flex flex-col gap-2 pb-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 font-extrabold text-[var(--ink)]">
+                  <Fingerprint className="h-3.5 w-3.5 text-[var(--clean)]" />
+                  <span>{t("Perubahan file", "File changes")}</span>
+                </span>
+                {voidHashes && (
+                  <span
+                    className={`telemetry-mono rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
+                      voidHashes.orig !== voidHashes.clean
+                        ? "bg-[var(--clean-soft)] text-[var(--clean)]"
+                        : "bg-[var(--subtle)] text-[var(--muted)]"
+                    }`}
+                  >
+                    {voidHashes.orig !== voidHashes.clean ? t("SIDIK JARI BERUBAH", "FINGERPRINT CHANGED") : t("PREFIKS SAMA", "PREFIX MATCH")}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                <span className="truncate line-through text-[var(--muted)]" title={selected.file.name}>
+                  {selected.file.name}
+                </span>
+                <span className="telemetry-mono shrink-0 font-extrabold text-[var(--clean)]" title={voidHexPreview}>
+                  {t("Contoh nama:", "Example name:")} {voidHexPreview}
+                </span>
+              </div>
+              {voidHashes && (
+                <div className="flex items-center justify-between gap-2 px-0.5 telemetry-mono text-[10px] text-[var(--muted)]">
+                  <span>{t("Prefiks SHA-256", "SHA-256 prefix")}</span>
+                  <span className="truncate font-semibold">
+                    {voidHashes.orig} → <strong className="text-[var(--clean)]">{voidHashes.clean}</strong>
+                  </span>
+                </div>
+              )}
+              {removedLabels.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {removedLabels.slice(0, 4).map(lbl => (
+                    <span
+                      key={lbl}
+                      className="rounded-md bg-[var(--subtle)] px-1.5 py-0.5 text-[9.5px] font-bold text-[var(--muted)]"
+                    >
+                      ✕ {lbl}
+                    </span>
+                  ))}
+                </div>
+              )}
+              </div>
+            </details>
+          )}
+
+          {/* Secondary export actions */}
+          {canDownload && !redactionPending && (
+            <details id="exportOptions" className="sirna-section">
+              <summary className="sirna-disclosure">{t("Opsi ekspor lainnya", "More export options")}</summary>
+              <div className="flex flex-col gap-2 pb-3">
+
+
+              {!settingsOutdated && (canNativeShare || canCopy || selected.kind === "image") && (
+                <div className="flex items-center gap-1.5">
+                  {canNativeShare && downloadableCount === 1 && (
+                    <button
+                      type="button"
+                      id="shareFileBtn"
+                      onClick={onShareFile}
+                      title={t("Bagikan file bersih langsung ke WhatsApp, IG, X, atau AirDrop", "Share clean file directly to WhatsApp, IG, X, or AirDrop")}
+                      aria-label={t("Bagikan file bersih", "Share clean file")}
+                      className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
+                    >
+                      <Share2 className="h-4 w-4 shrink-0 text-[var(--brand)]" />
+                      <span>{t("Bagikan file", "Share file")}</span>
+                    </button>
+                  )}
+                  {canCopy && (
+                    <button
+                      type="button"
+                      id="copyResultBtn"
+                      onClick={onCopyResult}
+                      title={t("Salin gambar bersih (⌘C)", "Copy clean image (⌘C)")}
+                      aria-label={t("Salin gambar bersih ke clipboard", "Copy clean image to clipboard")}
+                      className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
+                    >
+                      <Copy className="h-4 w-4 shrink-0 text-[var(--ink)]" />
+                      <span>{t("Salin", "Copy")}</span>
+                    </button>
+                  )}
+                  {selected.kind === "image" && (
+                    <button
+                      type="button"
+                      id="exportImgPdfBtn"
+                      disabled={isWorking}
+                      onClick={() => void onExportImageAsPdf()}
+                      title="Ekspor gambar bersih/bersensor ini langsung jadi PDF tanpa metadata"
+                      className="btn-action-tile inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-[12px] px-2.5 text-[11.5px] font-bold"
+                    >
+                      <FileText className="h-4 w-4 shrink-0 text-[var(--brand)]" />
+                      <span>{t("Jadi PDF", "Export PDF")}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {!settingsOutdated && downloadableCount >= 1 && (
+                <button
+                  type="button"
+                  id="downloadBurnBtn"
+                  disabled={isWorking}
+                  onClick={onDownloadAndBurn}
+                  className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3 text-[11.5px] font-extrabold text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white transition-colors"
+                >
+                  <Flame className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t("Unduh & hapus sesi", "Download & clear session")}</span>
+                </button>
+              )}
+
+              {!settingsOutdated && mergeablePdfCount >= 2 && (
+                <button
+                  type="button"
+                  id="mergePdfBtn"
+                  disabled={isWorking}
+                  onClick={() => void onMergeQueueToPdf()}
+                  title={t("Gabungkan semua PDF & gambar di antrean jadi 1 file PDF bersih (0 metadata)", "Merge all queued PDFs & images into 1 clean PDF")}
+                  className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[var(--brand)]/35 bg-[var(--brand-soft)] px-3 text-[11.5px] font-extrabold text-[var(--brand)] hover:opacity-92"
+                >
+                  <Files className="h-4 w-4 shrink-0" />
+                  <span>
+                    {t(`Gabung ${mergeablePdfCount} file jadi 1 PDF`, `Merge ${mergeablePdfCount} files into 1 PDF`)}
+                  </span>
+                </button>
+              )}
+
+              {!settingsOutdated && batchImageCount >= 2 && (
+                <div id="batchCompressRow" className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isWorking}
+                    onClick={() => {
+                      onUpdateOptions({ targetSizeKB: 200, format: "image/jpeg" });
+                      onToast(t("Target batch < 200 KB (CPNS) dipilih. Klik Terapkan perubahan ✓", "Batch < 200 KB selected. Click Apply changes ✓"));
+                    }}
+                    className="btn-action-tile inline-flex h-8 items-center justify-center rounded-xl px-2 text-[11px] font-bold"
+                  >
+                    {t(`Batch < 200 KB (${batchImageCount})`, `Batch < 200 KB (${batchImageCount})`)}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isWorking}
+                    onClick={() => {
+                      onUpdateOptions({ targetSizeKB: 500, format: "image/webp" });
+                      onToast(t("Target batch < 500 KB (WA) dipilih. Klik Terapkan perubahan ✓", "Batch < 500 KB selected. Click Apply changes ✓"));
+                    }}
+                    className="btn-action-tile inline-flex h-8 items-center justify-center rounded-xl px-2 text-[11px] font-bold"
+                  >
+                    {t(`Batch < 500 KB (${batchImageCount})`, `Batch < 500 KB (${batchImageCount})`)}
+                  </button>
+                </div>
+              )}
+
+              {settingsOutdated && (
+                <p className="text-[11px] font-semibold text-[var(--warn)]">
+                  Format, kualitas, atau target ukuran berubah. Terapkan sebelum mengunduh.
+                </p>
+              )}
+              {curVersion?.note && !settingsOutdated && (
+                <p className="text-xs leading-relaxed text-[var(--muted)]">{curVersion.note}</p>
+              )}
+              </div>
+            </details>
+          )}
+
+          {selected.status === "done" && !settingsOutdated && curVersion && !redactionPending && (
+            <button type="button" id="receiptCardBtn" className="btn-action-tile min-h-11 rounded-xl px-3 inline-flex items-center justify-center gap-2 text-xs font-semibold"
+              onClick={async () => {
+                try {
+                  const { inspectFile } = await import("../inspection");
+                  const verified = await inspectFile(curVersion.blob, "output");
+                  const { renderPrivacyReceiptPng } = await import("../engine/receipt");
+                  const { blob } = await renderPrivacyReceiptPng(curVersion.blob, {
+                    scoreBefore: 0, scoreAfter: 0,
+                    remainingCount: verified.traces.filter(x => x.kind !== "filename").length,
+                    limited: verified.limited, removedCount: comparable ? removedCount : 0,
+                    bytesSaved, outputSize: curVersion.blob.size, removedLabels: [],
+                    lang: isEn ? "en" : "id", unofficialMirror: originTrust.status === "unofficial-mirror",
+                  });
+                  downloadBlob(blob, "sirna-inspection.png");
+                  onToast(t("Laporan pemeriksaan diunduh ✓", "Inspection report downloaded ✓"));
+                } catch {
+                  onToast(t("Gagal membuat laporan pemeriksaan.", "Failed to create inspection report."));
+                }
+              }}>
+              <Receipt className="h-4 w-4" />
+              {t("Unduh laporan pemeriksaan", "Download inspection report")}
+            </button>
+          )}
+
+
           {/* Collapsible Technical X-Ray (C2PA X-Ray + 2-Layer 2026 Honesty Note) */}
           <details id="inspectorDisclosure" className="group border-b border-[var(--line)] pb-2.5">
             <summary className="flex h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold">
@@ -2723,7 +2640,7 @@ export function Workbench({
                 </div>
 
                 {/* C2PA X-Ray Claim Breakdown */}
-                <div id="c2paXrayBox" className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-2.5 flex flex-col gap-1.5">
+                <div id="c2paXrayBox" className="rounded-xl bg-[var(--bg)] p-3 flex flex-col gap-1.5">
                   <div className="flex items-center gap-1.5">
                     <BrandLogoMark logo={{ svgId: "c2pa", mode: "pad" }} size="sm" />
                     <strong className="text-[var(--ink)]">Kartu Asal (C2PA)</strong>
@@ -2762,13 +2679,13 @@ export function Workbench({
                 </div>
 
                 {/* Honest 2-Layer 2026 Detection Note */}
-                <div className="rounded-xl border border-[var(--line)] bg-[var(--subtle)] p-2.5 text-[11px] leading-relaxed">
+                <div className="rounded-xl bg-[var(--subtle)] p-3 text-[11px] leading-relaxed">
                   <strong className="flex items-center gap-1 text-[var(--ink)]">
                     <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" />
-                    2 Lapis Deteksi AI 2026
+                    {t("Batas pemeriksaan asal konten", "Provenance inspection limits")}
                   </strong>
                   <p className="mt-1">
-                    <strong>Lapis 1 (Metadata &amp; C2PA/EXIF):</strong> dihapus lokal oleh Sirna.{" "}
+                    <strong>Lapis 1 (Metadata &amp; C2PA/EXIF):</strong> pemeriksaan terbatas pada penanda yang dikenali.{" "}
                     <strong>Lapis 2 (Watermark piksel/audio seperti SynthID):</strong> tertanam di sinyal media sehingga tidak dijamin hilang 100%.
                   </p>
                 </div>
@@ -2820,6 +2737,103 @@ export function Workbench({
           </div>
         </aside>
       </div>
+      <footer id="saveDock" className="sirna-workbench-dock" aria-label={t("Alat dan tindakan", "Tools and actions")}>
+        <div className="sirna-dock-inner">
+        {/* 4-Tool Segmented Rail (Liquid Glass WWDC 2026) */}
+        <div
+          id="toolBar"
+          role="group"
+          aria-label={t("Ganti alat", "Switch tool")}
+          className="sirna-tool-rail grid w-full grid-cols-4 items-center gap-1 p-1"
+        >
+          {(
+            [
+              { id: "clean", label: t("Bersihkan", "Clean"), icon: Sparkles, nonImgOk: true },
+              { id: "redact", label: t("Sensor", "Redact"), icon: EyeOff, nonImgOk: false },
+              { id: "meta", label: "Metadata", icon: SlidersHorizontal, nonImgOk: false },
+              { id: "watermark", label: "Watermark", icon: Wand2, nonImgOk: false },
+            ] as const
+          ).map(tool => {
+            const Icon = tool.icon;
+            const disabled = selected.kind !== "image" && !tool.nonImgOk;
+            const active = activeTool === tool.id;
+            return (
+              <button
+                key={tool.id}
+                type="button"
+                data-tool-switch={tool.id}
+                disabled={disabled || isWorking || autoScanMode !== null || (redactionPending && tool.id !== "redact")}
+                aria-pressed={active}
+                onClick={() => onSwitchTool(tool.id)}
+                className={`relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs font-medium transition-colors ${
+                  active ? "text-[var(--brand)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="workbenchToolPill"
+                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                    className="sirna-tool-active absolute inset-0 rounded-xl"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon className="relative z-10 h-[18px] w-[18px] shrink-0" />
+                <span className="relative z-10 leading-tight text-center break-words">{tool.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+
+
+          <div className="sirna-dock-action">
+            {redactionPending ? (
+                  <button
+                    type="button"
+                    id="applyRedactBtn"
+                    disabled={isWorking || autoScanMode !== null}
+                    onClick={() => void handleCommitRedactions()}
+                    className="btn-brand-primary inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[13px] px-4 text-[12.5px] font-semibold"
+                  >
+                    <EyeOff className="h-[17px] w-[17px] shrink-0" />
+                    {redacting
+                      ? t("Memproses…", "Processing…")
+                      : redactBoxes.length > 0 && wmEnabled
+                        ? t(`Terapkan ${redactBoxes.length} area + Watermark`, `Apply ${redactBoxes.length} areas + Watermark`)
+                        : wmEnabled
+                          ? t("Terapkan Watermark Verifikasi", "Apply Verification Watermark")
+                          : t(`Terapkan ${redactBoxes.length} area sensor`, `Apply ${redactBoxes.length} redacted areas`)}
+                  </button>
+            ) : canDownload ? (
+              <button
+                type="button"
+                id="primaryBtn"
+                disabled={isWorking || redactionPending}
+                onClick={settingsOutdated ? onApplyChanges : onDownload}
+                className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] px-4 text-[13.5px] font-bold ${
+                  settingsOutdated ? "btn-brand-primary" : "btn-save-primary"
+                }`}
+              >
+                {settingsOutdated ? (
+                  <>
+                    <Sparkles className="h-[18px] w-[18px] shrink-0" />
+                    <span>{t("Terapkan perubahan", "Apply changes")}</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-[18px] w-[18px] shrink-0" />
+                    <span>
+                      {downloadableCount >= 2
+                        ? t(`Unduh semua (${downloadableCount} file)`, `Download all (${downloadableCount} files)`)
+                        : t("Unduh hasil", "Download result")}
+                    </span>
+                  </>
+                )}
+              </button>
+            ) : <p role="status" className="sirna-dock-status">{isWorking ? t("Memproses…", "Processing…") : selected.status === "error" ? t("Periksa kesalahan pada file.", "Review the file error.") : activeTool === "redact" ? t("Pilih area yang akan disensor.", "Select areas to redact.") : t("Pilih versi hasil untuk mengunduh.", "Select an output version to download.")}</p>}
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
