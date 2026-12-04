@@ -297,3 +297,23 @@ html.dark .btn-save-primary {
     box-shadow: none;
   }
 }
+
+/* Sirna privacy workspace: restrained surfaces and clear task hierarchy. */
+.sirna-hero { position: relative; isolation: isolate; }
+.sirna-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 50%;
+  width: min(100%, 760px);
+  height: 320px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--brand) 9%, transparent), transparent 70%);
+  pointer-events: none;
+}
+.sirna-goals > p { font-size: 13px; color: var(--ink); }
+.sirna-stage { box-shadow: 0 24px 60px -42px color-mix(in srgb, var(--ink) 28%, transparent); }
+@media (prefers-contrast: more) {
+  .sirna-goals button { border-width: 2px; }
+}
