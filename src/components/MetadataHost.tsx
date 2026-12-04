@@ -35,7 +35,7 @@ export function MetadataHost({ blob, filename, lastModified, onApplied, onToast 
     <div
       id="metaPanel"
       ref={hostRef}
-      className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3"
+      className="rounded-xl bg-[var(--bg)] p-3"
     />
   );
 }

@@ -601,7 +601,7 @@ export function HomeView({
                       className="btn-save-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-[12.5px] font-extrabold"
                     >
                       {copiedText ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                      <span>{copiedText ? t("Disalin ✓", "Copied ✓") : t("Bersihkan & Salin", "Clean & Copy")}</span>
+                      <span>{copiedText ? t("Disalin ✓", "Copied ✓") : t("Bersihkan & salin", "Clean & copy")}</span>
                     </button>
                   </div>
                 </div>
@@ -1138,7 +1138,7 @@ export function HomeView({
                   )}
             </p>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {history.map(h => (
                 <div
                   key={h.id}

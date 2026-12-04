@@ -109,3 +109,14 @@ test('Quiet Privacy workspace keeps one reachable dock and collapses technical d
   assert.match(css, /@media \(min-width: 768px\)/);
   assert.match(css, /@media \(min-width: 1024px\)/);
 });
+
+test('Global history preference has one owner and examples are disclosed',async()=>{
+  const home=await text('src/components/HomeView.tsx');
+  const header=await text('src/components/AppHeader.tsx');
+  const wb=await text('src/components/Workbench.tsx');
+  assert.match(header,/id="ephemeralToggle"/);
+  assert.doesNotMatch(home,/id="ephemeralToggle"/);
+  assert.match(home,/id="examplesDisclosure"/);
+  assert.match(wb,/redactionPending \? \(/);
+  assert.match(wb,/!redactionPending && !isWorking && autoScanMode === null/);
+});

@@ -1434,6 +1434,7 @@ export function Workbench({
           ) : null}
 
           {/* Contextual tool controls */}
+          {inspectionLimited && !isWorking && <p className="text-sm text-[var(--warn)] leading-relaxed">{t("Pemeriksaan terbatas. Tinjau isi hasil sebelum berbagi.", "Inspection limited. Review the output contents before sharing.")}</p>}
           <h2 className="sirna-inspector-heading">{activeTool === "redact" ? t("Lindungi isi foto", "Protect photo contents") : activeTool === "meta" ? t("Metadata", "Metadata") : activeTool === "watermark" ? "Watermark" : t("Pengaturan hasil", "Output settings")}</h2>
           {activeTool === "clean" && selected.kind === "image" && (
             <div id="settingsCard" className="flex flex-col gap-3">
@@ -2476,7 +2477,7 @@ export function Workbench({
           )}
 
           {/* Secondary export actions */}
-          {canDownload && !redactionPending && (
+          {canDownload && !redactionPending && !isWorking && autoScanMode === null && (
             <details id="exportOptions" className="sirna-section">
               <summary className="sirna-disclosure">{t("Opsi ekspor lainnya", "More export options")}</summary>
               <div className="flex flex-col gap-2 pb-3">
@@ -2594,7 +2595,7 @@ export function Workbench({
             </details>
           )}
 
-          {selected.status === "done" && !settingsOutdated && curVersion && !redactionPending && (
+          {selected.status === "done" && !settingsOutdated && curVersion && !redactionPending && !isWorking && autoScanMode === null && (
             <button type="button" id="receiptCardBtn" className="btn-action-tile min-h-11 rounded-xl px-3 inline-flex items-center justify-center gap-2 text-xs font-semibold"
               onClick={async () => {
                 try {
@@ -2812,7 +2813,7 @@ export function Workbench({
               <button
                 type="button"
                 id="primaryBtn"
-                disabled={isWorking || redactionPending}
+                disabled={isWorking || redactionPending || autoScanMode !== null}
                 onClick={settingsOutdated ? onApplyChanges : onDownload}
                 className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[14px] px-4 text-[13.5px] font-bold ${
                   settingsOutdated ? "btn-brand-primary" : "btn-save-primary"

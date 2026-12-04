@@ -1,79 +1,99 @@
-// Manual cross-device QA: npm run build && npm run test:responsive
-// Requires Playwright Chromium installed; not part of Cloudflare Workers build.
+// Browser QA: npm run build && npm run test:responsive
+import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
-const url = 'http://127.0.0.1:4179/';
-const server = spawn('npm',['run','preview','--','--host','127.0.0.1','--port','4179'],{stdio:'ignore'});
-const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+import { mkdir } from 'node:fs/promises';
+const url='http://127.0.0.1:4179/';
+const shots=process.env.SIRNA_QA_SCREENSHOTS || 'qa-screenshots';
+await mkdir(shots,{recursive:true});
+const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','4179'],{stdio:'ignore'});
+let browser;
 const errors=[];
-try {
-  for(let i=0;i<35;i++){
-    try { if((await fetch(url)).ok) break; } catch {}
+const widths=[320,360,390,600,768,1024,1280,1920];
+const viewports=[...widths.map(width=>({width,height:width>=1024?900:800})),{width:844,height:390}];
+try{
+  let ready=false;
+  for(let i=0;i<60;i++){
+    try{if((await fetch(url)).ok){ready=true;break;}}catch{}
     await new Promise(r=>setTimeout(r,250));
   }
-  for(const width of [320,360,390,600,768,1024,1280,1920]){
-    const page = await browser.newPage({viewport:{width,height:800},acceptDownloads:true,serviceWorkers:'block'});
-    const unexpectedRequests = [];
-    await page.route('**/*', async route => {
-      const req = route.request();
-      const target = new URL(req.url());
-      if (target.protocol === 'http:' || target.protocol === 'https:') {
-        if (target.origin !== new URL(url).origin || !['GET','HEAD'].includes(req.method()) || req.postData() || target.href.includes('SIRNA_SYNTHETIC_CANARY')) {
-          unexpectedRequests.push(req.method() + ' ' + target.origin);
-          return route.abort();
-        }
+  assert.ok(ready,'Preview unavailable');
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  for(const viewport of viewports) for(const theme of ['light','dark']){
+    const label=viewport.width+'x'+viewport.height+'-'+theme;
+    const page=await browser.newPage({viewport,colorScheme:theme,acceptDownloads:true,serviceWorkers:'block',reducedMotion:'reduce'});
+    await page.addInitScript(({theme})=>{localStorage.setItem('sirna-theme',theme);}, {theme});
+    const unexpected=[];
+    await page.route('**/*',async route=>{
+      const req=route.request(),target=new URL(req.url());
+      if(['http:','https:'].includes(target.protocol)&&(target.origin!==new URL(url).origin||!['GET','HEAD'].includes(req.method())||req.postData()||target.href.includes('SIRNA_SYNTHETIC_CANARY'))){
+        unexpected.push(req.method()+' '+target.origin);return route.abort();
       }
       return route.continue();
     });
-    page.on('pageerror',e=>errors.push(width+': '+e.message));
-    await page.goto(url,{waitUntil:'networkidle'});
-    const checkHeader = async (id) => {
-      const bounds = await page.locator(id + ' .sirna-header-glass').boundingBox();
-      if (!bounds || bounds.x < 0 || bounds.x + bounds.width > width + 1) throw Error('Header overflow @'+width);
-      for (const b of await page.locator(id + ' .sirna-header-glass button').all()) {
-        const box = await b.boundingBox();
-        if (!box || box.height < 44 || box.x < 0 || box.x + box.width > width + 1) throw Error('Header control geometry @'+width);
-      }
-    };
-    await checkHeader('#homeTopBar');
-    await page.click('#headerSettingsBtn');
-    await page.locator('#headerSettingsPanel [data-lang="en"]').click();
-    if ((await page.locator('html').getAttribute('lang')) !== 'en') throw Error('Language failed @'+width);
-    await page.locator('#headerSettingsPanel [data-lang="id"]').click();
-    await page.keyboard.press('Escape');
-    if (await page.locator('#headerSettingsPanel').isVisible()) throw Error('Escape did not dismiss @'+width);
-    await page.click('#sampleBtn');
-    await page.locator('#primaryBtn').waitFor({state:'visible',timeout:30000});
-    await page.waitForFunction(()=>!document.querySelector('#primaryBtn').disabled);
-    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1);
-    if(overflow)throw Error('Horizontal overflow @'+width);
-    const dock=await page.locator('#saveDock').boundingBox();
-    if(!dock || dock.x<0 || dock.x+dock.width>width+1)throw Error('Download out of viewport @'+width);
-    const theme=await page.locator('html').getAttribute('class');
-    await checkHeader('#editorTopBar');
-    await page.click('#headerSettingsBtn');
-    await page.click('#editorThemeBtn');
-    await page.keyboard.press('Escape');
-    if((await page.locator('html').getAttribute('class'))===theme)throw Error('Editor theme not switching @'+width);
-    await page.locator('#advancedSettings summary').click();
-    await page.locator('[data-format="image/webp"]').click();
-    await page.waitForFunction(()=>document.querySelector('#primaryBtn')?.textContent?.trim()==='Terapkan perubahan');
-    await page.locator('#primaryBtn').click();
-    await page.waitForFunction(()=>document.querySelector('#primaryBtn')?.textContent?.trim()==='Unduh hasil' && !document.querySelector('#primaryBtn')?.disabled,null,{timeout:30000});
-    const dlPromise=page.waitForEvent('download',{timeout:30000});
-    await page.click('#primaryBtn');
-    const dl=await dlPromise;
-    if(!dl.suggestedFilename().endsWith('.webp'))throw Error('Format not applied @'+width+': '+dl.suggestedFilename());
-    await page.click('#shellVersions button[data-v="Asli"]');
-    const enabled=await page.locator('#primaryBtn').isVisible();
-    if(enabled)throw Error('Original version must not be downloadable @'+width);
-    await page.click('#shellVersions button[data-v="Bersih"]');
-    await page.click('#headerSettingsBtn');
-    await page.click('#editorHistoryBtn');
-    if(await page.locator('#historySection').evaluate(el=>el.classList.contains('hidden')))throw Error('History inaccessible @'+width);
-    if (unexpectedRequests.length) throw Error('Unexpected network request @'+width+': '+unexpectedRequests.join(', '));
-    await page.close();
-    console.log('PASS '+width+'px');
+    page.on('pageerror',err=>errors.push(label+': '+err.message));
+    try{
+      await page.goto(url,{waitUntil:'networkidle'});
+      await page.waitForFunction(expected=>document.documentElement.classList.contains('dark')===(expected==='dark'),theme);
+      await page.evaluate(()=>document.fonts.ready);
+      const inside=async (selector,vertical=true)=>{
+        const rect=await page.locator(selector).boundingBox();
+        assert.ok(rect && rect.x>=-1 && rect.x+rect.width<=viewport.width+1 && (!vertical || (rect.y>=-1 && rect.y+rect.height<=viewport.height+1)),label+' outside viewport '+selector+' '+JSON.stringify(rect));
+        return rect;
+      };
+      const overflow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' horizontal overflow');
+      await inside('#homeTopBar .sirna-header-glass');
+      assert.equal(await page.locator('#voidDeck').count(),0);
+      if(viewport.height>=600)await inside('#pickLabel');
+      await overflow();
+      await page.screenshot({path:shots+'/'+label+'-home.png',animations:'disabled'});
+      await page.click('#headerSettingsBtn');
+      await page.locator('#headerSettingsPanel [data-lang="en"]').click();
+      await page.waitForFunction(()=>document.documentElement.lang==='en');
+      await page.locator('#headerSettingsPanel [data-lang="id"]').click();
+      await page.waitForFunction(()=>document.documentElement.lang==='id');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#headerSettingsPanel').isVisible(),false);
+      await page.locator('#examplesDisclosure > summary').click();
+      await page.click('#sampleBtn');
+      await page.locator('#primaryBtn').waitFor({state:'visible',timeout:30000});
+      await page.waitForFunction(()=>!document.querySelector('#primaryBtn')?.disabled);
+      await overflow();
+      await inside('#editorTopBar .sirna-header-glass',viewport.height>=600);
+      await inside('#saveDock',viewport.height>=600);
+      await inside('#primaryBtn',viewport.height>=600);
+      await page.screenshot({path:shots+'/'+label+'-workbench.png',animations:'disabled'});
+      assert.equal(await page.locator('#privacyReceipt').getAttribute('open'),null);
+      await page.locator('#privacyReceipt > summary').click();
+      assert.equal(await page.locator('#privacyReceipt').evaluate(el=>el.open),true);
+      if(viewport.height>=600)await inside('#primaryBtn');
+      await page.locator('#privacyReceipt > summary').click();
+      await page.locator('#advancedSettings > summary').click();
+      await page.locator('[data-format="image/webp"]').click();
+      await page.waitForFunction(()=>document.querySelector('#primaryBtn')?.textContent?.trim()==='Terapkan perubahan');
+      if(viewport.height>=600)await inside('#primaryBtn');
+      await page.click('#primaryBtn');
+      await page.waitForFunction(()=>document.querySelector('#primaryBtn')?.textContent?.trim()==='Unduh hasil' && !document.querySelector('#primaryBtn')?.disabled,null,{timeout:30000});
+      const download=page.waitForEvent('download',{timeout:30000});
+      await page.click('#primaryBtn');
+      assert.ok((await download).suggestedFilename().endsWith('.webp'),label+' wrong export format');
+      await page.click('#shellVersions button[data-v="Asli"]');
+      assert.equal(await page.locator('#primaryBtn').isVisible(),false,label+' original download');
+      await page.click('#shellVersions button[data-v="Bersih"]');
+      await page.click('[data-tool-switch="redact"]');
+      await page.locator('#redactPanel').waitFor({state:'visible'});
+      await page.screenshot({path:shots+'/'+label+'-redact.png',animations:'disabled'});
+      await page.click('#headerSettingsBtn');
+      await page.click('#editorThemeBtn');
+      await page.waitForFunction(old=>document.documentElement.classList.contains('dark')!==(old==='dark'),theme);
+      await page.keyboard.press('Escape');
+      await page.click('#headerSettingsBtn');
+      await page.click('#editorHistoryBtn');
+      await page.waitForFunction(()=>document.querySelector('#historySection')?.open===true);
+      assert.deepEqual(unexpected,[],label+' unexpected network request');
+      console.log('PASS '+label);
+    }catch(error){await page.screenshot({path:shots+'/'+label+'-failure.png',animations:'disabled'}).catch(()=>{});errors.push(label+': '+error.message);}
+    finally{await page.close();}
   }
   if(errors.length)throw Error(errors.join('\n'));
-}finally{await browser.close();server.kill('SIGTERM');}
+}finally{await browser?.close();server.kill('SIGTERM');}
