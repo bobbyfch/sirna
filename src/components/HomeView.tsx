@@ -49,7 +49,8 @@ import {
   stripTrackingUrls,
   type LlmVaultEntry,
 } from "../engine/textclean";
-import { LangToggle, useI18n } from "../i18n";
+import { useI18n } from "../i18n";
+import { AppHeader } from "./AppHeader";
 import type { HomeMode } from "../types";
 
 interface HomeViewProps {
@@ -119,13 +120,13 @@ const HOME_MODES: Array<{
 }> = [
   {
     id: "all",
-    label: "Sirnakan",
-    labelEn: "Strip Clean",
+    label: "Bersihkan",
+    labelEn: "Clean files",
     icon: Sparkle,
-    title: "Jatuhkan file apa saja untuk disirnakan",
-    titleEn: "Drop anything to erase its trace",
-    subtitle: "Hapus GPS, EXIF, Motion Photo, label AI, lampiran tersembunyi & nama file asli.",
-    subtitleEn: "Strip GPS, EXIF, Motion Photos, AI labels, hidden attachments & filename traces.",
+    title: "Pilih atau jatuhkan file",
+    titleEn: "Choose or drop files",
+    subtitle: "Bersihkan metadata, lokasi, dan informasi file yang terdeteksi.",
+    subtitleEn: "Remove detected metadata, location and file information.",
     formats: "JPG · PNG · WebP · HEIC · SVG · MP4 · PDF · Office · Audio",
     formatsEn: "JPG · PNG · WebP · HEIC · SVG · MP4 · PDF · Office · Audio",
     cta: "Pilih File",
@@ -134,7 +135,7 @@ const HOME_MODES: Array<{
   {
     id: "redact",
     label: "Sensor & Blur",
-    labelEn: "Blur & Redact",
+    labelEn: "Redact",
     icon: EyeSlash,
     title: "Sensor wajah, area intim, NIK, atau QR secara presisi",
     titleEn: "Blur or redact faces, intimate areas, IDs, or QR precisely",
@@ -148,7 +149,7 @@ const HOME_MODES: Array<{
   {
     id: "docs",
     label: "Dokumen & Audio",
-    labelEn: "Docs & Audio",
+    labelEn: "Docs & audio",
     icon: FilePdf,
     title: "Bersihkan PDF, media Office, atau samarkan suara",
     titleEn: "Scrub PDFs, Office media, or disguise voice",
@@ -161,8 +162,8 @@ const HOME_MODES: Array<{
   },
   {
     id: "text",
-    label: "Vault AI & Link",
-    labelEn: "AI Vault & Links",
+    label: "Teks & tautan",
+    labelEn: "Text & links",
     icon: TextAa,
     title: "Anonimkan prompt AI, log, & cek link berbahaya",
     titleEn: "Anonymize AI prompts, logs & inspect links",
@@ -405,7 +406,7 @@ export function HomeView({
   const hasBurnableData = queueCount > 0 || history.length > 0 || rawText.length > 0 || llmVault.length > 0;
 
   return (
-    <div className="motion-view min-h-dvh flex flex-col">
+    <div className="min-h-dvh flex flex-col">
       {swUpdateReady && (
         <div
           id="swUpdateBanner"
@@ -425,105 +426,14 @@ export function HomeView({
         </div>
       )}
 
-      {/* Obsidian Header (Liquid Glass + RAM-Only Badge + Auto-Burn + Burn Action + ID/EN) */}
-      <header className="sticky top-0 z-40 border-b border-[var(--line)] glass-chrome pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
-          <div className="flex items-center gap-2 min-w-0">
-            <img
-              src="/assets/logo.svg"
-              alt=""
-              width={28}
-              height={28}
-              className="h-7 w-7 rounded-[8px] shrink-0 shadow-[0_6px_14px_-6px_rgba(9,9,11,0.45)]"
-            />
-            <span className="text-[16px] font-extrabold tracking-[-0.04em]">Sirna</span>
-            <span className="telemetry-mono rounded-md border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-[0.12em] text-[var(--muted)]">
-              ZERO-TRACE
-            </span>
-            <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-0.5 telemetry-mono text-[10px] font-bold text-[var(--muted)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--clean)] local-pulse" aria-hidden="true" />
-              {saveHistory ? t("0 KB · LOKAL", "0 KB · LOCAL") : t("0 B DISK · RAM-ONLY", "0 B DISK · RAM-ONLY")}
-            </span>
-          </div>
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            <LangToggle compact />
-            <button
-              type="button"
-              id="autoBurnBtn"
-              onClick={onCycleAutoBurn}
-              aria-label={t(
-                `Auto-Burn saat idle (${autoBurnMinutes === 0 ? "Mati" : `${autoBurnMinutes} menit`})`,
-                `Idle Auto-Burn (${autoBurnMinutes === 0 ? "Off" : `${autoBurnMinutes}m`})`,
-              )}
-              title={t("Auto-Burn saat idle: Mati / 5 menit / 15 menit", "Idle Auto-Burn: Off / 5m / 15m")}
-              className={`inline-flex h-8 sm:h-9 items-center gap-1 rounded-full border px-2 sm:px-2.5 telemetry-mono text-[11px] font-bold transition-colors ${
-                autoBurnMinutes > 0
-                  ? "border-[var(--clean)]/40 bg-[var(--clean-soft)] text-[var(--clean)]"
-                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]"
-              }`}
-            >
-              <Clock className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                {autoBurnLeftSec !== null
-                  ? fmtBurnClock(autoBurnLeftSec)
-                  : autoBurnMinutes > 0
-                    ? `${autoBurnMinutes}m`
-                    : "Auto"}
-              </span>
-            </button>
-            <button
-              type="button"
-              id="burnSessionBtn"
-              onClick={onBurnSession}
-              aria-label={t("Hanguskan sesi, RAM, dan riwayat", "Burn session, RAM, and history")}
-              title={t("Burn Session (2×Esc) — Kosongkan RAM, riwayat & vault", "Burn Session (2×Esc) — Wipe RAM, history & vault")}
-              className={`inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border px-2 sm:px-3 text-xs font-bold transition-colors ${
-                hasBurnableData
-                  ? "border-[var(--danger)]/40 bg-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white"
-                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--danger)]/50 hover:text-[var(--danger)]"
-              }`}
-            >
-              <Flame className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline">Burn</span>
-            </button>
-            <a
-              href="https://github.com/bobbyfch/sirna"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t("Lihat kode sumber di GitHub", "View open-source code on GitHub")}
-              title={t("Open Source di GitHub", "Open Source on GitHub")}
-              className="hidden sm:grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--brand)]"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
-              </svg>
-            </a>
-            <button
-              type="button"
-              id="themeBtn"
-              onClick={onToggleTheme}
-              aria-label={dark ? t("Ganti ke mode terang", "Switch to light mode") : t("Ganti ke mode gelap", "Switch to dark mode")}
-              aria-pressed={dark}
-              className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:border-[var(--brand)]"
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              id="topAddBtn"
-              onClick={onPickFiles}
-              className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full bg-[var(--ink)] px-3 sm:px-4 text-[12.5px] sm:text-[13px] font-bold text-[var(--bg)] transition-opacity hover:opacity-88"
-            >
-              <Plus className="h-4 w-4" />
-              <span>{t("File", "File")}</span>
-            </button>
-          </div>
-        </div>
-      </header>
+      <AppHeader dark={dark} onToggleTheme={onToggleTheme} onAddFiles={onPickFiles}
+        onHistory={() => document.getElementById("historySection")?.scrollIntoView({ block: "start" })}
+        hasSession={hasBurnableData} onBurnSession={onBurnSession}
+        autoBurnMinutes={autoBurnMinutes} autoBurnLeftSec={autoBurnLeftSec} onCycleAutoBurn={onCycleAutoBurn} />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6 pb-12">
         {/* Centered Airlock Hero & Single Action Stage */}
-        <section id="heroSection" className="sirna-hero pt-8 sm:pt-14 pb-6 text-center">
+        <section id="heroSection" className="sirna-hero pt-5 sm:pt-10 pb-6 text-center">
           <div className="mb-3.5 flex flex-col items-center gap-2">
             <button
               type="button"
@@ -531,7 +441,7 @@ export function HomeView({
               aria-expanded={airgapOpen}
               aria-controls="airgapPanel"
               onClick={() => setAirgapOpen(v => !v)}
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3.5 py-1.5 telemetry-mono text-[10.5px] font-bold text-[var(--ink)] shadow-2xs transition-colors hover:border-[var(--clean)]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
             >
               {isOnline ? (
                 <span className="h-2 w-2 rounded-full bg-[var(--clean)] local-pulse" aria-hidden="true" />
@@ -540,8 +450,8 @@ export function HomeView({
               )}
               <span>
                 {isOnline
-                  ? t("0 B OUT · AIRGAP LOKAL · KLIK AUDIT", "0 B OUT · LOCAL AIRGAP · INSPECT")
-                  : t("OFFLINE · AIRGAP AKTIF · 100% LOKAL", "OFFLINE · AIRGAP ACTIVE · 100% LOCAL")}
+                  ? t("Diproses di perangkat · Detail", "On-device processing · Details")
+                  : t("Offline · Diproses di perangkat", "Offline · On-device processing")}
               </span>
             </button>
 
@@ -589,15 +499,12 @@ export function HomeView({
             )}
           </div>
 
-          <h1 className="mx-auto max-w-3xl text-[clamp(34px,5.6vw,60px)] font-extrabold leading-[1.04] tracking-[-0.045em]">
-            {t("Hilangkan jejak.", "Strip every trace.")}<br />
-            <span className="text-[var(--muted)]">{t("Sirna tak berbekas.", "Gone without a trace.")}</span>
+          <h1 className="mx-auto max-w-3xl text-[clamp(32px,5vw,54px)] font-extrabold leading-[1.08] tracking-[-0.045em]">
+            {t("Privasi, lebih sederhana.", "Privacy, made simple.")}
           </h1>
-          <p className="mx-auto mt-3 max-w-xl text-[15px] sm:text-[16.5px] leading-relaxed text-[var(--muted)]">
-            {t(
-              "Ruang privasi tanpa jejak di browser: lucuti metadata, GPS, label AI, rahasia prompt, dan sidik jari file jadi anonim.",
-              "A zero-trace browser airlock: expose and strip metadata, GPS, AI labels, prompt secrets, and file fingerprints.",
-            )}
+          <p className="mx-auto mt-2.5 max-w-lg text-sm sm:text-base leading-relaxed text-[var(--muted)]">
+            {t("Bersihkan metadata dan lindungi informasi sensitif tanpa mengunggah file.",
+               "Remove metadata and protect sensitive information without uploading files.")}
           </p>
 
           {saveHistory && localStats.filesCleaned > 0 && (
@@ -650,15 +557,15 @@ export function HomeView({
           )}
 
           {/* Goal-First Quick Intent Pills */}
-          <div className="sirna-goals mx-auto mt-8 max-w-[720px]">
+          <div className="sirna-goals mx-auto mt-5 max-w-[720px]">
             <p className="mb-2 text-[11.5px] font-semibold text-[var(--muted)]">
-              {t("Pilih ruang sanitasi", "Choose sanitization mode")}
+              {t("Apa yang ingin kamu lakukan?", "What would you like to do?")}
             </p>
             <div
               id="homeModeRail"
               role="group"
               aria-label={t("Pilih tujuan cepat", "Choose quick goal")}
-              className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+              className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
             >
               {HOME_MODES.map(m => {
                 const Icon = m.icon;
@@ -670,10 +577,10 @@ export function HomeView({
                     data-home-mode={m.id}
                     aria-pressed={active}
                     onClick={() => onChangeHomeMode(m.id)}
-                    className={`relative inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border px-3 py-2 text-[12px] font-bold transition-all ${
+                    className={`relative inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors ${
                       active
-                        ? "border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-ink)] shadow-2xs"
-                        : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--brand)]/50 hover:text-[var(--ink)]"
+                        ? "bg-[var(--brand)] text-[var(--brand-ink)]"
+                        : "bg-[var(--subtle)] text-[var(--ink)] hover:bg-[var(--brand-soft)]"
                     }`}
                   >
                     <Icon weight="duotone" className="h-3.5 w-3.5 shrink-0" />
@@ -684,25 +591,8 @@ export function HomeView({
             </div>
           </div>
 
-          {/* Compact 3-Step Void Airlock Pipeline Indicator */}
-          {homeMode !== "text" && (
-            <div className="mx-auto mt-3 flex max-w-[720px] flex-wrap items-center justify-center gap-x-2 gap-y-1 telemetry-mono text-[10.5px] font-bold text-[var(--muted)]">
-              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-0.5 text-[var(--ink)]">
-                01 {t("X-Ray Jejak", "Trace X-Ray")}
-              </span>
-              <span aria-hidden="true">→</span>
-              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-0.5 text-[var(--ink)]">
-                02 {t("Strip + Acak Hex", "Strip + Hex Name")}
-              </span>
-              <span aria-hidden="true">→</span>
-              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--clean)]/30 bg-[var(--clean-soft)] px-2 py-0.5 text-[var(--clean)]">
-                03 {t("0 Jejak RAM", "0 Trace RAM")}
-              </span>
-            </div>
-          )}
-
           {/* Primary Universal Stage Card */}
-          <div className="sirna-stage mx-auto mt-3 max-w-[720px] rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_20px_50px_-36px_rgba(9,9,11,0.18)]">
+          <div className="sirna-stage mx-auto mt-3 max-w-[720px]">
             {homeMode === "text" ? (
               <div id="textCleanerStage" className="flex flex-col gap-3 rounded-[16px] bg-[var(--bg)] p-4 sm:p-5 text-left">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -971,74 +861,6 @@ export function HomeView({
               </div>
             ) : (
               <div className="flex flex-col gap-2.5 text-left">
-                {/* Compact Airlock Mode Bar: Strip vs Void & Instant Void Toggle */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--line)] bg-[var(--bg)] px-2.5 py-2">
-                  <div
-                    role="group"
-                    aria-label={t("Tingkat sanitasi", "Sanitization level")}
-                    className="inline-flex rounded-[10px] bg-[var(--subtle)] p-0.5"
-                  >
-                    <button
-                      type="button"
-                      data-home-profile="privacy"
-                      aria-pressed={profile !== "deep"}
-                      onClick={() => onChangeProfile("privacy")}
-                      className={`h-7 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
-                        profile !== "deep"
-                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-2xs"
-                          : "text-[var(--muted)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      {t("Strip (Lossless)", "Strip (Lossless)")}
-                    </button>
-                    <button
-                      type="button"
-                      data-home-profile="deep"
-                      aria-pressed={profile === "deep"}
-                      onClick={() => onChangeProfile("deep")}
-                      className={`h-7 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
-                        profile === "deep"
-                          ? "bg-[var(--brand)] text-[var(--brand-ink)] shadow-2xs"
-                          : "text-[var(--muted)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      {t("Sirna Total (±1 LSB)", "Zero-Trace (±1 LSB)")}
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <label
-                      htmlFor="instantVoidToggle"
-                      className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-[var(--ink)]"
-                      title={t(
-                        "Langsung bersihkan & unduh nama acak hex otomatis setelah file dijatuhkan",
-                        "Automatically strip and download randomized hex files right after drop",
-                      )}
-                    >
-                      <Zap className="h-3.5 w-3.5 text-[var(--clean)]" />
-                      <span>{t("Auto-Sirna", "Instant Strip")}</span>
-                    </label>
-                    <button
-                      id="instantVoidToggle"
-                      type="button"
-                      role="switch"
-                      aria-checked={instantVoid}
-                      onClick={() => onToggleInstantVoid(!instantVoid)}
-                      className={`relative inline-flex h-5.5 w-10 shrink-0 items-center rounded-full transition-colors ${
-                        instantVoid ? "bg-[var(--clean)]" : "bg-[var(--subtle)] border border-[var(--line)]"
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 rounded-full shadow-xs transition-transform ${
-                          instantVoid
-                            ? "translate-x-[20px] bg-[#050506]"
-                            : "translate-x-[2px] bg-[var(--ink)]"
-                        }`}
-                      />
-                    </button>
-                  </div>
-                </div>
-
                 <div
                   id="dropZone"
                   role="button"
@@ -1055,18 +877,14 @@ export function HomeView({
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
-                  className={`void-stage-grid void-chamber flex flex-col items-center justify-center rounded-[16px] border-[1.5px] border-dashed px-5 py-8 sm:py-10 text-center transition-colors select-none cursor-pointer ${
+                  className={`sirna-drop-surface flex flex-col items-center justify-center rounded-[16px] border-[1.5px] border-dashed px-4 py-5 sm:py-8 text-center transition-colors select-none cursor-pointer ${
                     dragging
                       ? "border-[var(--clean)] bg-[var(--clean-soft)]/30"
                       : "border-[var(--ink)]/20 hover:border-[var(--clean)]/60"
                   }`}
                 >
-                  <span className="void-reticle top-2.5 left-2.5 border-t-2 border-l-2 rounded-tl-[3px]" aria-hidden="true" />
-                  <span className="void-reticle top-2.5 right-2.5 border-t-2 border-r-2 rounded-tr-[3px]" aria-hidden="true" />
-                  <span className="void-reticle bottom-2.5 left-2.5 border-b-2 border-l-2 rounded-bl-[3px]" aria-hidden="true" />
-                  <span className="void-reticle bottom-2.5 right-2.5 border-b-2 border-r-2 rounded-br-[3px]" aria-hidden="true" />
 
-                  <div className="grid h-12 w-12 place-items-center rounded-[14px] border border-white/15 bg-gradient-to-br from-[#23232A] via-[#111114] to-[#070709] text-white shadow-[0_12px_26px_-12px_rgba(9,9,11,0.55)]">
+                  <div className="grid h-12 w-12 place-items-center text-[var(--ink)]">
                     {homeMode === "redact" ? (
                       <EyeSlash weight="duotone" className="h-6 w-6" />
                     ) : homeMode === "docs" ? (
@@ -1129,6 +947,82 @@ export function HomeView({
                     {isEn ? activeCfg.formatsEn : activeCfg.formats}
                   </p>
                 </div>
+                <details className="sirna-import-settings">
+                  <summary className="min-h-11 flex items-center justify-between gap-2 px-2 text-xs font-semibold cursor-pointer">
+                    <span>{t("Pengaturan pembersihan", "Cleaning options")}</span>
+                    <span className="text-[var(--muted)]">{profile === "deep" ? t("Mendalam", "Deep clean") : t("Standar", "Standard")}{instantVoid ? " · Auto" : ""}</span>
+                  </summary>
+                {/* Compact Airlock Mode Bar: Strip vs Void & Instant Void Toggle */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--subtle)] px-3 py-2">
+                  <div
+                    role="group"
+                    aria-label={t("Tingkat sanitasi", "Sanitization level")}
+                    className="inline-flex rounded-[10px] bg-[var(--subtle)] p-0.5"
+                  >
+                    <button
+                      type="button"
+                      data-home-profile="privacy"
+                      aria-pressed={profile !== "deep"}
+                      onClick={() => onChangeProfile("privacy")}
+                      className={`min-h-11 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
+                        profile !== "deep"
+                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-2xs"
+                          : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {t("Standar", "Standard")}
+                    </button>
+                    <button
+                      type="button"
+                      data-home-profile="deep"
+                      aria-pressed={profile === "deep"}
+                      onClick={() => onChangeProfile("deep")}
+                      className={`min-h-11 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
+                        profile === "deep"
+                          ? "bg-[var(--brand)] text-[var(--brand-ink)] shadow-2xs"
+                          : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {t("Mendalam", "Deep clean")}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="instantVoidToggle"
+                      className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-[var(--ink)]"
+                      title={t(
+                        "Langsung bersihkan & unduh nama acak hex otomatis setelah file dijatuhkan",
+                        "Automatically strip and download randomized hex files right after drop",
+                      )}
+                    >
+                      <Zap className="h-3.5 w-3.5 text-[var(--clean)]" />
+                      <span>{t("Otomatis unduh", "Auto-download")}</span>
+                    </label>
+                    <button
+                      id="instantVoidToggle"
+                      type="button"
+                      role="switch"
+                      aria-label={t("Bersihkan dan unduh otomatis", "Automatically clean and download")}
+                      aria-checked={instantVoid}
+                      onClick={() => onToggleInstantVoid(!instantVoid)}
+                      className={`relative inline-flex h-8 w-12 shrink-0 items-center rounded-full transition-colors ${
+                        instantVoid ? "bg-[var(--clean)]" : "bg-[var(--subtle)] border border-[var(--line)]"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 rounded-full shadow-xs transition-transform ${
+                          instantVoid
+                            ? "translate-x-[28px] bg-[#050506]"
+                            : "translate-x-[4px] bg-[var(--ink)]"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                  <p className="px-3 pb-2 text-xs leading-relaxed text-[var(--muted)]">{t("Mode mendalam dapat mengubah piksel atau mengode ulang file. Hasil tetap perlu ditinjau.", "Deep cleaning may modify pixels or re-encode files. Review the result before sharing.")}</p>
+                </details>
               </div>
             )}
           </div>

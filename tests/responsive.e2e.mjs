@@ -15,6 +15,21 @@ try {
     const page = await browser.newPage({viewport:{width,height:800},acceptDownloads:true});
     page.on('pageerror',e=>errors.push(width+': '+e.message));
     await page.goto(url,{waitUntil:'networkidle'});
+    const checkHeader = async (id) => {
+      const bounds = await page.locator(id + ' .sirna-header-glass').boundingBox();
+      if (!bounds || bounds.x < 0 || bounds.x + bounds.width > width + 1) throw Error('Header overflow @'+width);
+      for (const b of await page.locator(id + ' .sirna-header-glass button').all()) {
+        const box = await b.boundingBox();
+        if (!box || box.height < 44 || box.x < 0 || box.x + box.width > width + 1) throw Error('Header control geometry @'+width);
+      }
+    };
+    await checkHeader('#homeTopBar');
+    await page.click('#headerSettingsBtn');
+    await page.locator('#headerSettingsPanel [data-lang="en"]').click();
+    if ((await page.locator('html').getAttribute('lang')) !== 'en') throw Error('Language failed @'+width);
+    await page.locator('#headerSettingsPanel [data-lang="id"]').click();
+    await page.keyboard.press('Escape');
+    if (await page.locator('#headerSettingsPanel').isVisible()) throw Error('Escape did not dismiss @'+width);
     await page.click('#sampleBtn');
     await page.locator('#primaryBtn').waitFor({state:'visible',timeout:30000});
     await page.waitForFunction(()=>!document.querySelector('#primaryBtn').disabled);
@@ -23,7 +38,10 @@ try {
     const dock=await page.locator('#saveDock').boundingBox();
     if(!dock || dock.x<0 || dock.x+dock.width>width+1)throw Error('Download out of viewport @'+width);
     const theme=await page.locator('html').getAttribute('class');
+    await checkHeader('#editorTopBar');
+    await page.click('#headerSettingsBtn');
     await page.click('#editorThemeBtn');
+    await page.keyboard.press('Escape');
     if((await page.locator('html').getAttribute('class'))===theme)throw Error('Editor theme not switching @'+width);
     await page.locator('#advancedSettings summary').click();
     await page.locator('[data-format="image/webp"]').click();
@@ -38,6 +56,7 @@ try {
     const enabled=await page.locator('#primaryBtn').isVisible();
     if(enabled)throw Error('Original version must not be downloadable @'+width);
     await page.click('#shellVersions button[data-v="Bersih"]');
+    await page.click('#headerSettingsBtn');
     await page.click('#editorHistoryBtn');
     if(await page.locator('#historySection').evaluate(el=>el.classList.contains('hidden')))throw Error('History inaccessible @'+width);
     await page.close();

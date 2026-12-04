@@ -133,6 +133,11 @@ const ACCEPT_IMAGES =
   "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif,image/tiff,image/svg+xml,.heic,.heif,.tif,.tiff,.svg";
 
 export function App() {
+  return <I18nProvider><AppContent /></I18nProvider>;
+}
+
+function AppContent() {
+  const { t } = useI18n();
   const [dark, setDark] = useState<boolean>(() =>
     typeof document !== "undefined" ? document.documentElement.classList.contains("dark") : false,
   );
@@ -566,18 +571,18 @@ export function App() {
       if (cleanedCount === 0 && alreadyCleanCount > 0) {
         showToast(
           alreadyCleanCount === 1
-            ? "Sudah bersih ✓ Tidak terdeteksi AI atau metadata"
-            : `${alreadyCleanCount} file sudah bersih ✓ Tidak perlu diproses`,
+            ? t("Tidak ada penanda terdeteksi ✓", "No markers detected ✓")
+            : t(`${alreadyCleanCount} file tidak perlu diproses ✓`, `${alreadyCleanCount} files did not need processing ✓`),
         );
       } else if (created.length === 1) {
-        showToast("Beres ✓ 1 file bersih");
+        showToast(t("File selesai diproses ✓", "File processed ✓"));
         if (cleanedCount > 0) void celebratePrivacyWin();
       } else {
-        showToast(`Beres ✓ ${cleanedCount} dibersihkan${alreadyCleanCount ? `, ${alreadyCleanCount} sudah bersih` : ""}`);
+        showToast(t(`${cleanedCount} file diproses ✓`, `${cleanedCount} files processed ✓`));
         if (cleanedCount > 0) void celebratePrivacyWin();
       }
     },
-    [cleanOneItem, homeMode, inspectSafe, options, showToast],
+    [cleanOneItem, homeMode, inspectSafe, options, showToast, t],
   );
 
   /* Global Paste (⌘V / Ctrl+V) */
@@ -1436,8 +1441,8 @@ export function App() {
     } catch {
       /* ignore clipboard permission */
     }
-    showToast("Sesi hangus ✓ RAM, riwayat & vault dikosongkan");
-  }, [showToast]);
+    showToast(t("Sesi dihapus ✓", "Session cleared ✓"));
+  }, [showToast, t]);
 
   const burnSessionRef = useRef(handleBurnSession);
   burnSessionRef.current = handleBurnSession;
@@ -1555,7 +1560,6 @@ export function App() {
   const pickerAccept = homeMode === "redact" ? ACCEPT_IMAGES : ACCEPT_ALL;
 
   return (
-    <I18nProvider>
     <MotionConfig reducedMotion="user">
       {originTrust.status === "unofficial-mirror" && (
         <UnofficialMirrorAlert officialUrl={originTrust.officialUrl} isFramed={originTrust.isFramed} />
@@ -1568,7 +1572,7 @@ export function App() {
         >
           <div className="rounded-2xl border border-[#34D399]/35 bg-[#0E0E11] px-6 py-4 text-center shadow-2xl">
             <p className="telemetry-mono text-xs font-extrabold tracking-[0.14em] text-[#34D399]">
-              SIRNA · 0 B IN RAM
+              {t("MENGHAPUS SESI", "CLEARING SESSION")}
             </p>
           </div>
         </div>
@@ -1745,6 +1749,7 @@ export function App() {
         position="bottom-right"
         theme={dark ? "dark" : "light"}
         richColors
+        duration={2800}
         toastOptions={{
           style: {
             borderRadius: "16px",
@@ -1755,6 +1760,5 @@ export function App() {
         }}
       />
     </MotionConfig>
-    </I18nProvider>
   );
 }

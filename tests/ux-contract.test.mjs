@@ -29,15 +29,16 @@ test('Sirna v2 Workbench preserves file-first, 4-tool rail, version chips and ex
   assert.match(wb, /Unduh hasil/);
   assert.match(wb, /Sedang melihat versi asli/);
   assert.match(home, /id="airgapPill"/);
-  assert.match(home, /id="burnSessionBtn"/);
-  assert.match(home, /id="autoBurnBtn"/);
+  const header = await text("src/components/AppHeader.tsx");
+  assert.match(home, /<AppHeader/);
+  assert.match(header, /id="burnSessionBtn"/);
+  assert.match(header, /id="autoBurnBtn"/);
   assert.match(home, /id="instantVoidToggle"/);
   assert.match(home, /id="voidDeck"/);
   assert.match(home, /id="ephemeralToggle"/);
   assert.match(home, /id="llmVaultBtn"/);
   assert.match(home, /id="customTermsInput"/);
-  assert.match(wb, /id="burnSessionBtn"/);
-  assert.match(wb, /id="autoBurnBtn"/);
+  assert.match(wb, /<AppHeader/);
   assert.match(wb, /id="voidDiffCard"/);
   assert.match(wb, /id="downloadBurnBtn"/);
   const sw = await text('public/sw.js');
@@ -65,4 +66,20 @@ test('Sirna Zero-Trace SEO, Obsidian branding, reduced-motion and reduced-transp
   assert.match(manifest, /"theme_color":"#0B0B0D"/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/);
+});
+
+test('Quiet Privacy shares a borderless header, contextual toolbar and qualified results', async () => {
+  const header = await text('src/components/AppHeader.tsx');
+  const wb = await text('src/components/Workbench.tsx');
+  const home = await text('src/components/HomeView.tsx');
+  const css = await text('src/style.css');
+  assert.match(header, /aria-expanded=\{open\}/);
+  assert.match(header, /document\.addEventListener\("pointerdown"/);
+  assert.match(header, /trigger\.current\?\.focus\(\)/);
+  assert.match(css, /\.sirna-header-glass, \.sirna-tool-rail \{[^}]*border: 0/s);
+  assert.match(css, /height: 44px; min-width: 44px/);
+  assert.ok(wb.indexOf('id="toolBar"') > wb.indexOf('Media Stage'));
+  assert.doesNotMatch(wb, /Safe to share · 0 traces left/);
+  assert.match(home, /Privacy, made simple/);
+  assert.match(home, /sirna-import-settings/);
 });

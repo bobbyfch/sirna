@@ -134,7 +134,7 @@ html.dark {
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--glass-specular) 38%, transparent) 0%, transparent 48%),
     var(--glass);
-  border: 1px solid var(--glass-border);
+  border: 0;
   box-shadow:
     inset 0 1px 0 var(--glass-specular),
     0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
@@ -374,4 +374,84 @@ html.dark .btn-brand-primary {
 }
 @media (prefers-contrast: more) {
   .sirna-goals button { border-width: 2px; }
+}
+
+/* Quiet Privacy — single glass material, no nested chrome. */
+.sirna-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  flex: none;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px));
+}
+.sirna-header-frame { position: relative; max-width: 1024px; margin-inline: auto; }
+#editorTopBar .sirna-header-frame { max-width: 1440px; }
+.sirna-header-glass, .sirna-tool-rail {
+  background: var(--surface);
+  border: 0;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--glass-specular) 65%, transparent), 0 8px 24px -16px rgba(0,0,0,.32);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sirna-header-glass, .sirna-tool-rail {
+    background: linear-gradient(160deg, color-mix(in srgb, var(--glass-specular) 28%, transparent), transparent 60%), color-mix(in srgb, var(--surface) 64%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+  }
+}
+.sirna-header-glass {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 5px 6px 5px 12px; border-radius: 999px;
+}
+.sirna-header-brand, .sirna-header-actions, .sirna-back-action {
+  display: flex; align-items: center; gap: 6px; flex: none;
+}
+.sirna-header-brand { font-weight: 800; font-size: 17px; letter-spacing: -.045em; white-space: nowrap; }
+.sirna-header-brand img { border-radius: 8px; flex: none; }
+.sirna-back-action { min-height: 44px; padding-inline: 2px 5px; }
+.sirna-icon-action, .sirna-add-action {
+  position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center;
+  height: 44px; min-width: 44px; border: 0; border-radius: 999px; background: transparent;
+}
+.sirna-icon-action:hover, .sirna-icon-action[aria-expanded="true"], .sirna-back-action:hover { background: var(--brand-soft); }
+.sirna-add-action { gap: 4px; padding-inline: 12px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 750; }
+.sirna-add-action:hover { opacity: .85; }
+.sirna-danger-action { color: var(--danger); }
+.sirna-timer-dot { position: absolute; right: 5px; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--clean); }
+.sirna-settings {
+  position: absolute; z-index: 2; inset-inline-end: 0; top: calc(100% + 8px);
+  width: min(330px, 100%); max-height: calc(100dvh - 100px - env(safe-area-inset-top, 0px));
+  overflow-y: auto; border-radius: 24px; padding: 12px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 18px 52px rgba(0,0,0,.24);
+}
+.sirna-settings-heading { font-size: 16px; font-weight: 750; padding: 6px 10px 8px; }
+.sirna-setting-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; text-align: start; padding: 4px 10px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+.sirna-setting-row > svg { flex: none; }
+.sirna-setting-row > span { flex: 1; min-width: 0; }
+.sirna-setting-row small { color: var(--muted); font-size: 12px; flex: none; }
+button.sirna-setting-row:hover, a.sirna-setting-row:hover { background: var(--subtle); }
+.sirna-language-choice { display: flex; gap: 2px; flex: none; }
+.sirna-language-choice button { min-height: 44px; min-width: 44px; border-radius: 999px; color: var(--muted); }
+.sirna-language-choice button[aria-pressed="true"] { background: var(--subtle); color: var(--ink); }
+.sirna-settings-note { display: flex; align-items: center; gap: 8px; padding: 10px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.sirna-settings-note svg { flex: none; color: var(--clean); }
+.sirna-tool-active { background: var(--brand-soft); }
+.sirna-tool-rail button[aria-pressed="true"] { color: var(--ink); }
+.sirna-stage { box-shadow: none; }
+.sirna-drop-surface { background: var(--surface); }
+.sirna-hero::before { opacity: .55; }
+.darkroom-matte { background-image: none; }
+#historySection { scroll-margin-top: 90px; }
+.sirna-import-settings summary { list-style: none; }
+.sirna-import-settings summary::before { content: "+"; color: var(--muted); font-size: 18px; }
+.sirna-import-settings[open] summary::before { content: "−"; }
+.sirna-import-settings summary > span:first-of-type { margin-inline-end: auto; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .sirna-header-glass, .sirna-tool-rail { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  .sirna-settings { box-shadow: 0 0 0 1px var(--line); }
+  .sirna-tool-rail button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: -2px; }
+}
+@media (max-width: 360px) {
+  .sirna-header-glass { gap: 4px; padding-inline-start: 8px; }
+  .sirna-header-actions { gap: 2px; }
+  .sirna-add-action { padding-inline: 9px; }
 }

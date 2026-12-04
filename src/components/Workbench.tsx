@@ -79,7 +79,8 @@ import { detectOriginSummary } from "../engine/brands";
 import { inspectUrlSafety, redactSensitiveText } from "../engine/textclean";
 import type { OriginTrustReport } from "../engine/originGuard";
 import { integrityOf } from "../inspection";
-import { LangToggle, useI18n } from "../i18n";
+import { useI18n } from "../i18n";
+import { AppHeader } from "./AppHeader";
 import { BrandChip, BrandLogoMark, OriginCard } from "./BrandChip";
 import { MetadataHost } from "./MetadataHost";
 import { RedactionCanvas } from "./RedactionCanvas";
@@ -698,140 +699,10 @@ export function Workbench({
   };
 
   return (
-    <div id="panel-cleaner" className="motion-view min-h-dvh flex flex-col lg:h-dvh lg:overflow-hidden">
-      {/* Top Command Bar */}
-      <header
-        id="editorTopBar"
-        className="sticky top-0 z-40 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 border-b border-[var(--line)] glass-chrome px-3 sm:px-4 py-2 pt-[calc(8px+env(safe-area-inset-top))]"
-      >
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            id="editorBackBtn"
-            onClick={onBack}
-            aria-label={t("Kembali ke beranda", "Back to home")}
-            className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 sm:px-3 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{t("Beranda", "Home")}</span>
-          </button>
-          <div className="hidden sm:flex items-center gap-1.5 pl-1 text-[13.5px]">
-            <img src="/assets/logo.svg" alt="" width={20} height={20} className="h-5 w-5 rounded-[5px]" />
-            <strong className="font-extrabold tracking-[-0.03em]">Sirna</strong>
-          </div>
-        </div>
-
-        {/* 4-Tool Segmented Rail (Liquid Glass WWDC 2026) */}
-        <div
-          id="toolBar"
-          role="group"
-          aria-label="Ganti alat"
-          className="order-3 lg:order-2 grid w-full lg:w-auto grid-cols-4 lg:inline-flex items-center gap-1 rounded-full glass-pill p-1"
-        >
-          {(
-            [
-              { id: "clean", label: t("Bersihkan", "Clean"), icon: Sparkles, nonImgOk: true },
-              { id: "redact", label: t("Sensor", "Redact"), icon: EyeOff, nonImgOk: false },
-              { id: "meta", label: "Metadata", icon: SlidersHorizontal, nonImgOk: false },
-              { id: "watermark", label: "Watermark", icon: Wand2, nonImgOk: false },
-            ] as const
-          ).map(tool => {
-            const Icon = tool.icon;
-            const disabled = selected.kind !== "image" && !tool.nonImgOk;
-            const active = activeTool === tool.id;
-            return (
-              <button
-                key={tool.id}
-                type="button"
-                data-tool-switch={tool.id}
-                disabled={disabled}
-                aria-pressed={active}
-                onClick={() => onSwitchTool(tool.id)}
-                className={`relative inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-1.5 sm:px-3 text-[11px] sm:text-xs font-bold transition-colors truncate ${
-                  active ? "text-[var(--brand)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="workbenchToolPill"
-                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                    className="glass-pill-active absolute inset-0 rounded-full"
-                    aria-hidden="true"
-                  />
-                )}
-                <Icon className="relative z-10 hidden sm:inline h-3.5 w-3.5 shrink-0" />
-                <span className="relative z-10 truncate">{tool.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <nav className="order-2 lg:order-3 flex items-center gap-1 sm:gap-1.5 shrink-0" aria-label={t("Aksi editor", "Editor actions")}>
-          <LangToggle compact />
-          <button
-            type="button"
-            id="editorHistoryBtn"
-            onClick={onOpenHistory}
-            aria-label={t("Lihat hasil terakhir", "View recent files")}
-            className="inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-3 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
-          >
-            <History className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t("Riwayat", "Recent")}</span>
-          </button>
-          <button
-            type="button"
-            id="autoBurnBtn"
-            onClick={onCycleAutoBurn}
-            aria-label={t("Timer Auto-Burn saat idle", "Idle Auto-Burn timer")}
-            title={t("Auto-Burn saat idle: Mati / 5 menit / 15 menit", "Idle Auto-Burn: Off / 5m / 15m")}
-            className={`inline-flex h-8 sm:h-9 items-center gap-1 rounded-full border px-2 telemetry-mono text-[11px] font-bold ${
-              autoBurnMinutes > 0
-                ? "border-[var(--clean)]/40 bg-[var(--clean-soft)] text-[var(--clean)]"
-                : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]"
-            }`}
-          >
-            <Clock className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">
-              {autoBurnLeftSec !== null
-                ? `${String(Math.floor(autoBurnLeftSec / 60)).padStart(2, "0")}:${String(autoBurnLeftSec % 60).padStart(2, "0")}`
-                : autoBurnMinutes > 0
-                  ? `${autoBurnMinutes}m`
-                  : "Auto"}
-            </span>
-          </button>
-          <button
-            type="button"
-            id="burnSessionBtn"
-            onClick={onBurnSession}
-            aria-label={t("Hanguskan semua file dan sesi ini sekarang", "Burn all files and wipe this session now")}
-            title={t("Hanguskan sesi (2×Esc) — bersihkan RAM & riwayat", "Burn session (2×Esc) — wipe RAM & history")}
-            className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-2.5 text-xs font-bold text-[var(--danger)] hover:border-[var(--danger)] hover:bg-[var(--danger-soft)]"
-          >
-            <Flame className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">{t("Hanguskan", "Burn")}</span>
-          </button>
-          <button
-            type="button"
-            id="editorThemeBtn"
-            onClick={onToggleTheme}
-            aria-label={dark ? t("Ganti ke mode terang", "Switch to light mode") : t("Ganti ke mode gelap", "Switch to dark mode")}
-            aria-pressed={dark}
-            className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]"
-          >
-            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-          <button
-            type="button"
-            id="editorAddBtn"
-            onClick={onAddFiles}
-            aria-label={t("Tambah file", "Add files")}
-            className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full bg-[var(--ink)] px-2.5 sm:px-3 text-xs font-bold text-[var(--bg)] hover:opacity-88"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>File</span>
-          </button>
-        </nav>
-      </header>
+    <div id="panel-cleaner" className="min-h-dvh flex flex-col lg:h-dvh lg:overflow-hidden">
+      <AppHeader dark={dark} onToggleTheme={onToggleTheme} onAddFiles={onAddFiles}
+        onBack={onBack} onHistory={onOpenHistory} hasSession onBurnSession={onBurnSession}
+        autoBurnMinutes={autoBurnMinutes} autoBurnLeftSec={autoBurnLeftSec} onCycleAutoBurn={onCycleAutoBurn} />
 
       {/* Spatial Workbench Grid */}
       <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:overflow-hidden">
@@ -1335,8 +1206,54 @@ export function Workbench({
             )}
           </div>
 
-          {/* Bottom Floating Liquid Glass Dock */}
+          {/* Contextual tools and file versions */}
           <div className="flex flex-col items-center justify-center gap-2">
+        {/* 4-Tool Segmented Rail (Liquid Glass WWDC 2026) */}
+        <div
+          id="toolBar"
+          role="group"
+          aria-label={t("Ganti alat", "Switch tool")}
+          className="sirna-tool-rail grid w-full max-w-lg grid-cols-4 items-center gap-1 rounded-[24px] p-1"
+        >
+          {(
+            [
+              { id: "clean", label: t("Bersihkan", "Clean"), icon: Sparkles, nonImgOk: true },
+              { id: "redact", label: t("Sensor", "Redact"), icon: EyeOff, nonImgOk: false },
+              { id: "meta", label: "Metadata", icon: SlidersHorizontal, nonImgOk: false },
+              { id: "watermark", label: "Watermark", icon: Wand2, nonImgOk: false },
+            ] as const
+          ).map(tool => {
+            const Icon = tool.icon;
+            const disabled = selected.kind !== "image" && !tool.nonImgOk;
+            const active = activeTool === tool.id;
+            return (
+              <button
+                key={tool.id}
+                type="button"
+                data-tool-switch={tool.id}
+                disabled={disabled}
+                aria-pressed={active}
+                onClick={() => onSwitchTool(tool.id)}
+                className={`relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-[20px] px-1 py-1.5 text-[10px] sm:text-xs font-semibold transition-colors ${
+                  active ? "text-[var(--brand)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="workbenchToolPill"
+                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                    className="sirna-tool-active absolute inset-0 rounded-[20px]"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon className="relative z-10 h-[18px] w-[18px] shrink-0" />
+                <span className="relative z-10 leading-tight text-center break-words">{tool.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+
             {items.length > 1 && (
               <div className="flex max-w-full items-center gap-1.5 overflow-x-auto p-1" role="group" aria-label="Antrean file">
                 {items.map(it => {
@@ -1377,8 +1294,8 @@ export function Workbench({
               <div
                 id="shellVersions"
                 role="group"
-                aria-label="Pilih versi untuk diunduh"
-                className="glass-pill inline-flex flex-wrap items-center justify-center gap-1 rounded-full px-2 py-1"
+                aria-label={t("Pilih versi untuk diunduh", "Choose version to download")}
+                className="inline-flex flex-wrap items-center justify-center gap-1 rounded-full bg-[var(--subtle)] px-2 py-1"
               >
                 <span className="px-1.5 text-[11px] font-semibold text-[var(--muted)]">{t("Versi:", "Version:")}</span>
                 {selected.versions.map(v => {
@@ -1393,13 +1310,13 @@ export function Workbench({
                         setComparing(false);
                         onSelectVersion(v.label);
                       }}
-                      className={`h-7 rounded-full px-3 text-xs font-bold transition-colors ${
+                      className={`min-h-11 rounded-full px-3 text-xs font-semibold transition-colors ${
                         active
                           ? "bg-[var(--ink)] text-[var(--bg)]"
                           : "text-[var(--ink)] hover:bg-[var(--subtle)]"
                       }`}
                     >
-                      {v.label}
+                      {v.label === "Asli" ? t("Asli", "Original") : v.label === "Bersih" ? t("Bersih", "Cleaned") : v.label === "Sensor" ? t("Sensor", "Redacted") : v.label}
                     </button>
                   );
                 })}
@@ -1429,19 +1346,19 @@ export function Workbench({
         {/* Right Zero-Scroll Precision Inspector */}
         <aside
           aria-label="Inspektor dan aksi"
-          className="flex flex-col gap-3.5 [&>*]:shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 pb-[calc(24px+env(safe-area-inset-bottom))] lg:h-full lg:overflow-y-auto min-w-0 text-[12.5px]"
+          className="flex flex-col gap-3.5 [&>*]:shrink-0 bg-[var(--surface)] p-4 sm:p-5 pb-[calc(24px+env(safe-area-inset-bottom))] lg:h-full lg:overflow-y-auto min-w-0 text-[12.5px]"
         >
           {/* Status Row */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             {isWorking ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--brand)]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                {selected.statusNote || "Memproses…"}
+                {t("Memproses file…", "Processing file…")}
               </span>
             ) : selected.status === "error" ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--danger-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--danger)]">
                 <AlertTriangle className="h-3.5 w-3.5" />
-                Perlu perhatian
+                {t("Perlu perhatian", "Needs attention")}
               </span>
             ) : selected.alreadyClean && isOriginal ? (
               <span
@@ -1449,7 +1366,7 @@ export function Workbench({
                 className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--clean)]"
               >
                 <Check className="h-3.5 w-3.5" />
-                {t("Sudah bersih · Aman dibagikan", "Already clean · Safe to share")}
+                {t("Tidak ada penanda yang terdeteksi", "No markers detected")}
               </span>
             ) : isOriginal ? (
               <span
@@ -1476,11 +1393,11 @@ export function Workbench({
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-1 text-[11.5px] font-bold text-[var(--clean)]">
                 <Check className="h-3.5 w-3.5" />
-                {selected.aiVerdict === "ai-detected"
-                  ? originSummary?.kind === "ai"
-                    ? t(`Jejak ${originSummary.displayName} dibersihkan`, `${originSummary.displayName} traces removed`)
-                    : t("Jejak AI dibersihkan", "AI traces removed")
-                  : t("Aman dibagikan · 0 jejak tersisa", "Safe to share · 0 traces left")}
+                {selected.currentInspection
+                  ? afterTraces === 0
+                    ? t("Tidak ada jejak terdeteksi", "No detected traces remaining")
+                    : t(`${afterTraces} jejak terdeteksi`, `${afterTraces} detected traces remain`)
+                  : t("Diproses · Verifikasi terbatas", "Processed · Limited verification")}
               </span>
             )}
             <span className="telemetry-mono text-xs font-semibold text-[var(--muted)]">
@@ -1498,11 +1415,11 @@ export function Workbench({
           {beforeInsp && (activeTool === "clean" || selected.kind !== "image") && (
             <div
               id="privacyReceipt"
-              className="grid grid-cols-3 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--bg)]"
+              className="grid grid-cols-3 gap-2 rounded-xl bg-[var(--subtle)]"
             >
-              <div className="border-r border-[var(--line)] px-2.5 py-2">
+              <div className="min-w-0 px-2.5 py-2">
                 <span className="block text-[10px] font-semibold text-[var(--muted)]">
-                  {t("Skor Privasi", "Privacy Score")}
+                  {t("Estimasi privasi", "Privacy estimate")}
                 </span>
                 <strong
                   className={`telemetry-mono text-[13px] font-extrabold ${
@@ -1512,20 +1429,20 @@ export function Workbench({
                   {!isOriginal && scoreBefore !== scoreAfter ? `${scoreBefore} → ${scoreAfter}` : scoreAfter}
                 </strong>
               </div>
-              <div className="border-r border-[var(--line)] px-2.5 py-2">
+              <div className="min-w-0 px-2.5 py-2">
                 <span className="block text-[10px] font-semibold text-[var(--muted)]">
                   {t("Jejak Dihapus", "Traces Removed")}
                 </span>
                 <strong className="telemetry-mono text-[13px] font-extrabold">
-                  {removedCount} {t("jejak", "traces")}
+                  {removedCount}
                 </strong>
               </div>
               <div className="px-2.5 py-2">
                 <span className="block text-[10px] font-semibold text-[var(--muted)]">
-                  {t("Ukuran File", "File Size")}
+                  {t("Ukuran hasil", "Output size")}
                 </span>
                 <strong className="telemetry-mono text-[13px] font-extrabold">
-                  {bytesSaved > 0 ? `−${formatBytes(bytesSaved)}` : formatBytes(curVersion?.blob.size ?? selected.file.size)}
+                  {formatBytes(curVersion?.blob.size ?? selected.file.size)}
                 </strong>
               </div>
             </div>
@@ -1535,12 +1452,12 @@ export function Workbench({
           {selected.status === "done" && !isOriginal && curVersion && (
             <div
               id="voidDiffCard"
-              className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-2.5 flex flex-col gap-1.5 text-[11px]"
+              className="rounded-xl bg-[var(--bg)] p-3 flex flex-col gap-1.5 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 font-extrabold text-[var(--ink)]">
                   <Fingerprint className="h-3.5 w-3.5 text-[var(--clean)]" />
-                  <span>{t("Bukti Forensik", "Forensic Diff")}</span>
+                  <span>{t("Perubahan file", "File changes")}</span>
                 </span>
                 {voidHashes && (
                   <span
@@ -1550,16 +1467,16 @@ export function Workbench({
                         : "bg-[var(--subtle)] text-[var(--muted)]"
                     }`}
                   >
-                    {voidHashes.orig !== voidHashes.clean ? t("HASH TERPUTUS", "HASH BROKEN") : t("IDENTIK", "IDENTICAL")}
+                    {voidHashes.orig !== voidHashes.clean ? t("HASH BERUBAH", "HASH CHANGED") : t("IDENTIK", "IDENTICAL")}
                   </span>
                 )}
               </div>
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                 <span className="truncate line-through text-[var(--muted)]" title={selected.file.name}>
                   {selected.file.name}
                 </span>
                 <span className="telemetry-mono shrink-0 font-extrabold text-[var(--clean)]" title={voidHexPreview}>
-                  → {voidHexPreview}
+                  {t("Contoh nama:", "Example name:")} {voidHexPreview}
                 </span>
               </div>
               {voidHashes && (
