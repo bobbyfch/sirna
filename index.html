@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <script>
-(function(){var d=false;try{var t=localStorage.getItem("sirna-theme");if(t==="dark")d=true;else if(t!=="light")d=window.matchMedia("(prefers-color-scheme: dark)").matches;}catch(e){}if(d)document.documentElement.classList.add("dark");})();
+(function(){var d=true;try{var t=localStorage.getItem("sirna-theme");if(t==="light")d=false;else if(t==="dark")d=true;}catch(e){}if(d)document.documentElement.classList.add("dark");})();
 </script>
 <title>Sirna · Ruang Void Privasi: Hapus Metadata, Sensor Hitam, Vault LLM &amp; PDF 100% Lokal</title>
 <meta name="description" content="Ruang hampa privasi 100% lokal di browser: hapus paksa EXIF/GPS/C2PA/MP4 moov, sensor e-KTP hitam pekat + watermark, samarkan prompt LLM (Vault RAM-only), scan dokumen, bersihkan SVG/FLAC/Office, serta olah PDF tanpa upload 0 KB.">

@@ -1,7 +1,7 @@
 /* Sirna Void — Offline-first PWA Service Worker (Obsidian Void edition).
    Navigation: network-first with cached shell fallback (works with ?lang=en offline).
    Static & ML assets: cache-first with background refresh, 100% same-origin. */
-var CACHE = 'sirna-v9-void';
+var CACHE = 'sirna-v10-void';
 var PRECACHE = [
   './',
   'index.html',

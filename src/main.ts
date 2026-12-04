@@ -11,6 +11,30 @@ if (rootEl) {
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker
+      .register("sw.js")
+      .then(reg => {
+        const notify = () => window.dispatchEvent(new CustomEvent("sirna:sw-update"));
+        if (reg.waiting && navigator.serviceWorker.controller) notify();
+        reg.addEventListener("updatefound", () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener("statechange", () => {
+            if (nw.state === "installed" && navigator.serviceWorker.controller) notify();
+          });
+        });
+        const checkUpdate = () => reg.update().catch(() => {});
+        window.addEventListener("focus", checkUpdate);
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") checkUpdate();
+        });
+      })
+      .catch(() => {});
+  });
+  let notifiedController = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (notifiedController) return;
+    notifiedController = true;
+    window.dispatchEvent(new CustomEvent("sirna:sw-update"));
   });
 }

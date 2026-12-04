@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
   ArrowLeft,
   Check,
+  Clock,
   Copy,
   EyeOff,
   FileAudio,
@@ -11,6 +12,7 @@ import {
   FileSpreadsheet,
   FileText,
   Film,
+  Fingerprint,
   Flame,
   History,
   Loader2,
@@ -84,6 +86,10 @@ interface WorkbenchProps {
   onBack: () => void;
   onOpenHistory: () => void;
   onBurnSession: () => void;
+  onDownloadAndBurn: () => void;
+  autoBurnMinutes: 0 | 5 | 15;
+  autoBurnLeftSec: number | null;
+  onCycleAutoBurn: () => void;
   onToggleTheme: () => void;
   onAddFiles: () => void;
   onAddVideo: () => void;
@@ -138,6 +144,10 @@ export function Workbench({
   onBack,
   onOpenHistory,
   onBurnSession,
+  onDownloadAndBurn,
+  autoBurnMinutes,
+  autoBurnLeftSec,
+  onCycleAutoBurn,
   onToggleTheme,
   onAddFiles,
   onAddVideo,
@@ -268,6 +278,60 @@ export function Workbench({
       if (!remaining.has(lbl) && !removedLabels.includes(lbl)) removedLabels.push(lbl);
     }
   }
+
+  const [voidHashes, setVoidHashes] = useState<{ orig: string; clean: string } | null>(null);
+  useEffect(() => {
+    if (isOriginal || !curVersion || selected.status !== "done") {
+      setVoidHashes(null);
+      return;
+    }
+    let active = true;
+    (async () => {
+      try {
+        const { computeShortSha256 } = await import("../engine/receipt");
+        const [orig, clean] = await Promise.all([
+          computeShortSha256(selected.file),
+          computeShortSha256(curVersion.blob),
+        ]);
+        if (active) setVoidHashes({ orig, clean });
+      } catch {
+        if (active) setVoidHashes(null);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [curVersion, isOriginal, selected.file, selected.id, selected.status]);
+
+  const voidHexPreview = useMemo(() => {
+    const mime = curVersion?.mime || selected.file.type || "image/jpeg";
+    const ext =
+      mime === "image/png" ? ".png"
+      : mime === "image/webp" ? ".webp"
+      : mime === "image/jpeg" ? ".jpg"
+      : mime === "image/svg+xml" ? ".svg"
+      : mime === "application/pdf" ? ".pdf"
+      : mime === "audio/mpeg" ? ".mp3"
+      : mime === "audio/wav" ? ".wav"
+      : mime === "audio/mp4" ? ".m4a"
+      : mime === "audio/flac" || mime === "audio/x-flac" ? ".flac"
+      : mime === "video/mp4" ? ".mp4"
+      : mime === "video/quicktime" ? ".mov"
+      : (selected.file.name.match(/\.[^.]+$/)?.[0] ?? "");
+    if (options.naming === "same") return selected.file.name;
+    if (options.naming === "copy") {
+      const base = selected.file.name.replace(/\.[^.]+$/, "");
+      return `${base}-clean${ext}`;
+    }
+    const buf = new Uint8Array(5);
+    if (typeof globalThis.crypto?.getRandomValues === "function") {
+      globalThis.crypto.getRandomValues(buf);
+    } else {
+      for (let i = 0; i < 5; i++) buf[i] = Math.floor(Math.random() * 256);
+    }
+    const hex = Array.from(buf).map(b => b.toString(16).padStart(2, "0")).join("");
+    return `${hex}${ext}`;
+  }, [curVersion?.mime, options.naming, selected.file.name, selected.file.type, selected.id]);
 
   const beforeInsp = selected.origInspection;
   const curInsp = selected.currentInspection ?? beforeInsp;
@@ -622,10 +686,31 @@ export function Workbench({
           </button>
           <button
             type="button"
+            id="autoBurnBtn"
+            onClick={onCycleAutoBurn}
+            aria-label={t("Timer Auto-Burn saat idle", "Idle Auto-Burn timer")}
+            title={t("Auto-Burn saat idle: Mati / 5 menit / 15 menit", "Idle Auto-Burn: Off / 5m / 15m")}
+            className={`inline-flex h-8 sm:h-9 items-center gap-1 rounded-full border px-2 telemetry-mono text-[11px] font-bold ${
+              autoBurnMinutes > 0
+                ? "border-[var(--clean)]/40 bg-[var(--clean-soft)] text-[var(--clean)]"
+                : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]"
+            }`}
+          >
+            <Clock className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">
+              {autoBurnLeftSec !== null
+                ? `${String(Math.floor(autoBurnLeftSec / 60)).padStart(2, "0")}:${String(autoBurnLeftSec % 60).padStart(2, "0")}`
+                : autoBurnMinutes > 0
+                  ? `${autoBurnMinutes}m`
+                  : "Auto"}
+            </span>
+          </button>
+          <button
+            type="button"
             id="burnSessionBtn"
             onClick={onBurnSession}
             aria-label={t("Hanguskan semua file dan sesi ini sekarang", "Burn all files and wipe this session now")}
-            title={t("Hanguskan sesi (bersihkan RAM & riwayat)", "Burn session (wipe RAM & history)")}
+            title={t("Hanguskan sesi (2×Esc) — bersihkan RAM & riwayat", "Burn session (2×Esc) — wipe RAM & history")}
             className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2 sm:px-2.5 text-xs font-bold text-[var(--danger)] hover:border-[var(--danger)] hover:bg-[var(--danger-soft)]"
           >
             <Flame className="h-3.5 w-3.5" />
@@ -1271,6 +1356,60 @@ export function Workbench({
             </div>
           )}
 
+          {/* Live Forensic Void Diff Card (Filename & SHA-256 Proof) */}
+          {selected.status === "done" && !isOriginal && curVersion && (
+            <div
+              id="voidDiffCard"
+              className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-2.5 flex flex-col gap-1.5 text-[11px]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 font-extrabold text-[var(--ink)]">
+                  <Fingerprint className="h-3.5 w-3.5 text-[var(--clean)]" />
+                  <span>{t("Forensik Void", "Void Forensic Diff")}</span>
+                </span>
+                {voidHashes && (
+                  <span
+                    className={`telemetry-mono rounded-full px-2 py-0.5 text-[9.5px] font-extrabold ${
+                      voidHashes.orig !== voidHashes.clean
+                        ? "bg-[var(--clean-soft)] text-[var(--clean)]"
+                        : "bg-[var(--subtle)] text-[var(--muted)]"
+                    }`}
+                  >
+                    {voidHashes.orig !== voidHashes.clean ? t("HASH TERPUTUS", "HASH BROKEN") : t("IDENTIK", "IDENTICAL")}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5">
+                <span className="truncate line-through text-[var(--muted)]" title={selected.file.name}>
+                  {selected.file.name}
+                </span>
+                <span className="telemetry-mono shrink-0 font-extrabold text-[var(--clean)]" title={voidHexPreview}>
+                  → {voidHexPreview}
+                </span>
+              </div>
+              {voidHashes && (
+                <div className="flex items-center justify-between gap-2 px-0.5 telemetry-mono text-[10px] text-[var(--muted)]">
+                  <span>SHA-256</span>
+                  <span className="truncate font-semibold">
+                    {voidHashes.orig} → <strong className="text-[var(--clean)]">{voidHashes.clean}</strong>
+                  </span>
+                </div>
+              )}
+              {removedLabels.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {removedLabels.slice(0, 4).map(lbl => (
+                    <span
+                      key={lbl}
+                      className="rounded-md bg-[var(--subtle)] px-1.5 py-0.5 text-[9.5px] font-bold text-[var(--muted)]"
+                    >
+                      ✕ {lbl}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Dominant Tactile Save / Share / Copy / PDF Action Dock */}
           {canDownload && (
             <div id="saveDock" className="flex flex-col gap-2">
@@ -1342,6 +1481,19 @@ export function Workbench({
                     </button>
                   )}
                 </div>
+              )}
+
+              {!settingsOutdated && downloadableCount >= 1 && (
+                <button
+                  type="button"
+                  id="downloadBurnBtn"
+                  disabled={isWorking}
+                  onClick={onDownloadAndBurn}
+                  className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[var(--danger)]/35 bg-[var(--danger-soft)] px-3 text-[11.5px] font-extrabold text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white transition-colors"
+                >
+                  <Flame className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t("Unduh & Hanguskan Sesi", "Download & Burn Session")}</span>
+                </button>
               )}
 
               {!settingsOutdated && mergeablePdfCount >= 2 && (

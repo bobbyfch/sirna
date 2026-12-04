@@ -288,7 +288,7 @@ html.dark .btn-brand-primary {
 .erase-btn.primary { background: var(--ink); color: var(--bg); border-color: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
-  body, button, .scan-beam-bar, .local-pulse, .motion-view, .motion-media, details[open] > *:not(summary) {
+  body, button, .scan-beam-bar, .local-pulse, .motion-view, .motion-media, .void-burn-curtain, details[open] > *:not(summary) {
     animation: none !important;
     transition: none !important;
   }
@@ -305,22 +305,73 @@ html.dark .btn-brand-primary {
   }
 }
 
-/* Sirna Void Airlock workspace: restrained surfaces and clear task hierarchy. */
+/* Sirna Void Airlock workspace: obsidian airlock stage, precision reticles, and burn wipe. */
 .sirna-hero { position: relative; isolation: isolate; }
 .sirna-hero::before {
   content: "";
   position: absolute;
   z-index: -1;
-  top: 0;
+  top: -12px;
   left: 50%;
-  width: min(100%, 760px);
-  height: 320px;
+  width: min(100%, 880px);
+  height: 360px;
   transform: translateX(-50%);
-  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--ink) 6%, transparent), transparent 70%);
+  background:
+    radial-gradient(ellipse 62% 58% at 50% 8%, color-mix(in srgb, var(--clean) 13%, transparent), transparent 72%),
+    radial-gradient(ellipse 80% 65% at 50% 0%, color-mix(in srgb, var(--ink) 8%, transparent), transparent 76%);
   pointer-events: none;
 }
+.void-stage-grid {
+  background-color: var(--surface);
+  background-image:
+    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--clean) 8%, transparent), transparent 62%),
+    radial-gradient(color-mix(in srgb, var(--ink) 8%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 18px 18px;
+}
+.void-chamber {
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.void-reticle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: color-mix(in srgb, var(--ink) 32%, transparent);
+  pointer-events: none;
+  transition: border-color 200ms var(--ease-tactile), transform 200ms var(--ease-spring);
+}
+.void-chamber:hover .void-reticle,
+.void-chamber[data-dragging="true"] .void-reticle {
+  border-color: var(--clean);
+}
+.void-bento-card {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--ink) 2.5%, var(--surface)) 0%, var(--surface) 100%);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--glass-specular), 0 8px 22px -18px rgba(9, 9, 11, 0.35);
+  transition: border-color 180ms var(--ease-tactile), transform 180ms var(--ease-spring), box-shadow 200ms var(--ease-tactile);
+}
+.void-bento-card:hover {
+  border-color: color-mix(in srgb, var(--clean) 55%, var(--line));
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 var(--glass-specular), 0 16px 30px -20px color-mix(in srgb, var(--clean) 32%, transparent);
+}
+@keyframes voidBurnFlash {
+  0% { opacity: 0; transform: scale(1.02); }
+  25% { opacity: 1; transform: scale(1); }
+  75% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.99); }
+}
+.void-burn-curtain {
+  animation: voidBurnFlash 440ms var(--ease-tactile) both;
+}
 .sirna-goals > p { font-size: 13px; color: var(--ink); }
-.sirna-stage { box-shadow: 0 24px 60px -42px color-mix(in srgb, var(--ink) 28%, transparent); }
+.sirna-stage {
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    0 26px 64px -40px color-mix(in srgb, var(--ink) 32%, transparent);
+}
 @media (prefers-contrast: more) {
   .sirna-goals button { border-width: 2px; }
 }

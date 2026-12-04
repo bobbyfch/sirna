@@ -1,11 +1,14 @@
 import { useEffect, useState, type DragEvent } from "react";
 import {
+  ArrowUpRight,
   Check,
+  Clock,
   Download,
   FileAudio,
   FileSpreadsheet,
   FileText,
   Film,
+  Fingerprint,
   Flame,
   FolderOpen,
   Image as ImageIcon,
@@ -14,6 +17,7 @@ import {
   Moon,
   Plus,
   QrCode,
+  RefreshCw,
   RotateCcw,
   ScanFace,
   ScanText,
@@ -22,6 +26,7 @@ import {
   Trash2,
   UploadCloud,
   WifiOff,
+  Zap,
 } from "lucide-react";
 import {
   CopySimple,
@@ -31,6 +36,7 @@ import {
   TextAa,
 } from "@phosphor-icons/react";
 import type { HistoryEntry } from "../history";
+import type { CleanProfile } from "../engine/cleaner";
 import { formatBytes } from "../engine/media";
 import type { LocalPrivacyStats } from "../engine/stats";
 import {
@@ -66,6 +72,15 @@ interface HomeViewProps {
   onResumeEditor: () => void;
   saveHistory: boolean;
   onToggleSaveHistory: (next: boolean) => void;
+  profile: CleanProfile;
+  onChangeProfile: (next: CleanProfile) => void;
+  instantVoid: boolean;
+  onToggleInstantVoid: (next: boolean) => void;
+  autoBurnMinutes: 0 | 5 | 15;
+  autoBurnLeftSec: number | null;
+  onCycleAutoBurn: () => void;
+  swUpdateReady: boolean;
+  onReloadApp: () => void;
   onBurnSession: () => void;
   burnNonce: number;
   history: HistoryEntry[];
@@ -213,6 +228,12 @@ const DOC_SAMPLES: Array<{
 const SAMPLE_DIRTY_TEXT =
   "Laporan\u200B proyek Alpha untuk Budi Santoso (NIK 3171051203900001, HP 0812-3456-7890, budi@contoh.id, IP 10.24.8.15, API_KEY=sk-proj_abcdef1234567890xyz)\u202Fatau lihat https://www.instagram.com/p/sirna2026/?igsh=abc123&utm_source=ig_web";
 
+function fmtBurnClock(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
 export function HomeView({
   dark,
   homeMode,
@@ -234,6 +255,15 @@ export function HomeView({
   onResumeEditor,
   saveHistory,
   onToggleSaveHistory,
+  profile,
+  onChangeProfile,
+  instantVoid,
+  onToggleInstantVoid,
+  autoBurnMinutes,
+  autoBurnLeftSec,
+  onCycleAutoBurn,
+  swUpdateReady,
+  onReloadApp,
   onBurnSession,
   burnNonce,
   history,
@@ -379,7 +409,26 @@ export function HomeView({
 
   return (
     <div className="motion-view min-h-dvh flex flex-col">
-      {/* Obsidian Void Header (Liquid Glass + RAM-Only Badge + Burn Action + ID/EN) */}
+      {swUpdateReady && (
+        <div
+          id="swUpdateBanner"
+          className="border-b border-[var(--clean)]/30 bg-[var(--clean-soft)] px-4 py-2 text-center text-xs font-bold text-[var(--clean)]"
+        >
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-2.5">
+            <span>{t("Versi Sirna Void terbaru siap dimuat.", "A newer Sirna Void version is ready.")}</span>
+            <button
+              type="button"
+              onClick={onReloadApp}
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--clean)] px-3 py-1 text-[11px] font-extrabold text-[#050506]"
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>{t("Muat ulang sekarang", "Reload now")}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Obsidian Void Header (Liquid Glass + RAM-Only Badge + Auto-Burn + Burn Action + ID/EN) */}
       <header className="sticky top-0 z-40 border-b border-[var(--line)] glass-chrome pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
           <div className="flex items-center gap-2 min-w-0">
@@ -391,19 +440,46 @@ export function HomeView({
               className="h-7 w-7 rounded-[8px] shrink-0 shadow-[0_6px_14px_-6px_rgba(9,9,11,0.45)]"
             />
             <span className="text-[16px] font-extrabold tracking-[-0.04em]">Sirna</span>
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-0.5 telemetry-mono text-[10px] font-bold text-[var(--muted)]">
+            <span className="telemetry-mono rounded-md border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-[0.12em] text-[var(--muted)]">
+              VOID
+            </span>
+            <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-0.5 telemetry-mono text-[10px] font-bold text-[var(--muted)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--clean)] local-pulse" aria-hidden="true" />
-              {saveHistory ? t("0 KB · LOKAL", "0 KB · LOCAL") : t("VOID · RAM-ONLY", "VOID · RAM-ONLY")}
+              {saveHistory ? t("0 KB · LOKAL", "0 KB · LOCAL") : t("0 B DISK · RAM-ONLY", "0 B DISK · RAM-ONLY")}
             </span>
           </div>
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <LangToggle compact />
             <button
               type="button"
+              id="autoBurnBtn"
+              onClick={onCycleAutoBurn}
+              aria-label={t(
+                `Auto-Burn saat idle (${autoBurnMinutes === 0 ? "Mati" : `${autoBurnMinutes} menit`})`,
+                `Idle Auto-Burn (${autoBurnMinutes === 0 ? "Off" : `${autoBurnMinutes}m`})`,
+              )}
+              title={t("Auto-Burn saat idle: Mati / 5 menit / 15 menit", "Idle Auto-Burn: Off / 5m / 15m")}
+              className={`inline-flex h-8 sm:h-9 items-center gap-1 rounded-full border px-2 sm:px-2.5 telemetry-mono text-[11px] font-bold transition-colors ${
+                autoBurnMinutes > 0
+                  ? "border-[var(--clean)]/40 bg-[var(--clean-soft)] text-[var(--clean)]"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]"
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {autoBurnLeftSec !== null
+                  ? fmtBurnClock(autoBurnLeftSec)
+                  : autoBurnMinutes > 0
+                    ? `${autoBurnMinutes}m`
+                    : "Auto"}
+              </span>
+            </button>
+            <button
+              type="button"
               id="burnSessionBtn"
               onClick={onBurnSession}
               aria-label={t("Hanguskan sesi, RAM, dan riwayat", "Burn session, RAM, and history")}
-              title={t("Burn Session — Kosongkan RAM, riwayat & vault", "Burn Session — Wipe RAM, history & vault")}
+              title={t("Burn Session (2×Esc) — Kosongkan RAM, riwayat & vault", "Burn Session (2×Esc) — Wipe RAM, history & vault")}
               className={`inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full border px-2 sm:px-3 text-xs font-bold transition-colors ${
                 hasBurnableData
                   ? "border-[var(--danger)]/40 bg-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white"
@@ -590,6 +666,23 @@ export function HomeView({
               })}
             </div>
           </div>
+
+          {/* Compact 3-Step Void Airlock Pipeline Indicator */}
+          {homeMode !== "text" && (
+            <div className="mx-auto mt-3 flex max-w-[720px] flex-wrap items-center justify-center gap-x-2 gap-y-1 telemetry-mono text-[10.5px] font-bold text-[var(--muted)]">
+              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-0.5 text-[var(--ink)]">
+                01 {t("X-Ray Jejak", "Trace X-Ray")}
+              </span>
+              <span aria-hidden="true">→</span>
+              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-0.5 text-[var(--ink)]">
+                02 {t("Strip + Acak Hex", "Strip + Hex Name")}
+              </span>
+              <span aria-hidden="true">→</span>
+              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--clean)]/30 bg-[var(--clean-soft)] px-2 py-0.5 text-[var(--clean)]">
+                03 {t("0 Jejak RAM", "0 Trace RAM")}
+              </span>
+            </div>
+          )}
 
           {/* Primary Universal Stage Card */}
           <div className="sirna-stage mx-auto mt-3 max-w-[720px] rounded-[24px] border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_20px_50px_-36px_rgba(9,9,11,0.18)]">
@@ -860,89 +953,165 @@ export function HomeView({
                 )}
               </div>
             ) : (
-              <div
-                id="dropZone"
-                role="button"
-                tabIndex={0}
-                aria-label={isEn ? activeCfg.titleEn : activeCfg.title}
-                onClick={onPickFiles}
-                onKeyDown={e => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onPickFiles();
-                  }
-                }}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                className={`dot-matrix-surface flex flex-col items-center justify-center rounded-[16px] border-[1.5px] border-dashed px-5 py-8 sm:py-10 transition-colors select-none cursor-pointer ${
-                  dragging
-                    ? "border-[var(--brand)] bg-[var(--brand-soft)]"
-                    : "border-[var(--ink)]/20 hover:border-[var(--brand)]"
-                }`}
-              >
-                <div className="grid h-12 w-12 place-items-center rounded-[14px] border border-white/15 bg-gradient-to-br from-[#23232A] via-[#111114] to-[#070709] text-white shadow-[0_12px_26px_-12px_rgba(9,9,11,0.55)]">
-                  {homeMode === "redact" ? (
-                    <EyeSlash weight="duotone" className="h-6 w-6" />
-                  ) : homeMode === "docs" ? (
-                    <FilePdf weight="duotone" className="h-6 w-6" />
-                  ) : (
-                    <UploadCloud className="h-6 w-6" />
-                  )}
+              <div className="flex flex-col gap-2.5 text-left">
+                {/* Compact Airlock Mode Bar: Strip vs Void & Instant Void Toggle */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--line)] bg-[var(--bg)] px-2.5 py-2">
+                  <div
+                    role="group"
+                    aria-label={t("Tingkat sanitasi", "Sanitization level")}
+                    className="inline-flex rounded-[10px] bg-[var(--subtle)] p-0.5"
+                  >
+                    <button
+                      type="button"
+                      data-home-profile="privacy"
+                      aria-pressed={profile !== "deep"}
+                      onClick={() => onChangeProfile("privacy")}
+                      className={`h-7 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
+                        profile !== "deep"
+                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-2xs"
+                          : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {t("Strip (Lossless)", "Strip (Lossless)")}
+                    </button>
+                    <button
+                      type="button"
+                      data-home-profile="deep"
+                      aria-pressed={profile === "deep"}
+                      onClick={() => onChangeProfile("deep")}
+                      className={`h-7 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
+                        profile === "deep"
+                          ? "bg-[var(--brand)] text-[var(--brand-ink)] shadow-2xs"
+                          : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {t("Void (±1 LSB)", "Void (±1 LSB)")}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label
+                      htmlFor="instantVoidToggle"
+                      className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-[var(--ink)]"
+                      title={t(
+                        "Langsung bersihkan & unduh nama acak hex otomatis setelah file dijatuhkan",
+                        "Automatically strip and download randomized hex files right after drop",
+                      )}
+                    >
+                      <Zap className="h-3.5 w-3.5 text-[var(--clean)]" />
+                      <span>{t("Auto-Void", "Auto-Void")}</span>
+                    </label>
+                    <button
+                      id="instantVoidToggle"
+                      type="button"
+                      role="switch"
+                      aria-checked={instantVoid}
+                      onClick={() => onToggleInstantVoid(!instantVoid)}
+                      className={`relative inline-flex h-5.5 w-10 shrink-0 items-center rounded-full transition-colors ${
+                        instantVoid ? "bg-[var(--clean)]" : "bg-[var(--subtle)] border border-[var(--line)]"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 rounded-full shadow-xs transition-transform ${
+                          instantVoid
+                            ? "translate-x-[20px] bg-[#050506]"
+                            : "translate-x-[2px] bg-[var(--ink)]"
+                        }`}
+                      />
+                    </button>
+                  </div>
                 </div>
-                <h2 className="mt-3.5 text-[20px] font-bold tracking-[-0.03em]">
-                  {isEn ? activeCfg.titleEn : activeCfg.title}
-                </h2>
-                <p className="mt-1 text-[13.5px] text-[var(--muted)]">
-                  {isEn ? activeCfg.subtitleEn : activeCfg.subtitle}{" "}
-                  <span className="whitespace-nowrap">
-                    · {t("tempel", "paste")}{" "}
-                    <kbd className="telemetry-mono rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
-                      ⌘V
-                    </kbd>
-                  </span>
-                </p>
 
                 <div
-                  className="mt-5 flex flex-wrap items-center justify-center gap-2"
-                  onClick={e => e.stopPropagation()}
+                  id="dropZone"
+                  role="button"
+                  tabIndex={0}
+                  data-dragging={dragging ? "true" : "false"}
+                  aria-label={isEn ? activeCfg.titleEn : activeCfg.title}
+                  onClick={onPickFiles}
+                  onKeyDown={e => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onPickFiles();
+                    }
+                  }}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  className={`void-stage-grid void-chamber flex flex-col items-center justify-center rounded-[16px] border-[1.5px] border-dashed px-5 py-8 sm:py-10 text-center transition-colors select-none cursor-pointer ${
+                    dragging
+                      ? "border-[var(--clean)] bg-[var(--clean-soft)]/30"
+                      : "border-[var(--ink)]/20 hover:border-[var(--clean)]/60"
+                  }`}
                 >
-                  <button
-                    type="button"
-                    id="pickLabel"
-                    onClick={onPickFiles}
-                    className="btn-save-primary inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-[13.5px] font-extrabold"
-                  >
-                    <ImageIcon className="h-4 w-4" />
-                    <span>{isEn ? activeCfg.ctaEn : activeCfg.cta}</span>
-                  </button>
-                  {isTouch && homeMode === "all" && (
-                    <button
-                      type="button"
-                      id="videoPickBtn"
-                      onClick={onPickVideo}
-                      className="btn-action-tile inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[13px] font-bold"
-                    >
-                      <Film className="h-4 w-4" />
-                      <span>Video</span>
-                    </button>
-                  )}
-                  {canPickFolder && !isTouch && homeMode !== "redact" && (
-                    <button
-                      type="button"
-                      id="folderBtn"
-                      onClick={onPickFolder}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-[13px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
-                    >
-                      <FolderOpen className="h-4 w-4" />
-                      <span>Folder</span>
-                    </button>
-                  )}
-                </div>
+                  <span className="void-reticle top-2.5 left-2.5 border-t-2 border-l-2 rounded-tl-[3px]" aria-hidden="true" />
+                  <span className="void-reticle top-2.5 right-2.5 border-t-2 border-r-2 rounded-tr-[3px]" aria-hidden="true" />
+                  <span className="void-reticle bottom-2.5 left-2.5 border-b-2 border-l-2 rounded-bl-[3px]" aria-hidden="true" />
+                  <span className="void-reticle bottom-2.5 right-2.5 border-b-2 border-r-2 rounded-br-[3px]" aria-hidden="true" />
 
-                <p className="telemetry-mono mt-4 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)] opacity-80">
-                  {isEn ? activeCfg.formatsEn : activeCfg.formats}
-                </p>
+                  <div className="grid h-12 w-12 place-items-center rounded-[14px] border border-white/15 bg-gradient-to-br from-[#23232A] via-[#111114] to-[#070709] text-white shadow-[0_12px_26px_-12px_rgba(9,9,11,0.55)]">
+                    {homeMode === "redact" ? (
+                      <EyeSlash weight="duotone" className="h-6 w-6" />
+                    ) : homeMode === "docs" ? (
+                      <FilePdf weight="duotone" className="h-6 w-6" />
+                    ) : (
+                      <UploadCloud className="h-6 w-6" />
+                    )}
+                  </div>
+                  <h2 className="mt-3.5 text-[20px] font-bold tracking-[-0.03em]">
+                    {isEn ? activeCfg.titleEn : activeCfg.title}
+                  </h2>
+                  <p className="mt-1 text-[13.5px] text-[var(--muted)]">
+                    {isEn ? activeCfg.subtitleEn : activeCfg.subtitle}{" "}
+                    <span className="whitespace-nowrap">
+                      · {t("tempel", "paste")}{" "}
+                      <kbd className="telemetry-mono rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
+                        ⌘V
+                      </kbd>
+                    </span>
+                  </p>
+
+                  <div
+                    className="mt-5 flex flex-wrap items-center justify-center gap-2"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      id="pickLabel"
+                      onClick={onPickFiles}
+                      className="btn-save-primary inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-[13.5px] font-extrabold"
+                    >
+                      <ImageIcon className="h-4 w-4" />
+                      <span>{isEn ? activeCfg.ctaEn : activeCfg.cta}</span>
+                    </button>
+                    {isTouch && homeMode === "all" && (
+                      <button
+                        type="button"
+                        id="videoPickBtn"
+                        onClick={onPickVideo}
+                        className="btn-action-tile inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[13px] font-bold"
+                      >
+                        <Film className="h-4 w-4" />
+                        <span>Video</span>
+                      </button>
+                    )}
+                    {canPickFolder && !isTouch && homeMode !== "redact" && (
+                      <button
+                        type="button"
+                        id="folderBtn"
+                        onClick={onPickFolder}
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-[13px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+                      >
+                        <FolderOpen className="h-4 w-4" />
+                        <span>Folder</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="telemetry-mono mt-4 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)] opacity-80">
+                    {isEn ? activeCfg.formatsEn : activeCfg.formats}
+                  </p>
+                </div>
               </div>
             )}
           </div>
@@ -1089,6 +1258,154 @@ export function HomeView({
               </div>
             </div>
           )}
+        </section>
+
+        {/* Interactive Void Bento Hub (#voidDeck) */}
+        <section id="voidDeck" className="mt-8">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 className="text-[18px] font-extrabold tracking-[-0.03em]">
+                {t("Ruang Void · Akses Instan", "Void Chamber · Quick Actions")}
+              </h2>
+              <p className="text-xs text-[var(--muted)]">
+                {t(
+                  "Klik kartu mana saja untuk langsung masuk ke mode sanitasi atau menguji fitur Void.",
+                  "Click any card to jump directly into its sanitization mode or live demo.",
+                )}
+              </p>
+            </div>
+            <span className="telemetry-mono text-[10.5px] font-bold text-[var(--clean)]">
+              2× ESC = BURN SESSION
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                onChangeHomeMode("text");
+                if (!rawText) {
+                  setRawText(SAMPLE_DIRTY_TEXT);
+                  setCustomTerms("Budi Santoso, Alpha");
+                }
+                requestAnimationFrame(() =>
+                  document.getElementById("textCleanerStage")?.scrollIntoView({ behavior: "smooth", block: "center" }),
+                );
+              }}
+              className="void-bento-card group flex flex-col justify-between gap-2 rounded-2xl p-4 text-left"
+            >
+              <div className="flex w-full items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-0.5 telemetry-mono text-[10px] font-extrabold text-[var(--clean)]">
+                  <KeyRound className="h-3 w-3" />
+                  VAULT LLM RAM-ONLY
+                </span>
+                <ArrowUpRight className="h-4 w-4 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--clean)]" />
+              </div>
+              <div>
+                <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
+                  {t("Samarkan Prompt ChatGPT & Claude", "Mask ChatGPT & Claude Prompts")}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+                  {t(
+                    "Ganti API key, NIK, IP & istilah kustom jadi alias sebelum kirim ke AI, lalu restore balasan di RAM.",
+                    "Replace API keys, IPs, IDs & custom terms with safe aliases before prompting, then restore in RAM.",
+                  )}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onChangeHomeMode("redact");
+                requestAnimationFrame(() =>
+                  document.getElementById("dropZone")?.scrollIntoView({ behavior: "smooth", block: "center" }),
+                );
+              }}
+              className="void-bento-card group flex flex-col justify-between gap-2 rounded-2xl p-4 text-left"
+            >
+              <div className="flex w-full items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 py-0.5 telemetry-mono text-[10px] font-extrabold text-[var(--ink)]">
+                  <EyeSlash weight="duotone" className="h-3 w-3" />
+                  #050506 ANTI-DEBLUR
+                </span>
+                <ArrowUpRight className="h-4 w-4 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--clean)]" />
+              </div>
+              <div>
+                <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
+                  {t("Sensor Hitam Pekat e-KTP & Bukti", "Solid Void Redact for IDs")}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+                  {t(
+                    "Blok hitam permanen yang mustahil di-deblur, auto-deteksi wajah/NIK/QR, plus watermark verifikasi.",
+                    "Irreversible black bars that defeat deblurring, auto face/ID/QR detection, plus verification watermarks.",
+                  )}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onChangeHomeMode("docs");
+                requestAnimationFrame(() =>
+                  document.getElementById("dropZone")?.scrollIntoView({ behavior: "smooth", block: "center" }),
+                );
+              }}
+              className="void-bento-card group flex flex-col justify-between gap-2 rounded-2xl p-4 text-left"
+            >
+              <div className="flex w-full items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--bg)] px-2.5 py-0.5 telemetry-mono text-[10px] font-extrabold text-[var(--ink)]">
+                  <FilePdf weight="duotone" className="h-3 w-3" />
+                  MOOV · SCRIPT · RSID · FLAC
+                </span>
+                <ArrowUpRight className="h-4 w-4 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--clean)]" />
+              </div>
+              <div>
+                <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
+                  {t("Scrub Video MP4, PDF, Office & FLAC", "Deep Scrub MP4, PDF, Office & Audio")}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+                  {t(
+                    "Hapus EmbeddedFiles & JavaScript PDF, EXIF foto di DOCX/PPTX, speaker notes, atom moov video & 1980 ZIP.",
+                    "Strip PDF EmbeddedFiles/JS, Office embedded media EXIF & speaker notes, video moov timestamps & FLAC.",
+                  )}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onChangeProfile("deep");
+                onChangeHomeMode("all");
+                requestAnimationFrame(() =>
+                  document.getElementById("dropZone")?.scrollIntoView({ behavior: "smooth", block: "center" }),
+                );
+                onToast(t("Mode Void (±1 LSB) aktif ✓ Drop file untuk sanitasi total.", "Void (±1 LSB) mode active ✓ Drop files to sanitize."));
+              }}
+              className="void-bento-card group flex flex-col justify-between gap-2 rounded-2xl p-4 text-left"
+            >
+              <div className="flex w-full items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--clean-soft)] px-2.5 py-0.5 telemetry-mono text-[10px] font-extrabold text-[var(--clean)]">
+                  <Fingerprint className="h-3 w-3" />
+                  ±1 LSB + RANDOM HEX
+                </span>
+                <ArrowUpRight className="h-4 w-4 text-[var(--muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--clean)]" />
+              </div>
+              <div>
+                <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
+                  {t("Mode Void Ekstrem (±1 LSB + Nama Hex)", "Paranoid Void (±1 LSB + Hex Rename)")}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+                  {t(
+                    "Potong Motion Photo, strip chunk PNG/WebP, acak ±1 LSB anti-stego, putus SHA-256 & nama acak 10-hex.",
+                    "Truncate Motion Photos, strip PNG/WebP chunks, perturb ±1 LSB against stego, break SHA-256 & hex rename.",
+                  )}
+                </p>
+              </div>
+            </button>
+          </div>
         </section>
 
         {/* Zero-Trace RAM-Only Mode & Optional Local History Tray */}

@@ -101,6 +101,13 @@ export function App() {
   });
   const saveHistoryRef = useRef(saveHistory);
   saveHistoryRef.current = saveHistory;
+  const [instantVoid, setInstantVoid] = useState<boolean>(false);
+  const instantVoidRef = useRef(instantVoid);
+  instantVoidRef.current = instantVoid;
+  const [autoBurnMinutes, setAutoBurnMinutes] = useState<0 | 5 | 15>(0);
+  const [autoBurnLeftSec, setAutoBurnLeftSec] = useState<number | null>(null);
+  const [burningVisual, setBurningVisual] = useState(false);
+  const [swUpdateReady, setSwUpdateReady] = useState(false);
   const [burnNonce, setBurnNonce] = useState(0);
   const [localStats, setLocalStats] = useState<LocalPrivacyStats>(() => readLocalStats());
 
@@ -296,7 +303,11 @@ export function App() {
                 : x,
             ),
           );
-          return "skipped-clean" as const;
+          return {
+            outcome: "skipped-clean" as const,
+            blob: item.file,
+            mime: item.versions[0]?.mime || item.file.type || "application/octet-stream",
+          };
         }
 
         const url = URL.createObjectURL(resBlob);
@@ -359,7 +370,7 @@ export function App() {
         } catch {
           /* ignore */
         }
-        return "cleaned" as const;
+        return { outcome: "cleaned" as const, blob: resBlob, mime: resMime };
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Gagal memproses file.";
         setItems(prev =>
@@ -367,14 +378,14 @@ export function App() {
             x.id === item.id ? { ...x, status: "error", statusNote: undefined, error: msg } : x,
           ),
         );
-        return "error" as const;
+        return { outcome: "error" as const };
       }
     },
     [inspectSafe, refreshHistory],
   );
 
   const ingestFiles = useCallback(
-    async (rawList: File[]) => {
+    async (rawList: File[], ingestOpts?: { allowInstant?: boolean }) => {
       const valid = rawList.filter(isMediaFile);
       const skipped = rawList.length - valid.length;
       if (skipped > 0) showToast(`${skipped} file dilewati (format tidak didukung).`);
@@ -383,8 +394,10 @@ export function App() {
       const sig = optionSignature(options);
       const created: MediaItem[] = [];
       const toProcess: MediaItem[] = [];
+      const instantMap = new Map<number, { name: string; blob: Blob }>();
 
-      for (const file of valid) {
+      for (let idx = 0; idx < valid.length; idx++) {
+        const file = valid[idx];
         const kind = getMediaKind(file);
         const origUrl = URL.createObjectURL(file);
         const origScan = await scanMediaBlob(file, kind);
@@ -393,6 +406,16 @@ export function App() {
         const skipNow =
           kind === "image" &&
           shouldSkipImageCleaning(aiVerdict, isHeicBlob(file, file.name), options);
+
+        const defaultMime =
+          file.type ||
+          (kind === "video"
+            ? "video/mp4"
+            : kind === "pdf"
+              ? "application/pdf"
+              : kind === "audio"
+                ? "audio/mpeg"
+                : "image/jpeg");
 
         const item: MediaItem = {
           id: nextId++,
@@ -410,15 +433,7 @@ export function App() {
               label: "Asli",
               blob: file,
               url: origUrl,
-              mime:
-                file.type ||
-                (kind === "video"
-                  ? "video/mp4"
-                  : kind === "pdf"
-                    ? "application/pdf"
-                    : kind === "audio"
-                      ? "audio/mpeg"
-                      : "image/jpeg"),
+              mime: defaultMime,
               scan: origScan,
               lossless: true,
             },
@@ -427,7 +442,14 @@ export function App() {
           appliedSignature: skipNow ? sig : "",
         };
         created.push(item);
-        if (!skipNow) toProcess.push(item);
+        if (skipNow) {
+          instantMap.set(item.id, {
+            name: buildOutputName(file.name, kind, defaultMime, "neutral", idx),
+            blob: file,
+          });
+        } else {
+          toProcess.push(item);
+        }
       }
 
       setItems(prev => [...prev, ...created]);
@@ -436,10 +458,40 @@ export function App() {
 
       let cleanedCount = 0;
       let alreadyCleanCount = created.length - toProcess.length;
-      for (const item of toProcess) {
-        const outcome = await cleanOneItem(item, options);
-        if (outcome === "cleaned") cleanedCount++;
-        else if (outcome === "skipped-clean") alreadyCleanCount++;
+      for (let i = 0; i < toProcess.length; i++) {
+        const item = toProcess[i];
+        const res = await cleanOneItem(item, options);
+        if (res.outcome === "cleaned") {
+          cleanedCount++;
+          instantMap.set(item.id, {
+            name: buildOutputName(item.file.name, item.kind, res.mime, "neutral", i),
+            blob: res.blob,
+          });
+        } else if (res.outcome === "skipped-clean") {
+          alreadyCleanCount++;
+          instantMap.set(item.id, {
+            name: buildOutputName(item.file.name, item.kind, res.mime, "neutral", i),
+            blob: res.blob,
+          });
+        }
+      }
+
+      if (ingestOpts?.allowInstant && instantVoidRef.current) {
+        const instantBatch = created
+          .map(c => instantMap.get(c.id))
+          .filter((x): x is { name: string; blob: Blob } => Boolean(x));
+        if (instantBatch.length >= 2) {
+          await exportZip(instantBatch);
+          showToast(`Auto-Void ✓ ${instantBatch.length} file acak hex diunduh (ZIP 1980)`);
+          void celebratePrivacyWin();
+          return;
+        }
+        if (instantBatch.length === 1) {
+          downloadBlob(instantBatch[0].blob, instantBatch[0].name);
+          showToast("Auto-Void ✓ File acak hex langsung diunduh (0 jejak)");
+          void celebratePrivacyWin();
+          return;
+        }
       }
 
       if (cleanedCount === 0 && alreadyCleanCount > 0) {
@@ -480,7 +532,7 @@ export function App() {
       if (pasted.length) {
         e.preventDefault();
         showToast("File ditempel dari clipboard ✓");
-        void ingestFiles(pasted);
+        void ingestFiles(pasted, { allowInstant: true });
       }
     };
     document.addEventListener("paste", onPaste);
@@ -1370,6 +1422,8 @@ export function App() {
   }, []);
 
   const handleBurnSession = useCallback(async () => {
+    setBurningVisual(true);
+    setTimeout(() => setBurningVisual(false), 450);
     setItems(prev => {
       prev.forEach(revokeItemUrls);
       return [];
@@ -1400,6 +1454,99 @@ export function App() {
     showToast("Sesi hangus ✓ RAM, riwayat & vault dikosongkan");
   }, [showToast]);
 
+  const burnSessionRef = useRef(handleBurnSession);
+  burnSessionRef.current = handleBurnSession;
+
+  const toggleInstantVoid = useCallback(
+    (next: boolean) => {
+      setInstantVoid(next);
+      showToast(
+        next
+          ? "Auto-Void aktif ✓ File drop/tempel langsung dibersihkan & diunduh nama acak"
+          : "Auto-Void dimatikan (tinjau di editor terlebih dahulu) ✓",
+      );
+    },
+    [showToast],
+  );
+
+  const cycleAutoBurn = useCallback(() => {
+    setAutoBurnMinutes(prev => {
+      const next: 0 | 5 | 15 = prev === 0 ? 5 : prev === 5 ? 15 : 0;
+      showToast(
+        next === 0
+          ? "Timer Auto-Burn dimatikan ✓"
+          : `Auto-Burn aktif: sesi hangus otomatis setelah ${next} menit idle ✓`,
+      );
+      return next;
+    });
+  }, [showToast]);
+
+  const handleDownloadAndBurn = useCallback(async () => {
+    await handleDownload();
+    await new Promise(resolve => setTimeout(resolve, 450));
+    await handleBurnSession();
+  }, [handleBurnSession, handleDownload]);
+
+  /* Service Worker update listener */
+  useEffect(() => {
+    const onUpdate = () => {
+      setSwUpdateReady(true);
+    };
+    window.addEventListener("sirna:sw-update", onUpdate);
+    return () => window.removeEventListener("sirna:sw-update", onUpdate);
+  }, []);
+
+  /* Double-Esc Panic Burn shortcut outside text inputs */
+  useEffect(() => {
+    let lastEsc = 0;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const el = e.target as HTMLElement | null;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      const now = Date.now();
+      if (now - lastEsc <= 650) {
+        lastEsc = 0;
+        void burnSessionRef.current();
+      } else {
+        lastEsc = now;
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, []);
+
+  /* Auto-Burn idle countdown */
+  const hasSessionData = items.length > 0 || history.length > 0;
+  useEffect(() => {
+    if (autoBurnMinutes === 0 || !hasSessionData) {
+      setAutoBurnLeftSec(null);
+      return;
+    }
+    let remaining = autoBurnMinutes * 60;
+    setAutoBurnLeftSec(remaining);
+    const resetIdle = () => {
+      remaining = autoBurnMinutes * 60;
+      setAutoBurnLeftSec(remaining);
+    };
+    window.addEventListener("pointerdown", resetIdle, { passive: true });
+    window.addEventListener("keydown", resetIdle);
+    const timer = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        window.clearInterval(timer);
+        setAutoBurnLeftSec(null);
+        void burnSessionRef.current();
+      } else {
+        setAutoBurnLeftSec(remaining);
+      }
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pointerdown", resetIdle);
+      window.removeEventListener("keydown", resetIdle);
+    };
+  }, [autoBurnMinutes, hasSessionData]);
+
   /* Keyboard shortcuts in Workbench */
   useEffect(() => {
     if (!activeTool || !selected) return;
@@ -1424,6 +1571,19 @@ export function App() {
   return (
     <I18nProvider>
     <MotionConfig reducedMotion="user">
+      {burningVisual && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="void-burn-curtain pointer-events-none fixed inset-0 z-[100] grid place-items-center bg-[#050506]/92 backdrop-blur-md"
+        >
+          <div className="rounded-2xl border border-[#34D399]/35 bg-[#0E0E11] px-6 py-4 text-center shadow-2xl">
+            <p className="telemetry-mono text-xs font-extrabold tracking-[0.14em] text-[#34D399]">
+              VOID WIPED · 0 B IN RAM
+            </p>
+          </div>
+        </div>
+      )}
       {activeTool && selected ? (
         <Workbench
           items={items}
@@ -1442,6 +1602,10 @@ export function App() {
             });
           }}
           onBurnSession={() => void handleBurnSession()}
+          onDownloadAndBurn={() => void handleDownloadAndBurn()}
+          autoBurnMinutes={autoBurnMinutes}
+          autoBurnLeftSec={autoBurnLeftSec}
+          onCycleAutoBurn={cycleAutoBurn}
           onToggleTheme={toggleTheme}
           onAddFiles={() => fileInputRef.current?.click()}
           onAddVideo={() => videoInputRef.current?.click()}
@@ -1482,7 +1646,7 @@ export function App() {
           onPickFiles={() => fileInputRef.current?.click()}
           onPickVideo={() => videoInputRef.current?.click()}
           onPickFolder={() => folderInputRef.current?.click()}
-          onDropFiles={files => void ingestFiles(files)}
+          onDropFiles={files => void ingestFiles(files, { allowInstant: true })}
           onTrySample={idx => void handleTrySample(idx)}
           sampleLoading={sampleLoading}
           onTryDocSample={kind => void handleTryDocSample(kind)}
@@ -1498,6 +1662,15 @@ export function App() {
           onResumeEditor={() => setActiveTool("clean")}
           saveHistory={saveHistory}
           onToggleSaveHistory={toggleSaveHistory}
+          profile={options.profile}
+          onChangeProfile={p => setOptions(prev => ({ ...prev, profile: p }))}
+          instantVoid={instantVoid}
+          onToggleInstantVoid={toggleInstantVoid}
+          autoBurnMinutes={autoBurnMinutes}
+          autoBurnLeftSec={autoBurnLeftSec}
+          onCycleAutoBurn={cycleAutoBurn}
+          swUpdateReady={swUpdateReady}
+          onReloadApp={() => window.location.reload()}
           onBurnSession={() => void handleBurnSession()}
           burnNonce={burnNonce}
           history={history}
@@ -1542,7 +1715,7 @@ export function App() {
         onChange={e => {
           const list = Array.from(e.target.files ?? []);
           e.target.value = "";
-          if (list.length) void ingestFiles(list);
+          if (list.length) void ingestFiles(list, { allowInstant: true });
         }}
       />
       <input
@@ -1557,7 +1730,7 @@ export function App() {
         onChange={e => {
           const list = Array.from(e.target.files ?? []);
           e.target.value = "";
-          if (list.length) void ingestFiles(list);
+          if (list.length) void ingestFiles(list, { allowInstant: true });
         }}
       />
       <input
@@ -1572,7 +1745,7 @@ export function App() {
         onChange={e => {
           const list = Array.from(e.target.files ?? []);
           e.target.value = "";
-          if (list.length) void ingestFiles(list);
+          if (list.length) void ingestFiles(list, { allowInstant: true });
         }}
       />
 
