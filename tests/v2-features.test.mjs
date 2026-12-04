@@ -327,10 +327,10 @@ test('Social share summary is anonymous, informative, and includes sirna.limaray
     bytesSaved: 51200,
     isAi: true,
   });
-  assert.match(txt, /4 jejak AI & metadata/);
-  assert.match(txt, /40 → 100/);
+  assert.match(txt, /4 temuan berkurang/);
+  assert.doesNotMatch(txt, /40 → 100/);
   assert.match(txt, /https:\/\/sirna\.limaraya\.com\//);
-  assert.match(txt, /0 KB diunggah/);
+  assert.match(txt, /bukan jaminan keamanan/);
 });
 
 test('Auto PII text redactor masks Indonesian NIK, phone, email, and API tokens locally', () => {

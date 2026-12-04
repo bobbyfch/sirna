@@ -180,42 +180,11 @@ const HOME_MODES: Array<{
 ];
 
 const FAQS = [
-  {
-    q: "Apa arti konsep Zero-Trace / Tanpa Jejak di Sirna?",
-    qEn: "What does Zero-Trace mean in Sirna?",
-    a: "Setiap file yang masuk dibedah semua jejaknya lalu disirnakan ke bentuk anonim: metadata EXIF/GPS/C2PA/AIGC, payload Motion Photo setelah EOF, metadata SVG/FLAC/Office embedded media, lampiran & script PDF, hingga nama file yang otomatis diganti hash acak (tanpa nama asli maupun merek aplikasi). Secara default Sirna berjalan di Mode RAM-Only.",
-    aEn: "Every file is stripped down to an anonymous shell: EXIF/GPS/C2PA/AIGC metadata, trailing Motion Photo payloads, SVG/FLAC/Office embedded image EXIF, PDF scripts & EmbeddedFiles, plus randomized hex filenames with zero original name or app fingerprint. By default Sirna runs in RAM-Only mode and persists nothing.",
-  },
-  {
-    q: "Bagaimana cara membuktikan file benar-benar tidak diunggah?",
-    qEn: "How can I verify that nothing is ever uploaded?",
-    a: "Klik pill '0 B OUT · AIRGAP' di atas untuk mengaudit resource browser secara langsung (0 host eksternal). Setelah halaman dimuat sekali, Anda bisa mematikan Wi-Fi atau mengaktifkan Airplane Mode — seluruh fitur tetap berjalan penuh.",
-    aEn: "Tap the '0 B OUT · AIRGAP' telemetry pill above to inspect live browser resource entries (0 external hosts). Once loaded, turn off Wi-Fi or enable Airplane Mode and every feature keeps working locally.",
-  },
-  {
-    q: "Apa fungsi Vault Anonim untuk ChatGPT / Claude?",
-    qEn: "How does the RAM-Only LLM Prompt & Log Vault work?",
-    a: "Di tab Vault AI & Link, Sirna otomatis mengganti email, token API/JWT, IP, NIK, dan daftar istilah kustom (mis. nama klien atau proyek) menjadi alias konsisten seperti [EMAIL_1] atau [TERM_1]. Peta aslinya hanya hidup di RAM browser, sehingga setelah AI membalas Anda bisa langsung klik Restore Asli dan tombol Burn Session untuk menghanguskan semuanya.",
-    aEn: "In AI Vault & Links mode, Sirna replaces emails, API/JWT secrets, IPs, IDs, and custom always-hide terms with consistent placeholders like [EMAIL_1] or [TERM_1]. The mapping stays strictly in RAM so you can paste the AI's reply, restore original values locally, and click Burn Session to wipe everything.",
-  },
-  {
-    q: "Apakah watermark AI piksel (SynthID) ikut hilang di Mode Total?",
-    qEn: "Does Total mode guarantee removal of pixel watermarks like SynthID?",
-    a: "Kami jujur soal batas teknis: Lapis 1 (EXIF, XMP, C2PA, prompt, standar AIGC, trailing bytes) dihapus tuntas oleh Sirna. Mode Total (Deep) juga merender ulang piksel dan menambah noise ±1 LSB untuk memutus steganografi LSB & hash persis. Namun watermark sinyal dalam seperti SynthID tertanam di frekuensi gambar/audio dan tidak dijamin hilang 100%.",
-    aEn: "We stay transparent about technical limits: Layer 1 (EXIF, XMP, C2PA, prompts, AIGC tags, trailing bytes) is cleanly removed. Total (Deep) mode also re-encodes pixels with ±1 LSB perturbation to disrupt LSB stego and exact file hashes, but robust signal watermarks like SynthID cannot be guaranteed 100% removable.",
-  },
-  {
-    q: "Kenapa tersedia pilihan Sensor Blur, Pixel, dan Hitam Pekat?",
-    qEn: "Why does Sensor offer Blur, Pixel, and Solid Blackout styles?",
-    a: "Secara default Sensor menggunakan Blur yang halus untuk wajah atau info cepat, dan Anda bisa beralih 1-klik ke Hitam Pekat (#050506) untuk data sangat sensitif seperti NIK, OTP, atau nomor rekening agar piksel asli tertimpa permanen dan tidak bisa direkonstruksi.",
-    aEn: "Sensor defaults to smooth Blur for faces and everyday masking, and lets you switch in 1 click to Solid Black (#050506) for sensitive IDs, OTPs, or account numbers to permanently overwrite pixels against deblurring.",
-  },
-  {
-    q: "Format file apa saja yang didukung tanpa server?",
-    qEn: "Which formats are processed locally without a server?",
-    a: "Foto & Vektor (JPG, PNG, WebP, HEIC iPhone, AVIF, TIFF, SVG), Video (MP4, MOV lossless moov scrub, WebM scan), Dokumen (PDF, DOCX, XLSX, PPTX termasuk media di dalamnya), dan Audio (MP3, WAV, M4A, FLAC + samarkan suara).",
-    aEn: "Photos & Vector (JPG, PNG, WebP, iPhone HEIC, AVIF, TIFF, SVG), Video (MP4/MOV deep moov scrub, WebM scan), Documents (PDF, DOCX, XLSX, PPTX including embedded media EXIF), and Audio (MP3, WAV, M4A, FLAC + voice pitch disguise).",
-  },
+  { q: "Apa yang diperiksa Sirna?", qEn: "What does Sirna inspect?", a: "Sirna memeriksa metadata dan pola informasi tertentu pada file atau teks. Tidak semua format, isi dokumen, atau watermark dapat diperiksa. Hasil bukan jaminan anonimitas.", aEn: "Sirna checks recognized metadata and information patterns. Not all formats, document contents, or watermarks can be inspected. Results do not guarantee anonymity." },
+  { q: "Apakah file diunggah?", qEn: "Are files uploaded?", a: "Pemrosesan dirancang berjalan di browser. Aset aplikasi dan model dapat diunduh dari server. Panel resource bukan audit jaringan lengkap. Uji offline setelah aset yang diperlukan tersedia.", aEn: "Processing is designed to run in the browser. App and model assets may be downloaded. The resource panel is not a complete network audit. Test offline after required assets are available." },
+  { q: "Bagaimana melindungi NIK dan rekening?", qEn: "How should I protect IDs and accounts?", a: "Gunakan blok solid, periksa seluruh area, lalu ekspor dan buka ulang hasil. Blur, pixel dan emoji dapat menyisakan informasi. Template dan OCR hanya membantu menemukan area.", aEn: "Use solid blocks, inspect every area, then export and reopen the result. Blur, pixelation and emoji may retain information. Templates and OCR only suggest regions." },
+  { q: "Bagaimana Vault AI bekerja?", qEn: "How does the AI vault work?", a: "Vault mengganti pola yang dikenali dengan alias lokal. Ini pseudonimisasi, bukan anonimisasi terjamin. Tinjau semua teks sebelum mengirimnya ke AI.", aEn: "The vault replaces recognized patterns with local aliases. This is pseudonymization, not guaranteed anonymization. Review all text before sending it to AI." },
+  { q: "Apa batas hapus sesi?", qEn: "What are the limits of clearing a session?", a: "Sirna melepas referensi aplikasi dan mencoba menghapus riwayat lokal. Browser, sistem operasi, unduhan, clipboard, dan salinan di luar aplikasi tidak dapat dijamin terhapus.", aEn: "Sirna releases application references and attempts to clear local history. Browser or OS memory, downloads, clipboard and outside copies cannot be guaranteed erased." },
 ];
 
 const DOC_SAMPLES: Array<{
@@ -466,7 +435,7 @@ export function HomeView({
                 <div className="flex items-center justify-between gap-2">
                   <strong className="inline-flex items-center gap-1.5 font-extrabold text-[var(--clean)]">
                     <ShieldCheck className="h-4 w-4" />
-                    {t("Bukti Airgap Real-Time (Browser Audit)", "Live Airgap Proof (Browser Resource Audit)")}
+                    {t("Aktivitas resource browser", "Browser resource activity")}
                   </strong>
                   <span className="telemetry-mono rounded-full bg-[var(--clean-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--clean)]">
                     {externalHostsCount === 0 ? "0 EXTERNAL HOSTS" : `${externalHostsCount} EXT`}
@@ -474,8 +443,8 @@ export function HomeView({
                 </div>
                 <p className="mt-1.5 leading-relaxed text-[var(--muted)]">
                   {t(
-                    `Kebijakan CSP (default-src 'self') aktif. Audit PerformanceResourceTiming menemukan ${externalHostsCount} permintaan ke server luar. Silakan matikan Wi-Fi atau nyalakan Airplane Mode — seluruh alat Sirna tetap jalan 100%.`,
-                    `Strict CSP (default-src 'self') enforced. PerformanceResourceTiming recorded ${externalHostsCount} external requests. Turn off Wi-Fi or enable Airplane Mode — all tools keep running 100% locally.`,
+                    `PerformanceResourceTiming mencatat ${externalHostsCount} entri resource lintas origin. Ini bukan pengukuran byte unggahan dan tidak mencakup semua aktivitas jaringan. Aset yang belum tersedia memerlukan koneksi.`,
+                    `PerformanceResourceTiming recorded ${externalHostsCount} cross-origin resource entries. This is not an upload-byte measurement or complete network audit. Uncached assets may require a connection.`,
                   )}
                 </p>
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-2 text-[11px]">
@@ -642,6 +611,7 @@ export function HomeView({
                   />
                 </div>
 
+                <p className="text-xs text-[var(--muted)] leading-relaxed">{t("Periksa hasil secara manual. Nama, alamat, konteks dan rahasia yang tidak cocok dengan pola dapat terlewat. Alias dapat dipulihkan; jangan anggap anonim.", "Review manually. Names, addresses, context and secrets outside recognized patterns may be missed. Aliases are reversible; do not assume anonymity.")}</p>
                 <textarea
                   id="textCleanInput"
                   rows={5}
@@ -710,7 +680,7 @@ export function HomeView({
                         ? t("Waspada Link Berbahaya / Phishing", "Suspicious or Phishing Link Detected")
                         : urlSafety.level === "warn"
                           ? t("Perlu Hati-hati dengan Link Ini", "Proceed with Caution")
-                          : t("Link Terlihat Aman (HTTPS · Cek Offline)", "Link Looks Safe (HTTPS · Offline Check)")}
+                          : t("Tidak ada indikator dikenal · bukan jaminan aman", "No known indicators · not a safety guarantee")}
                     </strong>
                     {(isEn ? urlSafety.reasonsEn : urlSafety.reasonsId).length > 0 && (
                       <ul className="mt-1 list-disc pl-4 text-[11.5px] font-medium leading-snug">
@@ -1288,7 +1258,7 @@ export function HomeView({
                 requestAnimationFrame(() =>
                   document.getElementById("dropZone")?.scrollIntoView({ behavior: "smooth", block: "center" }),
                 );
-                onToast(t("Mode Sirna Total (±1 LSB) aktif ✓ Drop file untuk sanitasi maksimal.", "Zero-Trace (±1 LSB) mode active ✓ Drop files to sanitize."));
+                onToast(t("Mode mendalam aktif ✓", "Deep cleaning enabled ✓"));
               }}
               className="void-bento-card group flex flex-col justify-between gap-2 rounded-2xl p-4 text-left"
             >
@@ -1301,7 +1271,7 @@ export function HomeView({
               </div>
               <div>
                 <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                  {t("Mode Sirna Total (±1 LSB + Nama Hex)", "Zero-Trace Deep (±1 LSB + Hex Rename)")}
+                  {t("Pembersihan mendalam", "Deep cleaning")}
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
                   {t(

@@ -83,3 +83,16 @@ test('Quiet Privacy shares a borderless header, contextual toolbar and qualified
   assert.match(home, /Privacy, made simple/);
   assert.match(home, /sirna-import-settings/);
 });
+
+test('Privacy hardening distinguishes limited evidence and failure from success', async () => {
+  const wb = await text('src/components/Workbench.tsx');
+  const receipt = await text('src/engine/receipt.ts');
+  const app = await text('src/App.tsx');
+  assert.match(wb, /useState<RedactStyle>\("solid"\)/);
+  assert.match(wb, /inspectionLimited/);
+  assert.doesNotMatch(wb, /Verified camera photo/);
+  assert.doesNotMatch(receipt, /LOCAL·VERIFIED|0 TRACKERS · VERIFIED/);
+  assert.match(app, /sessionEpoch\.current \+= 1/);
+  assert.match(app, /await Promise\.allSettled\(\[\.\.\.pendingHistory\.current\]\)/);
+  assert.doesNotMatch(app, /navigator\.clipboard\.writeText\(""\)/);
+});

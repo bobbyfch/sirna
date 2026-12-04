@@ -52,15 +52,15 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang;
     document.title =
       lang === "en"
-        ? "Sirna · Zero-Trace Privacy Airlock · Strip EXIF/C2PA, Blur Redact & LLM Vault Locally"
-        : "Sirna · Privasi Tanpa Jejak · Hapus Metadata, Sensor Blur, Vault AI & PDF 100% Lokal";
+        ? "Sirna · Privacy tools for files and text"
+        : "Sirna · Alat privasi untuk file dan teks";
     const descEl = document.querySelector('meta[name="description"]');
     if (descEl) {
       descEl.setAttribute(
         "content",
         lang === "en"
-          ? "100% browser-local Zero-Trace Privacy Airlock: strip EXIF, GPS, C2PA & MP4 moov, blur or black-out IDs with zoom/pan, mask LLM prompts in RAM, sanitize PDF/Office/Audio with 0 KB uploaded."
-          : "Ruang privasi tanpa jejak 100% lokal di browser: hapus paksa EXIF/GPS/C2PA/MP4 moov, sensor Blur/Hitam e-KTP + watermark dengan zoom/pan, samarkan prompt LLM di RAM, bersihkan SVG/FLAC/Office, dan olah PDF tanpa upload 0 KB.",
+          ? "Inspect metadata, redact sensitive information and mask recognized text patterns locally. Review results before sharing."
+          : "Periksa metadata, sensor informasi sensitif dan samarkan pola teks di perangkat. Tinjau hasil sebelum berbagi.",
       );
     }
     const canonEl = document.querySelector('link[rel="canonical"]');

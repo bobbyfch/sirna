@@ -181,6 +181,9 @@ function AppContent() {
   const [burningVisual, setBurningVisual] = useState(false);
   const [swUpdateReady, setSwUpdateReady] = useState(false);
   const [burnNonce, setBurnNonce] = useState(0);
+  const sessionEpoch = useRef(0);
+  const clearingSession = useRef(false);
+  const pendingHistory = useRef(new Set<Promise<void>>());
   const [localStats, setLocalStats] = useState<LocalPrivacyStats>(() => readLocalStats());
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -234,9 +237,11 @@ function AppContent() {
   );
 
   const refreshHistory = useCallback(async () => {
-    if (!historySupported()) return;
+    if (!historySupported() || clearingSession.current) return;
+    const epoch = sessionEpoch.current;
     try {
       const list = await listHistory();
+      if (epoch !== sessionEpoch.current || clearingSession.current) return;
       setHistory(list);
       const thumbs: Record<number, string> = {};
       for (const item of list) {
@@ -274,6 +279,8 @@ function AppContent() {
 
   const cleanOneItem = useCallback(
     async (item: MediaItem, opts: ExportOptions) => {
+      const epoch = sessionEpoch.current;
+      if (clearingSession.current) return { outcome: "error" as const };
       const sig = optionSignature(opts);
       const statusNote =
         item.kind === "image" && isHeicBlob(item.file, item.file.name)
@@ -367,6 +374,7 @@ function AppContent() {
           resScan = res.scan;
         }
 
+        if (epoch !== sessionEpoch.current || clearingSession.current) return { outcome: "error" as const };
         if (nothingRemoved) {
           setItems(prev =>
             prev.map(x =>
@@ -391,8 +399,9 @@ function AppContent() {
           };
         }
 
-        const url = URL.createObjectURL(resBlob);
         const curInsp = await inspectSafe(resBlob, item.file.name);
+        if (epoch !== sessionEpoch.current || clearingSession.current) return { outcome: "error" as const };
+        const url = URL.createObjectURL(resBlob);
         const finalScan = resScan ?? { found: [], types: [], interesting: [], hasAI: false };
 
         setItems(prev =>
@@ -429,12 +438,10 @@ function AppContent() {
           const savedB = Math.max(0, item.file.size - resBlob.size);
           setLocalStats(recordLocalClean(removedT, savedB));
           if (item.kind === "image" && !finalScan.hasAI && historySupported()) {
-            void addHistory({
-              name: item.file.name,
-              tool: "clean",
-              label: "0 jejak tersisa",
-              blob: resBlob,
-            }).then(() => refreshHistory());
+            const write = addHistory({ name: item.file.name, tool: "clean", label: "Hasil diproses", blob: resBlob })
+              .then(() => refreshHistory()).catch(() => { /* optional history write failed */ });
+            pendingHistory.current.add(write);
+            void write.finally(() => pendingHistory.current.delete(write));
           }
         }
         try {
@@ -460,6 +467,8 @@ function AppContent() {
 
   const ingestFiles = useCallback(
     async (rawList: File[], ingestOpts?: { allowInstant?: boolean }) => {
+      if (clearingSession.current) return;
+      const epoch = sessionEpoch.current;
       const valid = rawList.filter(isMediaFile);
       const skipped = rawList.length - valid.length;
       if (skipped > 0) showToast(`${skipped} file dilewati (format tidak didukung).`);
@@ -476,9 +485,14 @@ function AppContent() {
         const origUrl = URL.createObjectURL(file);
         const origScan = await scanMediaBlob(file, kind);
         const origInsp = await inspectSafe(file, file.name);
+        if (epoch !== sessionEpoch.current || clearingSession.current) {
+          URL.revokeObjectURL(origUrl);
+          created.forEach(revokeItemUrls);
+          return;
+        }
         const aiVerdict = computeAiVerdict(origScan, origInsp);
         const skipNow =
-          kind === "image" &&
+          kind === "image" && !!origInsp && !origInsp.limited &&
           shouldSkipImageCleaning(aiVerdict, isHeicBlob(file, file.name), options);
 
         const defaultMime =
@@ -534,7 +548,9 @@ function AppContent() {
       let alreadyCleanCount = created.length - toProcess.length;
       for (let i = 0; i < toProcess.length; i++) {
         const item = toProcess[i];
+        if (epoch !== sessionEpoch.current || clearingSession.current) return;
         const res = await cleanOneItem(item, options);
+        if (epoch !== sessionEpoch.current || clearingSession.current) return;
         if (res.outcome === "cleaned") {
           cleanedCount++;
           instantMap.set(item.id, {
@@ -1415,8 +1431,11 @@ function AppContent() {
   }, []);
 
   const handleBurnSession = useCallback(async () => {
+    if (clearingSession.current) return;
+    clearingSession.current = true;
+    sessionEpoch.current += 1;
     setBurningVisual(true);
-    setTimeout(() => setBurningVisual(false), 450);
+    setBurnNonce(n => n + 1);
     setItems(prev => {
       prev.forEach(revokeItemUrls);
       return [];
@@ -1428,23 +1447,22 @@ function AppContent() {
       return {};
     });
     setHistory([]);
-    if (historySupported()) {
-      try {
-        await clearHistory();
-      } catch {
-        /* ignore */
-      }
-    }
-    setLocalStats(resetLocalStats());
-    setBurnNonce(n => n + 1);
+    let historyFailed = false;
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText("");
-      }
+      await Promise.allSettled([...pendingHistory.current]);
+      if (historySupported()) await clearHistory();
     } catch {
-      /* ignore clipboard permission */
+      historyFailed = true;
+    } finally {
+      setLocalStats(resetLocalStats());
+      clearingSession.current = false;
+      setBurningVisual(false);
     }
-    showToast(t("Sesi dihapus ✓", "Session cleared ✓"));
+    if (historyFailed) {
+      showToast(t("Gagal menghapus riwayat lokal. Hapus data situs melalui browser.", "Failed to clear local history. Clear site data in your browser."));
+    } else {
+      showToast(t("Sesi aplikasi dikosongkan ✓", "Application session cleared ✓"));
+    }
   }, [showToast, t]);
 
   const burnSessionRef = useRef(handleBurnSession);
