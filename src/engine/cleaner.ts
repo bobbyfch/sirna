@@ -345,7 +345,7 @@ async function reencodeImage(
 ): Promise<{ blob: Blob; mime: string; note?: string }> {
   const bmp = await createImageBitmap(blob);
   try {
-    const voidNote = voidNoise ? "Mode Void: piksel dirender ulang (+±1 LSB anti-stego)." : undefined;
+    const voidNote = voidNoise ? "Mode Total: piksel dirender ulang (+±1 LSB anti-stego)." : undefined;
     if (targetSizeKB > 0) {
       const targetBytes = targetSizeKB * 1024;
       const compressMime = targetMime === "image/png" ? "image/jpeg" : targetMime;

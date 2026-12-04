@@ -186,7 +186,7 @@ export async function renderPrivacyReceiptPng(
   ctx.fillStyle = "#9595A2";
   ctx.font = '700 13px ui-monospace, "SFMono-Regular", Menlo, monospace';
   ctx.fillText(
-    isEn ? "VOID AIRLOCK RECEIPT // ZERO UPLOAD" : "BUKTI SANITASI VOID // 0 KB DIUNGGAH",
+    isEn ? "ZERO-TRACE RECEIPT // ZERO UPLOAD" : "BUKTI SANITASI SIRNA // 0 KB DIUNGGAH",
     logoX + 64,
     logoY + 45,
   );
@@ -207,7 +207,7 @@ export async function renderPrivacyReceiptPng(
   ctx.arc(pillX + 20, pillY + 19, 4.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.font = '700 13px ui-monospace, "SFMono-Regular", Menlo, monospace';
-  ctx.fillText(isEn ? "AIRGAP · 0 TRACES" : "AIRGAP · VOID LOKAL", pillX + 34, pillY + 23.5);
+  ctx.fillText(isEn ? "AIRGAP · 0 TRACES" : "AIRGAP · 0 JEJAK", pillX + 34, pillY + 23.5);
 
   /* Hairline divider */
   ctx.strokeStyle = "rgba(245, 245, 247, 0.10)";

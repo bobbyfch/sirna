@@ -117,11 +117,11 @@ const HOME_MODES: Array<{
 }> = [
   {
     id: "all",
-    label: "Strip ke Void",
-    labelEn: "Strip to Void",
+    label: "Sirnakan",
+    labelEn: "Strip Clean",
     icon: Sparkle,
-    title: "Masukkan file apa saja ke ruang hampa",
-    titleEn: "Drop anything into the Void",
+    title: "Jatuhkan file apa saja untuk disirnakan",
+    titleEn: "Drop anything to erase its trace",
     subtitle: "Hapus GPS, EXIF, Motion Photo, label AI, lampiran tersembunyi & nama file asli.",
     subtitleEn: "Strip GPS, EXIF, Motion Photos, AI labels, hidden attachments & filename traces.",
     formats: "JPG · PNG · WebP · HEIC · SVG · MP4 · PDF · Office · Audio",
@@ -131,13 +131,13 @@ const HOME_MODES: Array<{
   },
   {
     id: "redact",
-    label: "Sensor Void",
-    labelEn: "Void Redact",
+    label: "Sensor Pekat",
+    labelEn: "Blackout",
     icon: EyeSlash,
     title: "Tutup permanen wajah, area intim, NIK, atau QR",
     titleEn: "Permanently mask faces, intimate areas, IDs, or QR",
-    subtitle: "Sensor hitam permanen, template KTP/bukti transfer/chat, watermark verifikasi & scan.",
-    subtitleEn: "Irreversible solid void boxes, ID/receipt templates, verification watermarks & scan cleanup.",
+    subtitle: "Sensor hitam pekat permanen, template KTP/bukti transfer/chat, watermark verifikasi & scan.",
+    subtitleEn: "Irreversible solid blackout boxes, ID/receipt templates, verification watermarks & scan cleanup.",
     formats: "JPG · PNG · WebP · HEIC · SVG · Ekspor PDF Bersih",
     formatsEn: "JPG · PNG · WebP · HEIC · SVG · Clean PDF Export",
     cta: "Pilih Foto",
@@ -159,8 +159,8 @@ const HOME_MODES: Array<{
   },
   {
     id: "text",
-    label: "LLM & Link Void",
-    labelEn: "Prompt & Link",
+    label: "Vault AI & Link",
+    labelEn: "AI Vault & Links",
     icon: TextAa,
     title: "Anonimkan prompt AI, log, & cek link berbahaya",
     titleEn: "Anonymize AI prompts, logs & inspect links",
@@ -175,10 +175,10 @@ const HOME_MODES: Array<{
 
 const FAQS = [
   {
-    q: "Apa arti konsep Void / Zero-Trace di Sirna?",
-    qEn: "What does Void / Zero-Trace mean in Sirna?",
-    a: "Setiap file yang masuk dibedah semua jejaknya lalu dikosongkan ke bentuk anonim: metadata EXIF/GPS/C2PA/AIGC, payload Motion Photo setelah EOF, metadata SVG/FLAC/Office embedded media, lampiran & script PDF, hingga nama file yang otomatis diganti hash acak (tanpa nama asli maupun kata Sirna). Secara default Sirna berjalan di Mode RAM-Only (tidak menyimpan riwayat apa pun).",
-    aEn: "Every file is stripped down to an anonymous shell: EXIF/GPS/C2PA/AIGC metadata, trailing Motion Photo payloads, SVG/FLAC/Office embedded image EXIF, PDF scripts & EmbeddedFiles, plus randomized hex filenames with zero original name or Sirna fingerprint. By default Sirna runs in RAM-Only mode and persists nothing.",
+    q: "Apa arti konsep Zero-Trace / Tanpa Jejak di Sirna?",
+    qEn: "What does Zero-Trace mean in Sirna?",
+    a: "Setiap file yang masuk dibedah semua jejaknya lalu disirnakan ke bentuk anonim: metadata EXIF/GPS/C2PA/AIGC, payload Motion Photo setelah EOF, metadata SVG/FLAC/Office embedded media, lampiran & script PDF, hingga nama file yang otomatis diganti hash acak (tanpa nama asli maupun merek aplikasi). Secara default Sirna berjalan di Mode RAM-Only.",
+    aEn: "Every file is stripped down to an anonymous shell: EXIF/GPS/C2PA/AIGC metadata, trailing Motion Photo payloads, SVG/FLAC/Office embedded image EXIF, PDF scripts & EmbeddedFiles, plus randomized hex filenames with zero original name or app fingerprint. By default Sirna runs in RAM-Only mode and persists nothing.",
   },
   {
     q: "Bagaimana cara membuktikan file benar-benar tidak diunggah?",
@@ -189,20 +189,20 @@ const FAQS = [
   {
     q: "Apa fungsi Vault Anonim untuk ChatGPT / Claude?",
     qEn: "How does the RAM-Only LLM Prompt & Log Vault work?",
-    a: "Di tab LLM & Link Void, Sirna otomatis mengganti email, token API/JWT, IP, NIK, dan daftar istilah kustom (mis. nama klien atau proyek) menjadi alias konsisten seperti [EMAIL_1] atau [TERM_1]. Peta aslinya hanya hidup di RAM browser, sehingga setelah AI membalas Anda bisa langsung klik Restore Asli dan tombol Burn Session untuk menghanguskan semuanya.",
-    aEn: "In Prompt & Link mode, Sirna replaces emails, API/JWT secrets, IPs, IDs, and custom always-hide terms with consistent placeholders like [EMAIL_1] or [TERM_1]. The mapping stays strictly in RAM so you can paste the AI's reply, restore original values locally, and click Burn Session to wipe everything.",
+    a: "Di tab Vault AI & Link, Sirna otomatis mengganti email, token API/JWT, IP, NIK, dan daftar istilah kustom (mis. nama klien atau proyek) menjadi alias konsisten seperti [EMAIL_1] atau [TERM_1]. Peta aslinya hanya hidup di RAM browser, sehingga setelah AI membalas Anda bisa langsung klik Restore Asli dan tombol Burn Session untuk menghanguskan semuanya.",
+    aEn: "In AI Vault & Links mode, Sirna replaces emails, API/JWT secrets, IPs, IDs, and custom always-hide terms with consistent placeholders like [EMAIL_1] or [TERM_1]. The mapping stays strictly in RAM so you can paste the AI's reply, restore original values locally, and click Burn Session to wipe everything.",
   },
   {
-    q: "Apakah watermark AI piksel (SynthID) ikut hilang di mode Void?",
-    qEn: "Does Void mode guarantee removal of pixel watermarks like SynthID?",
-    a: "Kami jujur soal batas teknis: Lapis 1 (EXIF, XMP, C2PA, prompt, standar AIGC, trailing bytes) dihapus tuntas oleh Sirna. Mode Void (Deep) juga merender ulang piksel dan menambah noise ±1 LSB untuk memutus steganografi LSB & hash persis. Namun watermark sinyal dalam seperti SynthID tertanam di frekuensi gambar/audio dan tidak dijamin hilang 100%.",
-    aEn: "We stay transparent about technical limits: Layer 1 (EXIF, XMP, C2PA, prompts, AIGC tags, trailing bytes) is cleanly removed. Void (Deep) mode also re-encodes pixels with ±1 LSB perturbation to disrupt LSB stego and exact file hashes, but robust signal watermarks like SynthID cannot be guaranteed 100% removable.",
+    q: "Apakah watermark AI piksel (SynthID) ikut hilang di Mode Total?",
+    qEn: "Does Total mode guarantee removal of pixel watermarks like SynthID?",
+    a: "Kami jujur soal batas teknis: Lapis 1 (EXIF, XMP, C2PA, prompt, standar AIGC, trailing bytes) dihapus tuntas oleh Sirna. Mode Total (Deep) juga merender ulang piksel dan menambah noise ±1 LSB untuk memutus steganografi LSB & hash persis. Namun watermark sinyal dalam seperti SynthID tertanam di frekuensi gambar/audio dan tidak dijamin hilang 100%.",
+    aEn: "We stay transparent about technical limits: Layer 1 (EXIF, XMP, C2PA, prompts, AIGC tags, trailing bytes) is cleanly removed. Total (Deep) mode also re-encodes pixels with ±1 LSB perturbation to disrupt LSB stego and exact file hashes, but robust signal watermarks like SynthID cannot be guaranteed 100% removable.",
   },
   {
-    q: "Kenapa Sensor Void memakai Hitam Permanen sebagai default?",
-    qEn: "Why does Void Redact default to Solid Black instead of Blur?",
-    a: "Secara forensik, blur atau pikselasi ringan pada teks pendek (NIK, OTP, nomor rekening) berisiko ditebak ulang dengan teknik AI deblurring. Solid Void Hitam (#050506) menimpa piksel asli secara permanen sehingga tidak bisa dipulihkan.",
-    aEn: "Forensically, blur or mosaic pixelation on short digits (IDs, OTPs, account numbers) can sometimes be recovered by deblurring tools. Solid Void Black (#050506) permanently overwrites the underlying pixels.",
+    q: "Kenapa Sensor Pekat memakai Hitam Permanen sebagai default?",
+    qEn: "Why does Blackout Redact default to Solid Black instead of Blur?",
+    a: "Secara forensik, blur atau pikselasi ringan pada teks pendek (NIK, OTP, nomor rekening) berisiko ditebak ulang dengan teknik AI deblurring. Blok Hitam Pekat (#050506) menimpa piksel asli secara permanen sehingga tidak bisa dipulihkan.",
+    aEn: "Forensically, blur or mosaic pixelation on short digits (IDs, OTPs, account numbers) can sometimes be recovered by deblurring tools. Solid Black (#050506) permanently overwrites the underlying pixels.",
   },
   {
     q: "Format file apa saja yang didukung tanpa server?",
@@ -415,7 +415,7 @@ export function HomeView({
           className="border-b border-[var(--clean)]/30 bg-[var(--clean-soft)] px-4 py-2 text-center text-xs font-bold text-[var(--clean)]"
         >
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-2.5">
-            <span>{t("Versi Sirna Void terbaru siap dimuat.", "A newer Sirna Void version is ready.")}</span>
+            <span>{t("Versi Sirna terbaru siap dimuat.", "A newer version of Sirna is ready.")}</span>
             <button
               type="button"
               onClick={onReloadApp}
@@ -428,7 +428,7 @@ export function HomeView({
         </div>
       )}
 
-      {/* Obsidian Void Header (Liquid Glass + RAM-Only Badge + Auto-Burn + Burn Action + ID/EN) */}
+      {/* Obsidian Header (Liquid Glass + RAM-Only Badge + Auto-Burn + Burn Action + ID/EN) */}
       <header className="sticky top-0 z-40 border-b border-[var(--line)] glass-chrome pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
           <div className="flex items-center gap-2 min-w-0">
@@ -441,7 +441,7 @@ export function HomeView({
             />
             <span className="text-[16px] font-extrabold tracking-[-0.04em]">Sirna</span>
             <span className="telemetry-mono rounded-md border border-[var(--line)] bg-[var(--subtle)] px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-[0.12em] text-[var(--muted)]">
-              VOID
+              ZERO-TRACE
             </span>
             <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-0.5 telemetry-mono text-[10px] font-bold text-[var(--muted)]">
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--clean)] local-pulse" aria-hidden="true" />
@@ -574,11 +574,11 @@ export function HomeView({
 
           <h1 className="mx-auto max-w-3xl text-[clamp(34px,5.6vw,60px)] font-extrabold leading-[1.04] tracking-[-0.045em]">
             {t("Hilangkan jejak.", "Strip every trace.")}<br />
-            <span className="text-[var(--muted)]">{t("Masuk ke void.", "Leave nothing.")}</span>
+            <span className="text-[var(--muted)]">{t("Sirna tak berbekas.", "Gone without a trace.")}</span>
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-[15px] sm:text-[16.5px] leading-relaxed text-[var(--muted)]">
             {t(
-              "Ruang hampa privasi di browser: buang metadata, GPS, label AI, rahasia prompt, dan sidik jari file menjadi anonim.",
+              "Ruang privasi tanpa jejak di browser: lucuti metadata, GPS, label AI, rahasia prompt, dan sidik jari file jadi anonim.",
               "A zero-trace browser airlock: expose and strip metadata, GPS, AI labels, prompt secrets, and file fingerprints.",
             )}
           </p>
@@ -635,7 +635,7 @@ export function HomeView({
           {/* Goal-First Quick Intent Pills */}
           <div className="sirna-goals mx-auto mt-8 max-w-[720px]">
             <p className="mb-2 text-[11.5px] font-semibold text-[var(--muted)]">
-              {t("Pilih mode sanitasi void", "Choose sanitization mode")}
+              {t("Pilih ruang sanitasi", "Choose sanitization mode")}
             </p>
             <div
               id="homeModeRail"
@@ -985,7 +985,7 @@ export function HomeView({
                           : "text-[var(--muted)] hover:text-[var(--ink)]"
                       }`}
                     >
-                      {t("Void (±1 LSB)", "Void (±1 LSB)")}
+                      {t("Sirna Total (±1 LSB)", "Zero-Trace (±1 LSB)")}
                     </button>
                   </div>
 
@@ -999,7 +999,7 @@ export function HomeView({
                       )}
                     >
                       <Zap className="h-3.5 w-3.5 text-[var(--clean)]" />
-                      <span>{t("Auto-Void", "Auto-Void")}</span>
+                      <span>{t("Auto-Sirna", "Instant Strip")}</span>
                     </label>
                     <button
                       id="instantVoidToggle"
@@ -1159,7 +1159,7 @@ export function HomeView({
               <p className="mb-2.5 text-xs font-semibold text-[var(--muted)]">
                 {t("Coba sensor otomatis pada contoh yang cocok", "Try auto-redaction on sample images")}
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="group" aria-label={t("Contoh uji Sensor Void", "Void Redaction Samples")}>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="group" aria-label={t("Contoh uji Sensor Pekat", "Blackout Redaction Samples")}>
                 <button
                   type="button"
                   id="sampleBtn"
@@ -1260,16 +1260,16 @@ export function HomeView({
           )}
         </section>
 
-        {/* Interactive Void Bento Hub (#voidDeck) */}
+        {/* Interactive Sirna Bento Hub (#voidDeck) */}
         <section id="voidDeck" className="mt-8">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 className="text-[18px] font-extrabold tracking-[-0.03em]">
-                {t("Ruang Void · Akses Instan", "Void Chamber · Quick Actions")}
+                {t("Sirna · Akses Instan", "Sirna · Quick Actions")}
               </h2>
               <p className="text-xs text-[var(--muted)]">
                 {t(
-                  "Klik kartu mana saja untuk langsung masuk ke mode sanitasi atau menguji fitur Void.",
+                  "Klik kartu mana saja untuk langsung masuk ke mode sanitasi atau menguji fitur Sirna.",
                   "Click any card to jump directly into its sanitization mode or live demo.",
                 )}
               </p>
@@ -1333,7 +1333,7 @@ export function HomeView({
               </div>
               <div>
                 <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                  {t("Sensor Hitam Pekat e-KTP & Bukti", "Solid Void Redact for IDs")}
+                  {t("Sensor Hitam Pekat e-KTP & Bukti", "Solid Blackout for IDs & Receipts")}
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
                   {t(
@@ -1382,7 +1382,7 @@ export function HomeView({
                 requestAnimationFrame(() =>
                   document.getElementById("dropZone")?.scrollIntoView({ behavior: "smooth", block: "center" }),
                 );
-                onToast(t("Mode Void (±1 LSB) aktif ✓ Drop file untuk sanitasi total.", "Void (±1 LSB) mode active ✓ Drop files to sanitize."));
+                onToast(t("Mode Sirna Total (±1 LSB) aktif ✓ Drop file untuk sanitasi maksimal.", "Zero-Trace (±1 LSB) mode active ✓ Drop files to sanitize."));
               }}
               className="void-bento-card group flex flex-col justify-between gap-2 rounded-2xl p-4 text-left"
             >
@@ -1395,7 +1395,7 @@ export function HomeView({
               </div>
               <div>
                 <h3 className="text-[14.5px] font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                  {t("Mode Void Ekstrem (±1 LSB + Nama Hex)", "Paranoid Void (±1 LSB + Hex Rename)")}
+                  {t("Mode Sirna Total (±1 LSB + Nama Hex)", "Zero-Trace Deep (±1 LSB + Hex Rename)")}
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
                   {t(
@@ -1425,8 +1425,8 @@ export function HomeView({
                 {saveHistory
                   ? t("Disimpan lokal di IndexedDB browser ini saja.", "Stored locally in this browser's IndexedDB only.")
                   : t(
-                      "Mode Void aktif: file & riwayat langsung hilang saat tab ditutup atau klik Burn.",
-                      "Void mode active: files & history vanish when closing this tab or clicking Burn.",
+                      "Mode RAM-Only aktif: file & riwayat langsung sirna saat tab ditutup atau klik Burn.",
+                      "RAM-Only mode active: files & history vanish when closing this tab or clicking Burn.",
                     )}
               </p>
             </div>
@@ -1471,8 +1471,8 @@ export function HomeView({
               {saveHistory
                 ? t("Belum ada file yang diproses.", "No files processed yet.")
                 : t(
-                    "Mode Void (RAM-Only) aktif — tidak ada file yang ditulis ke penyimpanan browser.",
-                    "Void (RAM-Only) mode active — zero files written to browser storage.",
+                    "Mode RAM-Only aktif — tidak ada file yang ditulis ke penyimpanan browser.",
+                    "RAM-Only mode active — zero files written to browser storage.",
                   )}
             </p>
           ) : (
@@ -1546,7 +1546,7 @@ export function HomeView({
       <footer className="border-t border-[var(--line)] py-5">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6 text-xs text-[var(--muted)]">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span>Sirna Void · sirna.limaraya.com</span>
+            <span>Sirna · sirna.limaraya.com</span>
             <span aria-hidden="true">·</span>
             <span className="telemetry-mono text-[11px] font-semibold text-[var(--ink)]">
               {t("Update Des 2026", "Updated Dec 2026")}

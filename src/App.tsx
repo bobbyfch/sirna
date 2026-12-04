@@ -155,7 +155,7 @@ export function App() {
       showToast(
         next
           ? "Riwayat lokal diaktifkan (disimpan hanya di browser ini) ✓"
-          : "Mode Void RAM-Only aktif ✓ (file tidak disimpan ke perangkat)",
+          : "Mode RAM-Only aktif ✓ (file tidak disimpan ke perangkat)",
       );
     },
     [showToast],
@@ -482,13 +482,13 @@ export function App() {
           .filter((x): x is { name: string; blob: Blob } => Boolean(x));
         if (instantBatch.length >= 2) {
           await exportZip(instantBatch);
-          showToast(`Auto-Void ✓ ${instantBatch.length} file acak hex diunduh (ZIP 1980)`);
+          showToast(`Auto-Sirna ✓ ${instantBatch.length} file acak hex diunduh (ZIP 1980)`);
           void celebratePrivacyWin();
           return;
         }
         if (instantBatch.length === 1) {
           downloadBlob(instantBatch[0].blob, instantBatch[0].name);
-          showToast("Auto-Void ✓ File acak hex langsung diunduh (0 jejak)");
+          showToast("Auto-Sirna ✓ File acak hex langsung diunduh (0 jejak)");
           void celebratePrivacyWin();
           return;
         }
@@ -1462,8 +1462,8 @@ export function App() {
       setInstantVoid(next);
       showToast(
         next
-          ? "Auto-Void aktif ✓ File drop/tempel langsung dibersihkan & diunduh nama acak"
-          : "Auto-Void dimatikan (tinjau di editor terlebih dahulu) ✓",
+          ? "Auto-Sirna aktif ✓ File drop/tempel langsung dibersihkan & diunduh nama acak"
+          : "Auto-Sirna dimatikan (tinjau di editor terlebih dahulu) ✓",
       );
     },
     [showToast],
@@ -1579,7 +1579,7 @@ export function App() {
         >
           <div className="rounded-2xl border border-[#34D399]/35 bg-[#0E0E11] px-6 py-4 text-center shadow-2xl">
             <p className="telemetry-mono text-xs font-extrabold tracking-[0.14em] text-[#34D399]">
-              VOID WIPED · 0 B IN RAM
+              SIRNA · 0 B IN RAM
             </p>
           </div>
         </div>

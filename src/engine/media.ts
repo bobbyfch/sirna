@@ -151,7 +151,7 @@ export async function exportZip(entries: Array<{ name: string; blob: Blob }>): P
     zip.file(name, e.blob, { date: epochDate });
   }
   const out = await zip.generateAsync({ type: "blob" });
-  downloadBlob(out, `void-${randomHex(8)}.zip`);
+  downloadBlob(out, `clean-${randomHex(8)}.zip`);
 }
 
 export function canShareFilesNatively(): boolean {

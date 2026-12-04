@@ -52,8 +52,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang;
     document.title =
       lang === "en"
-        ? "Sirna · Void Privacy Airlock · Strip Every Trace 100% Locally"
-        : "Sirna · Ruang Void Privasi · Hapus Semua Jejak 100% Lokal";
+        ? "Sirna · Zero-Trace Privacy Airlock · Strip Every Trace 100% Locally"
+        : "Sirna · Privasi Tanpa Jejak · Hapus Metadata, Sensor & Vault AI 100% Lokal";
   }, [lang]);
 
   const t = useCallback((idText: string, enText: string) => (lang === "en" ? enText : idText), [lang]);

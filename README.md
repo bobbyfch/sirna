@@ -2,11 +2,11 @@
 
 <img src="public/assets/logo.svg" alt="Sirna Logo" width="84" height="84" />
 
-# Sirna · Ruang Void Privasi
+# Sirna
 
-### Hilangkan jejak. Masuk ke void.
+### Hilangkan jejak. Sirna tak berbekas.
 
-Ruang hampa privasi (**Zero-Trace Airlock**) **100% lokal di browser** untuk melucuti semua jejak digital sebelum file atau teks dibagikan: **hapus EXIF, GPS, C2PA & AIGC**, scrub `moov/tkhd/mdhd` MP4/MOV tanpa re-encode, **sanitasi SVG & FLAC lossless**, **sensor e-KTP hitam pekat (`#050506`)**, **Vault & Restore prompt LLM di RAM**, **mode RAM-Only default + Hanguskan Sesi 1-klik**, serta **olah PDF/Office/Audio**, semuanya di perangkat tanpa 1 byte pun keluar.
+Ruang privasi tanpa jejak (**Zero-Trace Airlock**) **100% lokal di browser** untuk melucuti semua jejak digital sebelum file atau teks dibagikan: **hapus EXIF, GPS, C2PA & AIGC**, scrub `moov/tkhd/mdhd` MP4/MOV tanpa re-encode, **sanitasi SVG & FLAC lossless**, **sensor e-KTP hitam pekat (`#050506`)**, **Vault & Restore prompt LLM di RAM**, **mode RAM-Only default + Hanguskan Sesi 1-klik**, serta **olah PDF/Office/Audio**, semuanya di perangkat tanpa 1 byte pun keluar.
 
 <p>
   <a href="https://sirna.limaraya.com/">
@@ -19,9 +19,9 @@ Ruang hampa privasi (**Zero-Trace Airlock**) **100% lokal di browser** untuk mel
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/Edisi-Void_Airlock_Des_2026-111114?style=flat-square" alt="Update Desember 2026" />
+  <img src="https://img.shields.io/badge/Edisi-Zero--Trace_Des_2026-111114?style=flat-square" alt="Update Desember 2026" />
   <img src="https://img.shields.io/badge/Media-JPG_·_PNG_·_WebP_·_HEIC_·_SVG_·_MP4/MOV-2C2B28?style=flat-square" alt="Foto SVG dan Video" />
-  <img src="https://img.shields.io/badge/Vault_LLM_%26_Sensor-RAM--Only_·_Void_Hitam_·_OCR-2C2B28?style=flat-square" alt="Vault LLM dan Sensor" />
+  <img src="https://img.shields.io/badge/Vault_LLM_%26_Sensor-RAM--Only_·_Hitam_Pekat_·_OCR-2C2B28?style=flat-square" alt="Vault LLM dan Sensor" />
   <img src="https://img.shields.io/badge/Dokumen_%26_Audio-PDF_·_Office_·_MP3/WAV/M4A/FLAC-2C2B28?style=flat-square" alt="Dokumen dan Audio" />
   <img src="https://img.shields.io/badge/Bahasa-ID_%7C_EN-2C2B28?style=flat-square" alt="Bilingual ID dan EN" />
 </p>
@@ -29,22 +29,22 @@ Ruang hampa privasi (**Zero-Trace Airlock**) **100% lokal di browser** untuk mel
 <br />
 
 <a href="https://sirna.limaraya.com/">
-  <img src="public/assets/og-image.png" alt="Pratinjau Sirna Void, ruang hampa privasi 100% lokal di browser" width="760" />
+  <img src="public/assets/og-image.png" alt="Pratinjau Sirna, ruang privasi tanpa jejak 100% lokal di browser" width="760" />
 </a>
 
 </div>
 
 ---
 
-## Pembaruan Void Privacy Airlock (Desember 2026)
+## Pembaruan Zero-Trace Privacy Airlock (Desember 2026)
 
-- **Obsidian Void Monochrome + Live Airgap Audit (`#airgapPill`)**: lencana interaktif yang memeriksa real-time status Service Worker, `0 KB` unggahan jaringan, dan kebijakan `RAM-Only`, lengkap dengan tombol **Hanguskan Sesi (`Burn`)** 1-klik yang menghancurkan seluruh Blob URL, cache state, riwayat IndexedDB, dan Vault LLM seketika.
-- **Mode RAM-Only Default (`ephemeralToggle`)**: secara bawaan `0 byte` riwayat ditulis ke penyimpanan persisten browser; opsi penyimpanan riwayat lokal di IndexedDB bersifat opt-in eksplisit.
+- **Obsidian Monochrome + Live Airgap Audit (`#airgapPill`)**: lencana interaktif yang memeriksa real-time status Service Worker, `0 KB` unggahan jaringan, dan kebijakan `RAM-Only`, lengkap dengan tombol **Hanguskan Sesi (`Burn`)** / shortcut `2×Esc` dan **Auto-Burn timer** yang menghancurkan seluruh Blob URL, cache state, riwayat IndexedDB, dan Vault LLM seketika.
+- **Mode RAM-Only Default (`ephemeralToggle`) & Auto-Sirna**: secara bawaan `0 byte` riwayat ditulis ke penyimpanan persisten browser (opsi riwayat IndexedDB hanya aktif bila dinyalakan), plus opsi **Auto-Sirna** agar file yang dijatuhkan langsung dibersihkan & diunduh acak hex.
 - **Scrubbing Mendalam Foto, Vektor, Video & Audio**:
-  - **JPEG/PNG/WebP/SVG**: hapus entropy-safe semua penanda APP/COM hingga progressive multi-SOS dan potong **payload tersembunyi pasca-EOI (Motion Photo / Google Pixel)**; opsi strip ketat chunk ancillary PNG (hanya `IHDR/PLTE/IDAT/IEND/tRNS`); pembersihan flag `VP8X` & blok `EXIF/XMP/ICCP/C2PA/JUMB` WebP tanpa re-encode; sanitasi XML SVG; serta injeksi noise **±1 LSB anti-steganalisis** pada mode **Void (Deep)**.
+  - **JPEG/PNG/WebP/SVG**: hapus entropy-safe semua penanda APP/COM hingga progressive multi-SOS dan potong **payload tersembunyi pasca-EOI (Motion Photo / Google Pixel)**; opsi strip ketat chunk ancillary PNG (hanya `IHDR/PLTE/IDAT/IEND/tRNS`); pembersihan flag `VP8X` & blok `EXIF/XMP/ICCP/C2PA/JUMB` WebP tanpa re-encode; sanitasi XML SVG; serta injeksi noise **±1 LSB anti-steganalisis** pada **Mode Total (`deep`)**.
   - **MP4 / MOV**: parsing hierarkis membuang atom `udta/meta/uuid/free/skip` hingga di dalam `moov/trak/mdia`, mengenolkan timestamp kamera (`mvhd/tkhd/mdhd`), dan mem-patch offset `stco/co64`.
   - **FLAC Lossless + Audio 4-Tahap**: pembersih lossless blok metadata FLAC (`Vorbis Comment`, `Picture`, `Application`, `Cuesheet`, `Padding`), serta samarkan suara 4-tahap (95 Hz high-pass, dual peaking formants, filter anti-ultrasonik 15,5 kHz, noise floor -68 dBFS).
-- **Nama File Acak Void & ZIP Anonim**: mode penamaan default menghasilkan nama acak kriptografis **10-hex** tanpa nama asli, ekstensi ganda, maupun timestamp; ekspor ZIP menggunakan nama `void-<hex>.zip` dan tanggal entri seragam `1980-01-01`.
+- **Nama File Acak Hex & ZIP Anonim**: mode penamaan default menghasilkan nama acak kriptografis **10-hex** tanpa nama asli, ekstensi ganda, maupun timestamp; ekspor ZIP menggunakan nama `clean-<hex>.zip` dan tanggal entri seragam `1980-01-01`.
 - **Vault Prompt & Log LLM di RAM**: sebelum menempel teks kode, log error, atau dokumen ke ChatGPT/Claude/Gemini, samarkan NIK, HP, email, secret API (`sk-*`, `AKIA*`, GitHub PAT, Stripe, Slack, Bearer, JWT, Private Key, `.env`), IPv4, MAC, dan kata kunci kustom Anda menjadi placeholder unik di RAM—lalu pulihkan balasan LLM kembali ke data asli.
 - **PDF & Office Ekstrem**: selain metadata/Author, PDF melucuti `EmbeddedFiles`, `JavaScript`, `OpenAction`, `AA`, `PieceInfo`, `SpiderInfo`, dan trailer `ID`; Office (`DOCX/XLSX/PPTX`) membersihkan EXIF gambar di `*/media/*`, `people.xml`, `w:date`, `w:rsid*`, komentar, printer settings, catatan presenter PPT, memberi peringatan sheet Excel tersembunyi, dan mengenolkan tanggal ZIP ke `1980-01-01`.
 - **Deteksi Metadata AI 2 Lapis & Standar `AIGC` (Des 2026)**: mengenali jejak **GPT Image 2**, **Google Nano Banana 2.1 / Gemini Omni / Veo 3**, **Alibaba Wan 3.0 / Qwen** (`AIGC` / `ContentProducer`), **ByteDance Seedream / Dreamina / Seedance**, **Microsoft MAI-Image**, **Meta Muse**, **xAI Grok Imagine**, **FLUX 3**, **fal.ai**, **Runway Gen-4.5**, **Kling**, **Luma Ray 3**, **MiniMax H3 / Hailuo**, dan **PixVerse**.
@@ -53,25 +53,25 @@ Ruang hampa privasi (**Zero-Trace Airlock**) **100% lokal di browser** untuk mel
 
 ## Fitur Utama
 
-### 1. Ruang Bersihkan (`Bersihkan`) — Sanitasi File & Nama Acak Void
+### 1. Ruang Sirnakan (`Bersihkan`) — Sanitasi File & Nama Acak Hex
 - **3 Mode Profil**:
   - **Ringan (`label`)**: hapus label AI & C2PA tanpa menyentuh kualitas visual.
-  - **Strip (`privacy`, Default Void)**: hapus total GPS, kamera, EXIF, Motion Photo, `moov/tkhd/mdhd` video, skrip SVG, `EmbeddedFiles/JavaScript` PDF, EXIF media Office, & tag FLAC secara lossless jika memungkinkan.
-  - **Void (`deep`)**: re-encode piksel bersih + ±1 LSB anti-stego pada gambar, flatten anotasi PDF, dan sanitasi agresif.
-- **Nama File Acak Void (Default)**: seluruh unduhan otomatis dinamai ulang acak 10-hex kriptografis tanpa nama asli dan tanpa mencantumkan merek aplikasi.
-- **Smart Compress 1-Klik & Batch**: patokan `< 200 KB` (SSCASN/CPNS), `< 500 KB` (WA/Kampus), `< 1 MB` (Portal Kerja), ekspor PDF 0-metadata, serta **Resi Privasi Void PNG (`SHA-256`)**.
+  - **Strip (`privacy`, Default)**: hapus total GPS, kamera, EXIF, Motion Photo, `moov/tkhd/mdhd` video, skrip SVG, `EmbeddedFiles/JavaScript` PDF, EXIF media Office, & tag FLAC secara lossless jika memungkinkan.
+  - **Total (`deep`)**: re-encode piksel bersih + ±1 LSB anti-stego pada gambar, flatten anotasi PDF, dan sanitasi agresif.
+- **Nama File Acak Hex (Default)**: seluruh unduhan otomatis dinamai ulang acak 10-hex kriptografis tanpa nama asli dan tanpa mencantumkan merek aplikasi.
+- **Smart Compress 1-Klik & Batch**: patokan `< 200 KB` (SSCASN/CPNS), `< 500 KB` (WA/Kampus), `< 1 MB` (Portal Kerja), ekspor PDF 0-metadata, serta **Resi Privasi Sirna PNG (`SHA-256`)**.
 
-### 2. Sensor Hitam Pekat, Scan Dokumen, OCR & Pas Foto (`Sensor & Scan`)
+### 2. Sensor Pekat, Scan Dokumen, OCR & Pas Foto (`Sensor & Scan`)
 - **Sensor Hitam Pekat (`#050506`) Default**: menutup wajah, NIK, nomor rekening, dan QR dengan blok hitam solid **yang tidak bisa direkonstruksi ulang** (tersedia pilihan Blur/Pixel/Emoji dengan peringatan forensik jujur mengenai batasan blur/pixel).
 - **1-Klik Pindai Otomatis + Watermark Verifikasi**: wajah, QR Code (+ **Cek Isi QR Offline**), NIK/HP/Email/Plat via OCR lokal, template `e-KTP`, `Kartu Bank`, `Resi Paket` (Auto-Crop & Auto-Straighten), `Bukti Transfer`, dan `Chat WA / DM`.
 - **Scan Dokumen & Pas Foto**: perbaiki foto kertas tanpa watermark (Warna/BW), Hapus Background PNG Transparan, serta Pas Foto Merah (`#C8102E`) & Biru (`#0057B8`) lokal.
 
-### 3. PDF, Office & Audio Lokal (`PDF & Audio`)
+### 3. PDF, Office & Audio Lokal (`Dokumen & Audio`)
 - **PDF 100% Lokal**: hapus metadata, `EmbeddedFiles`, `JavaScript`, `OpenAction`, `PieceInfo`, & trailer `ID`; **Gabung PDF & gambar**, **Pisah/Ambil halaman** (`1-3, 5`), **Putar `90°`/`180°`**, **Watermark Verifikasi PDF**, dan **Tanda Tangan PDF Lokal**.
 - **Office (`DOCX`, `XLSX`, `PPTX`)**: hapus penulis, perusahaan, komentar, `people.xml`, `w:rsid*`, catatan presenter PPT, EXIF gambar tertanam di dalam arsip Office, dan setel ulang timestamp ZIP ke `1980-01-01`.
 - **Audio (`MP3`, `WAV`, `M4A`, `FLAC`)**: pembersihan tag lossless + **Samarkan Suara 4-Tahap** (*Berat / Sedang / Tinggi*) di Web Audio.
 
-### 4. Vault LLM, Pembersih Teks & Cek Link (`Teks & Link`)
+### 4. Vault AI & Cek Link (`Teks & Link`)
 - **Vault & Restore Prompt/Log LLM (RAM-Only)**: anonimkan PII, API key, token, IPv4, & kata kunci kustom secara konsisten sebelum dikirim ke LLM cloud; tabel pemetaan hanya hidup di RAM dan langsung hilang saat sesi ditutup atau dibakar.
 - **Pembersih Teks & Pelacak Link Offline**: hapus karakter Unicode tak terlihat, buang parameter pelacak (`igsh`, `si`, `utm_*`, `fbclid`, `sp_atk`, dll.), dan tandai tautan `.APK`/phishing/shortlink offline.
 
@@ -94,7 +94,7 @@ Ruang hampa privasi (**Zero-Trace Airlock**) **100% lokal di browser** untuk mel
 > - **100% Airgap Lokal**: 0 KB file atau prompt dikirim ke server, tanpa akun, tanpa telemetri, default RAM-only tanpa IndexedDB, dan kode sumber terbuka di [github.com/bobbyfch/sirna](https://github.com/bobbyfch/sirna). Semua model WASM/ONNX (wajah, latar, OCR) di-host sendiri (`'self'`) dan dimuat lazy.
 > - **Lapis 1 (Metadata, C2PA, EXIF, AIGC, Atom MP4, Skrip PDF)**: dideteksi dan dihapus tuntas oleh Sirna.
 > - **Lapis 2 (Watermark piksel/gelombang seperti SynthID & Voiceprint Biometrik)**: watermark yang menyatu di sinyal gambar/audio tidak dapat dibuktikan dari metadata dan **tidak dijamin hilang 100%**; fitur Samarkan Suara juga menurunkan identifikasi pendengaran manusia/detektor dasar tanpa mengklaim kebal analisis voiceprint biometrik canggih.
-> - **Sensor Hitam vs Blur/Pixel**: hanya sensor blok **Void Hitam (`#050506`)** yang menghancurkan piksel sensitif secara permanen. Mode Blur/Pixel tetap dapat direkonstruksi pada area pola teks/angka berulang (*deblurring/unpixelation*).
+> - **Sensor Hitam vs Blur/Pixel**: hanya sensor blok **Hitam Pekat (`#050506`)** yang menghancurkan piksel sensitif secara permanen. Mode Blur/Pixel tetap dapat direkonstruksi pada area pola teks/angka berulang (*deblurring/unpixelation*).
 
 ---
 

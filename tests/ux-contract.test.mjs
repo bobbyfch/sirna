@@ -41,13 +41,13 @@ test('Sirna v2 Workbench preserves file-first, 4-tool rail, version chips and ex
   assert.match(wb, /id="voidDiffCard"/);
   assert.match(wb, /id="downloadBurnBtn"/);
   const sw = await text('public/sw.js');
-  assert.match(sw, /sirna-v10-void/);
+  assert.match(sw, /sirna-v11-zerotrace/);
   assert.match(app, /metaedit\.isMetaDirty\(\)/);
   assert.match(cleaner, /File video rusak atau bukan MP4\/MOV yang valid/);
   assert.match(cleaner, /Video terlalu besar untuk dibersihkan di memori browser/);
 });
 
-test('Sirna Void SEO, Obsidian Void branding, reduced-motion and reduced-transparency fallbacks', async () => {
+test('Sirna Zero-Trace SEO, Obsidian branding, reduced-motion and reduced-transparency fallbacks', async () => {
   const html = await text('index.html');
   const css = await text('src/style.css');
   const sitemap = await text('public/sitemap.xml');

@@ -1356,7 +1356,7 @@ export function Workbench({
             </div>
           )}
 
-          {/* Live Forensic Void Diff Card (Filename & SHA-256 Proof) */}
+          {/* Live Forensic Diff Card (Filename & SHA-256 Proof) */}
           {selected.status === "done" && !isOriginal && curVersion && (
             <div
               id="voidDiffCard"
@@ -1365,7 +1365,7 @@ export function Workbench({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 font-extrabold text-[var(--ink)]">
                   <Fingerprint className="h-3.5 w-3.5 text-[var(--clean)]" />
-                  <span>{t("Forensik Void", "Void Forensic Diff")}</span>
+                  <span>{t("Bukti Forensik", "Forensic Diff")}</span>
                 </span>
                 {voidHashes && (
                   <span
@@ -1628,7 +1628,7 @@ export function Workbench({
                               originName: originSummary?.displayName ?? null,
                               lang: isEn ? "en" : "id",
                             });
-                            downloadBlob(blob, "void-receipt.png");
+                            downloadBlob(blob, "clean-receipt.png");
                             onToast(
                               t(
                                 `Kartu Bukti PNG diunduh ✓ (SHA-256: ${sha256})`,
@@ -1753,7 +1753,7 @@ export function Workbench({
                     [
                       { id: "label", label: t("Ringan", "Light") },
                       { id: "privacy", label: "Strip" },
-                      { id: "deep", label: "Void" },
+                      { id: "deep", label: "Total" },
                     ] as const
                   ).map(p => (
                     <button
@@ -1792,8 +1792,8 @@ export function Workbench({
                           "Strip GPS, camera, EXIF, Motion Photo & moov atoms losslessly.",
                         )
                       : t(
-                          "Mode Void: re-save piksel + ±1 LSB anti-stego, chunk ancillary PNG & flatten PDF.",
-                          "Void mode: pixel re-save + ±1 LSB anti-stego, PNG ancillary strip & PDF flatten.",
+                          "Mode Total: re-save piksel + ±1 LSB anti-stego, chunk ancillary PNG & flatten PDF.",
+                          "Total mode: pixel re-save + ±1 LSB anti-stego, PNG ancillary strip & PDF flatten.",
                         )}
                 </p>
               </div>
@@ -1938,7 +1938,7 @@ export function Workbench({
                       {(
                         [
                           { v: "copy", l: t("Akhiran -clean", "Add -clean") },
-                          { v: "neutral", l: t("Acak Void (hex)", "Random Void") },
+                          { v: "neutral", l: t("Acak Hex", "Random Hex") },
                           { v: "same", l: t("Tetap asli", "Keep original") },
                         ] as Array<{ v: NamingMode; l: string }>
                       ).map(n => (
@@ -2149,7 +2149,7 @@ export function Workbench({
                       >
                         {(
                           [
-                            { id: "solid", label: t("Void Hitam", "Void Black") },
+                            { id: "solid", label: t("Hitam Pekat", "Solid Black") },
                             { id: "blur", label: "Blur" },
                             { id: "pixelate", label: "Pixel" },
                             { id: "emoji", label: "Emoji" },
@@ -2212,8 +2212,8 @@ export function Workbench({
                             <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
                             <span>
                               {t(
-                                "Blur/Pixel pada teks & angka tetap berisiko direkonstruksi ulang. Untuk NIK/rekening, pilih Void Hitam.",
-                                "Blur/Pixel over text or digits can be reconstructed forensically. Use Void Black for IDs or bank numbers.",
+                                "Blur/Pixel pada teks & angka tetap berisiko direkonstruksi ulang. Untuk NIK/rekening, pilih Hitam Pekat.",
+                                "Blur/Pixel over text or digits can be reconstructed forensically. Use Solid Black for IDs or bank numbers.",
                               )}
                             </span>
                           </p>
