@@ -74,9 +74,12 @@ try{
       if(viewport.height>=600)await inside('#primaryBtn');
       await page.click('#primaryBtn');
       await page.waitForFunction(()=>document.querySelector('#primaryBtn')?.textContent?.trim()==='Unduh hasil' && !document.querySelector('#primaryBtn')?.disabled,null,{timeout:30000});
-      const download=page.waitForEvent('download',{timeout:30000});
-      await page.click('#primaryBtn');
-      assert.ok((await download).suggestedFilename().endsWith('.webp'),label+' wrong export format');
+      const [download]=await Promise.all([
+        page.waitForEvent('download',{timeout:30000}),
+        page.locator('#primaryBtn').click({timeout:10000}),
+      ]);
+      assert.equal(await download.failure(),null,label+' download failed');
+      assert.ok(download.suggestedFilename().endsWith('.webp'),label+' wrong export format');
       await page.click('#shellVersions button[data-v="Asli"]');
       assert.equal(await page.locator('#primaryBtn').isVisible(),false,label+' original download');
       await page.click('#shellVersions button[data-v="Bersih"]');
@@ -92,7 +95,7 @@ try{
       await page.waitForFunction(()=>document.querySelector('#historySection')?.open===true);
       assert.deepEqual(unexpected,[],label+' unexpected network request');
       console.log('PASS '+label);
-    }catch(error){await page.screenshot({path:shots+'/'+label+'-failure.png',animations:'disabled'}).catch(()=>{});errors.push(label+': '+error.message);}
+    }catch(error){console.error('FAIL '+label+': '+error.message);await page.screenshot({path:shots+'/'+label+'-failure.png',animations:'disabled'}).catch(()=>{});errors.push(label+': '+error.message);}
     finally{await page.close();}
   }
   if(errors.length)throw Error(errors.join('\n'));
