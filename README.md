@@ -7,9 +7,9 @@
 
 **Inspect a file before you share it.** Sirna helps review recognized metadata, mask sensitive content, compress files and inspect links or QR codes. Processing is designed to happen on-device; app and model assets may require a network connection. No account is required. Local result history is opt-in.
 
-[Open the browser app](https://sirna.limaraya.com/) · [Protection limits](#what-sirna-does-not-guarantee) · [Development](#development)
+[Protection limits](#what-sirna-does-not-guarantee) · [Development](#development)
 
-## Inspect → Protect → Review
+## Inspect · Protect · Review
 
 | Task | What Sirna offers |
 | --- | --- |
@@ -47,5 +47,4 @@ npx playwright install chromium
 npm run test:responsive
 ```
 
-See [privacy assurance and validation gates](docs/privacy-assurance.md) and [security reporting](SECURITY.md). The code is licensed under AGPL-3.0; brand rights are described in [TRADEMARKS.md](TRADEMARKS.md). Existing file engines remain format-specific; see the source for technical scope.
-
+See [privacy assurance and validation gates](docs/privacy-assurance.md), [UI design](docs/quiet-privacy-ui.md), [security reporting](SECURITY.md), and [responsive UI CI](.github/workflows/ui-qa.yml). The code is licensed under AGPL-3.0; brand rights are described in [TRADEMARKS.md](TRADEMARKS.md). Existing file engines remain format-specific; see the source for technical scope.
