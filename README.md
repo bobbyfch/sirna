@@ -5,7 +5,9 @@
 <p><a href="https://sirna.limaraya.com/">Buka Sirna</a> · <a href="SECURITY.md">Security</a> · <a href="docs/privacy-assurance.md">Privacy assurance</a> · <a href="LICENSE">AGPL-3.0</a></p>
 </div>
 
-Sirna helps inspect and protect files and text before everyday sharing. Processing is designed to happen on-device; app and model assets may require a network connection. No account is required. Local result history is opt-in.
+**Inspect a file before you share it.** Sirna helps review recognized metadata, mask sensitive content, compress files and inspect links or QR codes. Processing is designed to happen on-device; app and model assets may require a network connection. No account is required. Local result history is opt-in.
+
+[Open the browser app](https://sirna.limaraya.com/) · [Protection limits](#what-sirna-does-not-guarantee) · [Development](#development)
 
 ## Inspect → Protect → Review
 
@@ -30,8 +32,16 @@ Select files, inspect the result, apply protection as appropriate, then review t
 
 ## Development
 
+React, TypeScript, Vite and browser-based processing engines. Use Node.js 24–26 (as declared by package.json) and npm.
+
 ```sh
 npm ci
+npm run dev
+```
+
+Before submitting a change:
+
+```sh
 npm run verify
 npx playwright install chromium
 npm run test:responsive
