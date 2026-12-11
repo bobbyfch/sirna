@@ -1787,9 +1787,11 @@ function AppContent() {
         }}
       />
 
-      {/* Apple-style Spring Toast Stack (Sonner — bottom-right never overlaps Versi or Bandingkan) */}
+      {/* Keep notifications above the workbench action dock, including mobile safe areas. */}
       <Toaster
         position="bottom-right"
+        offset={activeTool && selected ? { bottom: "calc(160px + env(safe-area-inset-bottom, 0px))" } : 24}
+        mobileOffset={activeTool && selected ? { bottom: "calc(160px + env(safe-area-inset-bottom, 0px))" } : 16}
         theme={dark ? "dark" : "light"}
         richColors
         duration={2800}
