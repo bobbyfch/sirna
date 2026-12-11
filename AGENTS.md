@@ -1,13 +1,15 @@
 # Sirna contributor / agent workflow
 
+Maintain one active document per responsibility. Integrate revisions into the owning section, link from the README and keep version history in Git; do not add append-only competing instructions.
+
 - Work directly on `main`; keep commits scoped and preserve Cloudflare deployment configuration already in the repo. Do not create a separate hosting or deployment route.
 - Sirna processes user-provided metadata/media locally in the browser; maintain privacy, explicit permissions, trustworthy error handling and clear limits. Do not upload users' media, add telemetry, or loosen security guarantees for a visual redesign.
 - Read README.md, package.json and existing tests before edits; prefer the repo's actual `npm run verify`/test commands as applicable. Do not claim actual run unless executed.
 
 
-## Apple-first UI/UX execution contract — 18 Nov 2026
+## Apple-first UI/UX execution contract
 
-### Mandatory flow-first UX contract (Apple HIG Patterns)
+### Flow-first UX (Apple HIG Patterns)
 
 Before implementing or refactoring any nontrivial UI interaction, identify: user goal and entry points; successful task path; alternate/error/offline/permission cases; Back/Cancel/Undo/Retry; loading/progress feedback; state ownership and data persistence; responsive navigation and focus restoration; keyboard/screen reader/TV remote equivalents; and observable success. Choose navigation/modal controls by **Apple HIG Patterns** and platform-native behavior, not visual resemblance. For small changes, use a one-line flow check rather than unnecessary diagrams. Test real interaction paths and report PASS/FAIL/NOT TESTED, not just screenshots. Follow section **03A — Flow Architecture** of the same [single Apple-first master standard](https://docs.google.com/document/d/1w-1h4fe4ttDmoWW9jMSWBS9QkA6nqgTRSsr1nOLGAGA/edit); no new companion documents or UI frameworks are required.
 
