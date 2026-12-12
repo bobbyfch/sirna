@@ -8,6 +8,10 @@ Sirna helps you check what a file reveals before you share it. Processing is des
 
 [Protection limits](#what-sirna-does-not-guarantee) · [Development](#development)
 
+[![Sirna showing a fictional document with sensitive fields masked](https://raw.githubusercontent.com/bobbyfch/bobbyfch/91e48c36f30dfb9203c2db7bce850c48c85b862d/assets/side-a-sirna.webp)](https://sirna.limaraya.com/?lang=en)
+
+*Redaction example using a fictional document, captured in December 2026.*
+
 ## What you can do
 
 - **Files and photos:** inspect and clean recognized metadata (including EXIF and GPS), compress files, or replace filenames.
