@@ -1,8 +1,10 @@
 <div align="center">
 <img src="public/assets/logo.svg" alt="Sirna" width="84" />
 <h1>Sirna</h1>
-<p><a href="https://sirna.limaraya.com/">Buka Sirna</a> · <a href="SECURITY.md">Security</a> · <a href="docs/privacy-assurance.md">Privacy assurance</a> · <a href="LICENSE">AGPL-3.0</a></p>
+<p><a href="https://sirna.limaraya.com/">Buka Sirna</a> · <a href="SECURITY.md">Security</a> · <a href="docs/privacy-assurance.md">Privacy assurance</a></p>
 </div>
+
+[![License AGPL-3.0](docs/readme/badge-license.svg)](LICENSE)
 
 Sirna helps you check what a file reveals before you share it. Processing is designed to happen on your device. App and model assets may need a network connection; offline use requires cached assets. No account is required, and local result history is opt-in.
 
