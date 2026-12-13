@@ -1,9 +1,20 @@
-# Quiet Privacy — UI contract
+# Quiet Privacy · UI contract
 
-- Home: one primary file input before quick tools; text mode remains available, examples and help are disclosures. History is opt-in and controlled by the shared settings menu.
-- Workbench: preview first; the output action and contextual tool rail share a single navigation dock. Pending redaction switches the primary action to Apply; other export controls are withheld until applied. Original-version export policy and processing engine are unchanged.
-- Mobile (<768 px): stacked preview/inspector, fixed action dock with safe-area reserve; short landscape uses sticky docking.
-- Tablet (768–1023 px): adaptive split preview and inspector with shared bottom dock. Desktop (>=1024 px): viewport workspace, bounded inspector scroll, shared bottom action dock.
-- Material: semantic light/dark surface tokens; translucent navigation only, solid content, high contrast/reduced-transparency fallback. Lucide action glyphs; brand marks are exempt.
-- QA: `npm run verify`, `npm run test:responsive`, screenshot artifacts across 9 viewport geometries × 2 themes (18 cases, home/workbench/redact). The script checks header/dock geometry, export and language interactions, history disclosure and unexpected network requests. Visual review is separate from automated geometry checks.
-- No new dependencies, no processing engine or receipt engine changes. Browser testing must pass before claiming release-ready; no accessibility certification.
+## Import, review, export
+
+1. **Home:** give file import one primary action before quick tools. Keep text mode available and disclose examples and help on demand. Local history is opt-in via shared settings.
+2. **Workbench:** lead with the preview. Keep the primary action and contextual tools in one dock. With a redaction pending, show **Apply** and withhold other export controls until it is applied. Preserve existing original-version export policy.
+3. **Review:** show recognized findings and clear limitations before export. Layout changes must not alter processing or receipts.
+
+## Layout and controls
+
+- **Phone (<768 px):** stack preview and inspector. Reserve safe-area space for the fixed dock; use sticky docking in short landscape.
+- **Tablet (768–1023 px):** split preview and inspector adaptively; share the bottom dock.
+- **Desktop (≥1024 px):** size the workspace to the viewport, bound inspector scrolling and keep a shared bottom dock.
+- **Surface and icons:** use semantic light/dark tokens, solid content and translucent navigation only when appropriate. Preserve high-contrast and reduced-transparency fallbacks. Use Lucide for action glyphs; brand marks are separate.
+
+## Verification
+
+Run the [release checks](privacy-assurance.md#release-checks). The responsive suite checks 9 viewport geometries in two themes, covering home, workbench and redaction. It records screenshots and checks header/dock geometry, export and language interactions, history disclosure and unexpected requests. Inspect screenshots separately; a geometry pass is not visual or accessibility certification.
+
+Do not add dependencies or change processing and receipt engines for a layout-only edit. Verify in the browser before claiming release readiness.

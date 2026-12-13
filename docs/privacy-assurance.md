@@ -1,24 +1,44 @@
-# Privacy assurance and release gates
+# Privacy assurance
 
-## Threat model
-Assets: source files, metadata, visible PII, text aliases, local history, exports. Trust boundaries: file parser/ML workers, browser storage and clipboard, service worker/cache, same-origin static hosting, OS share destinations, external agents. A compromised browser, origin, dependency or OS is outside the protection boundary.
+Sirna processes files in the browser. This page describes the boundary of that protection, what the app checks, and how to test changes.
 
-| Property | Current mechanism | Evidence / limitation |
-| --- | --- | --- |
-| Local processing | Browser engines; same-origin dependencies and CSP | No claim of measured zero bytes; network regression added, not an independent audit |
-| Metadata | Format-specific parsers and bounded output inspection | Header limits, unrecognized fields and signal watermarks; C2PA signature not validated |
-| Visual PII | Default solid blocks, editable region suggestions | Review coverage and exported pixels; OCR false negatives possible |
-| Text | Regex/custom term aliases | Reversible pseudonymization; no contextual ML model |
-| Session | Epoch guard for import/cleaning, wait pending history before clear | No physical RAM wipe; in-flight operations elsewhere still require stress tests; downloads/clipboard unaffected |
-| Report | Remaining recognized findings, limited-state flag, SHA-256 prefix | Self-generated, no signature or attestation; never a guarantee |
+## What stays local
 
-## Release gates (not yet measured)
-1. Run npm run verify and npm run test:responsive with Chromium; include both themes, 320–1920 px. Regression route guard rejects external and non-GET/HEAD requests for tested journeys; service workers blocked in this test, so repeat with active workers and offline cache separately.
-2. Independent format oracle: `npm run test:metadata-oracle` creates a synthetic JPEG with GPS and identifying EXIF, imports and exports via the actual browser app, then independently checks the output with ExifTool (requires installed ExifTool and Playwright Chromium). Extend to PNG/XMP and Office/PDF samples, compare using ExifTool `exiftool -a -G1 -s input output` and independent PDF/ZIP tools. Record per-format false negatives, decode integrity, resolution and byte size. No real PII.
-3. Verify network with browser DevTools/Playwright and an intercepting proxy, same-origin and cross-origin; test lazy model load, offline, failed requests and session races. No file/text payload may leave the app during the processing workflow.
-4. Redaction fixtures: solid masks must fully cover synthetic values; inspect exported pixels, OCR output, thumbnails and metadata. Measure misses by document layout. Do not promise complete automatic KTP coverage.
-5. Indonesian PII benchmark: synthetic names, addresses, NIK, phone, email, tokens, mixed ID/EN. Record precision/recall by class, latency, peak memory and model size on low-end Android and desktop. Evaluate OpenAI Privacy Filter (https://github.com/openai/privacy-filter) as an optional pinned local model; no automatic download or cloud fallback. Do not ship before license, tokenizer, model assets and mobile results are verified.
-6. Share target: evaluate installed-PWA POST interception (https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target). Must fail closed without forwarding shared bytes to the hosting origin, handle worker lifecycle and avoid persistent storage by default. Not enabled until verified on real Android.
-7. Product acceptance: users can import, understand findings, redact, review and export without selecting advanced engine settings. Validate on synthetic KTP, transfer, document and AI prompt workflows. Publish measured completion rates and failure cases.
+Files, visible personal data, metadata and alias mappings remain within the browser processing flow. Local history is opt-in. The app or its models may make same-origin asset requests until cached. The in-app resource view is not a network audit.
 
-No completed benchmarks, external audit or independent certification are asserted by this document.
+Trust spans the browser and file parsers, ML workers, storage, clipboard, service worker/cache, static origin and the OS mechanisms used to share exports. A compromised device, browser, extension, origin or dependency is outside this boundary.
+
+## What findings mean
+
+- **Metadata:** Bounded, format-specific parsers identify recognized fields. Unrecognized data and watermarks can remain. C2PA signatures are not cryptographically validated by heuristic findings.
+- **Image redaction:** OCR and editable region suggestions can miss sensitive content. Use solid blocks and review the exported pixels, not just the preview.
+- **Text masking:** Regex and custom-term aliases are reversible pseudonymization. Names, addresses, context and unknown secret patterns can be missed; no contextual ML model is used here.
+- **Session clear:** An epoch guard limits stale import/clean results; clearing waits for pending history before removing references. It does not physically wipe RAM or clear system clipboard or downloaded copies. Other in-flight paths still need stress testing.
+- **Reports:** Findings, inspection limits and a SHA-256 prefix are locally generated, not independently signed or attested. A hash identifies bytes; it does not establish safety or provenance.
+
+## Release checks
+
+### Automated tests
+
+```sh
+npm run verify
+npx playwright install chromium
+npm run test:responsive
+npm run test:metadata-oracle
+```
+
+- **Responsive browser run:** see the [UI contract](quiet-privacy-ui.md#verification) for supported widths and themes. The route guard rejects external and non-GET/HEAD requests for tested journeys. This test blocks service workers; separately test active workers and offline cache.
+- **Metadata oracle:** needs ExifTool on PATH. It processes a synthetic GPS/EXIF JPEG through the actual browser export, then checks the output independently with ExifTool. Extend oracle coverage to PNG/XMP, Office and PDF fixtures; compare using ExifTool (`exiftool -a -G1 -s input output`) and independent PDF/ZIP tools. Record per-format misses, decode integrity, resolution and byte size. Never use real personal data.
+
+### Manual and device checks
+
+- **Network and races:** inspect same-origin and cross-origin requests with DevTools/Playwright and a proxy. Exercise lazy model loading, offline paths, failed requests and overlapping operations. File/text payloads must not leave the app during processing.
+- **Redaction:** on synthetic documents, inspect exported pixels, OCR, thumbnails and metadata. Measure misses by layout; do not promise complete automatic KTP coverage.
+- **Core task:** a user can import, understand findings, redact, review and export without choosing advanced settings. Validate synthetic KTP, transfer, document and AI prompt tasks. Report measured completion and failures.
+
+### Candidate features, not release claims
+
+- **Indonesian PII benchmark:** use synthetic names, addresses, NIK, phone numbers, emails and tokens in mixed ID/EN. Measure precision/recall by class, latency, peak memory and model size on low-end Android and desktop. An optional pinned [local Privacy Filter model](https://github.com/openai/privacy-filter) requires verified license, tokenizer, assets and mobile results; no automatic download or cloud fallback.
+- **Share target:** evaluate [PWA POST interception](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target). Fail closed without forwarding shared bytes to the hosting origin; handle worker lifecycle and avoid persistent storage by default. Keep disabled until verified on real Android.
+
+These checks do not establish complete format coverage, a measured zero-byte claim, an independent audit or security certification. See [security reporting](../SECURITY.md).

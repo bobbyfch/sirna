@@ -1,8 +1,11 @@
 # Security policy
 
-Report suspected vulnerabilities privately using GitHub private vulnerability reporting if enabled, or contact the repository owner through the official profile https://github.com/bobbyfch. Do not include real ID cards, credentials, private files or exploit payloads in public issues. Use synthetic test data. Include the commit, browser, steps, expected behavior and sanitized evidence.
+**Report privately.** Use GitHub private vulnerability reporting if enabled, or contact the maintainer through the [official GitHub profile](https://github.com/bobbyfch).
 
-## Scope
-The official application is https://sirna.limaraya.com/. Origin checks are advisory and cannot authenticate modified third-party code. Client-side processing does not protect against a compromised browser, OS, extension, dependency, origin or device.
+Include the affected commit, browser, reproduction steps, expected behavior and sanitized evidence. Use synthetic test data. Never post real identity documents, credentials, private files or exploit payloads in public issues.
 
-See [privacy assurance](docs/privacy-assurance.md) for limitations and release gates. No independent penetration test or security certification is claimed.
+## Scope and limits
+
+The official app is [sirna.limaraya.com](https://sirna.limaraya.com/). Origin checks are advisory; they cannot authenticate modified third-party code. On-device processing cannot protect against a compromised browser, OS, extension, dependency, origin or device.
+
+See [privacy assurance](docs/privacy-assurance.md) for limitations and release checks. No independent penetration test or security certification is claimed.
