@@ -35,7 +35,7 @@ For sensitive text in an image, use solid blocks and reopen the exported file to
 
 ## Development
 
-React, TypeScript, Vite and browser-based processing engines. Use Node.js 24–26 (as declared by package.json) and npm.
+React 19, TypeScript, Vite 8, Tailwind 4, and Motion. Use Node.js 24–26 and npm. Processing uses browser-side Tesseract, ONNX Runtime Web, MediaPipe, jsQR, pdf-lib, heic-to and JSZip; retain on-device handling, lazy model loading and bounded memory. Exact versions are in the lockfile; a newer library is not a migration requirement.
 
 ```sh
 npm ci
@@ -48,6 +48,7 @@ Before submitting a change:
 npm run verify
 npx playwright install chromium
 npm run test:responsive
+npm run test:metadata-oracle
 ```
 
 See [privacy assurance and validation gates](docs/privacy-assurance.md), [UI design](docs/quiet-privacy-ui.md), [security reporting](SECURITY.md), and [responsive UI CI](.github/workflows/ui-qa.yml). The code is licensed under AGPL-3.0; brand rights are described in [TRADEMARKS.md](TRADEMARKS.md).
