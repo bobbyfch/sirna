@@ -31,8 +31,8 @@ if (!('ImageData' in globalThis)) {
 const root = fileURLToPath(new URL('../', import.meta.url));
 const testDir = mkdtempSync(join(tmpdir(), 'sirna-watermark-'));
 writeFileSync(join(testDir, 'package.json'), '{"type":"module"}');
-const compile = spawnSync(join(root, 'node_modules/.bin/tsc'),
-  ['src/revalpha.ts', '--ignoreConfig', '--module', 'esnext',
+const compile = spawnSync(process.execPath,
+  [join(root, 'node_modules/typescript/bin/tsc'), 'src/revalpha.ts', '--ignoreConfig', '--module', 'esnext',
    '--moduleResolution', 'bundler', '--target', 'es2022', '--outDir', testDir, '--skipLibCheck'],
   { cwd: root, encoding: 'utf8' });
 assert.equal(compile.status, 0, 'Watermark test compilation failed:\n' + compile.stdout + compile.stderr);

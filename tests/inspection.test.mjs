@@ -12,8 +12,8 @@ import { encodePng, chunk } from './fixtures/png-io.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const temporary=mkdtempSync(join(tmpdir(),'sirna-inspection-'));
 writeFileSync(join(temporary,'package.json'),'{"type":"module"}');
-const compile=spawnSync(join(root,'node_modules/.bin/tsc'),
-  ['src/inspection.ts','src/jejak.ts','--ignoreConfig',
+const compile=spawnSync(process.execPath,
+  [join(root,'node_modules/typescript/bin/tsc'),'src/inspection.ts','src/jejak.ts','--ignoreConfig',
    '--module','esnext','--moduleResolution','bundler',
    '--target','es2022','--outDir',temporary,'--skipLibCheck'],
   {cwd:root,encoding:'utf8'});

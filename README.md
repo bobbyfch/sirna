@@ -14,7 +14,7 @@
 </div>
 
 <p align="center">
-  <a href="https://sirna.limaraya.com/?lang=en"><img src="docs/readme/sirna-home.png" alt="Sirna home screen with a three-step file workflow and file picker" width="960" /></a>
+  <a href="https://sirna.limaraya.com/?lang=en"><img src="docs/readme/sirna-home.png" alt="Sirna desktop home with a three-step workflow, file import and four icon-led quick tools" width="960" /></a>
 </p>
 
 <p align="center"><sub>Choose a file, review what it reveals, then export a cleaner copy.</sub></p>
@@ -42,7 +42,7 @@ See [privacy assurance](docs/privacy-assurance.md) for format coverage, storage 
 
 ## 🧰 Built with
 
-React · TypeScript · Vite · Tailwind CSS · Motion · Lucide · Cloudflare Workers
+React · TypeScript · Vite · Tailwind CSS · Base UI · Motion · Lucide · Cloudflare Workers
 
 ## 🚀 Run the app
 

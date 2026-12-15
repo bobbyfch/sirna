@@ -57,6 +57,7 @@ try{
       await page.locator('#headerSettingsPanel [data-lang="id"]').click();
       await page.waitForFunction(()=>document.documentElement.lang==='id');
       await page.keyboard.press('Escape');
+      await page.locator('#headerSettingsPanel').waitFor({state:'hidden'});
       assert.equal(await page.locator('#headerSettingsPanel').isVisible(),false);
       await page.locator('#examplesDisclosure > summary').click();
       await page.click('#sampleBtn');

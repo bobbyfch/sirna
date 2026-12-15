@@ -12,11 +12,12 @@ import { encodePng, chunk } from './fixtures/png-io.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temporary = mkdtempSync(join(tmpdir(), 'sirna-v2-'));
 writeFileSync(join(temporary, 'package.json'), '{"type":"module"}');
-symlinkSync(join(root, 'node_modules'), join(temporary, 'node_modules'));
+symlinkSync(join(root, 'node_modules'), join(temporary, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
 
 const compile = spawnSync(
-  join(root, 'node_modules/.bin/tsc'),
+  process.execPath,
   [
+    join(root, 'node_modules/typescript/bin/tsc'),
     'src/inspection.ts',
     'src/jejak.ts',
     'src/engine/audio.ts',

@@ -67,21 +67,26 @@ test('Sirna Zero-Trace SEO, Obsidian branding, reduced-motion and reduced-transp
   assert.match(html, /type="application\/ld\+json"/);
   assert.match(sitemap, /https:\/\/sirna\.limaraya\.com\//);
   assert.match(robots, /Sitemap: https:\/\/sirna\.limaraya\.com\/sitemap\.xml/);
-  assert.match(manifest, /"theme_color":"#0B0B0D"/);
+  assert.match(manifest, /"theme_color":"#183D30"/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/);
 });
 
-test('Quiet Privacy shares a borderless header, contextual toolbar and qualified results', async () => {
+test('Sirna uses an accessible settings popover, contextual toolbar and qualified results', async () => {
   const header = await text('src/components/AppHeader.tsx');
   const wb = await text('src/components/Workbench.tsx');
   const home = await text('src/components/HomeView.tsx');
   const css = await text('src/style.css');
-  assert.match(header, /aria-expanded=\{open\}/);
-  assert.match(header, /document\.addEventListener\("pointerdown"/);
-  assert.match(header, /trigger\.current\?\.focus\(\)/);
-  assert.match(css, /\.sirna-header-glass, \.sirna-tool-rail \{[^}]*border: 0/s);
-  assert.match(css, /height: 44px; min-width: 44px/);
+  assert.match(header, /<Popover\.Root open=\{open\} onOpenChange=\{setOpen\}>/);
+  assert.match(header, /<Popover\.Trigger id="headerSettingsBtn"/);
+  assert.match(header, /<Popover\.Popup id="headerSettingsPanel"/);
+  assert.match(header, /aria-labelledby="settingsTitle"/);
+  assert.doesNotMatch(header, /document\.addEventListener\("pointerdown"/);
+  assert.doesNotMatch(header, /trigger\.current\?\.focus\(\)/);
+  assert.match(css, /\.sirna-header-glass \{[^}]*border: 1px solid var\(--line\)/s);
+  assert.match(css, /@container \(max-width: 760px\)/);
+  assert.match(css, /\.sirna-icon-action,\s*\.sirna-add-action \{[^}]*min-height: 44px/s);
+  assert.match(css, /\.sirna-icon-action \{[^}]*min-width: 44px/s);
   assert.ok(wb.indexOf('id="toolBar"') > wb.indexOf('Media Stage'));
   assert.doesNotMatch(wb, /Safe to share · 0 traces left/);
   assert.match(home, /Before you share/);

@@ -111,6 +111,8 @@ const HOME_MODES: Array<{
   titleEn: string;
   subtitle: string;
   subtitleEn: string;
+  hint: string;
+  hintEn: string;
   formats: string;
   formatsEn: string;
   cta: string;
@@ -125,6 +127,8 @@ const HOME_MODES: Array<{
     titleEn: "Choose or drop files",
     subtitle: "Bersihkan metadata, lokasi, dan informasi file yang terdeteksi.",
     subtitleEn: "Remove detected metadata, location and file information.",
+    hint: "Foto, video, dan file",
+    hintEn: "Photos, video, and files",
     formats: "JPG · PNG · WebP · HEIC · SVG · MP4 · PDF · Office · Audio",
     formatsEn: "JPG · PNG · WebP · HEIC · SVG · MP4 · PDF · Office · Audio",
     cta: "Pilih File",
@@ -139,6 +143,8 @@ const HOME_MODES: Array<{
     titleEn: "Protect information in photos",
     subtitle: "Blok solid, preset KTP/transfer/chat, dan zoom/pan. Tinjau semua area yang disarankan.",
     subtitleEn: "Solid masking, ID/receipt presets and zoom/pan. Review all suggested areas.",
+    hint: "NIK, wajah, dan bagian sensitif",
+    hintEn: "IDs, faces, and sensitive details",
     formats: "JPG · PNG · WebP · HEIC · SVG · Ekspor PDF Bersih",
     formatsEn: "JPG · PNG · WebP · HEIC · SVG · Clean PDF Export",
     cta: "Pilih Foto",
@@ -153,6 +159,8 @@ const HOME_MODES: Array<{
     titleEn: "Choose documents or audio",
     subtitle: "Periksa metadata dan gunakan alat dokumen atau audio.",
     subtitleEn: "Inspect metadata and use document or audio tools.",
+    hint: "PDF, Office, dan audio",
+    hintEn: "PDF, Office, and audio",
     formats: "PDF · DOCX · XLSX · PPTX · FLAC · MP3/WAV/M4A · Foto",
     formatsEn: "PDF · DOCX · XLSX · PPTX · FLAC · MP3/WAV/M4A · Photos",
     cta: "Pilih Berkas",
@@ -167,6 +175,8 @@ const HOME_MODES: Array<{
     titleEn: "Protect text before sending",
     subtitle: "Sembunyikan API key, IP, NIK & istilah kustom sebelum dikirim ke ChatGPT/Claude — restore lokal di RAM.",
     subtitleEn: "Mask API keys, IPs, PII & custom terms before pasting to ChatGPT/Claude — restore locally in RAM.",
+    hint: "Prompt, kata rahasia, dan tautan",
+    hintEn: "Prompts, secrets, and links",
     formats: "Alias lokal · Pemeriksaan tautan",
     formatsEn: "Local aliases · Link inspection",
     cta: "Bersihkan & Salin",
@@ -399,16 +409,19 @@ export function HomeView({
         autoBurnMinutes={autoBurnMinutes} autoBurnLeftSec={autoBurnLeftSec} onCycleAutoBurn={onCycleAutoBurn} />
 
       <main className="sirna-home-main mx-auto w-full flex-1 px-4 sm:px-6 pb-8">
-        {/* Centered Airlock Hero & Single Action Stage */}
+        {/* A clear import stage with a compact tool rail beside it. */}
         <section id="heroSection" className="sirna-hero pt-5 sm:pt-10 pb-3 text-left">
-          <h1 id="heroTitle" tabIndex={-1} className="sirna-home-title">
-            {t("Sebelum kamu berbagi.", "Before you share.")}
-          </h1>
-          <p className="mt-2 max-w-lg text-sm sm:text-base leading-relaxed text-[var(--muted)]">
-            {t("Periksa dan lindungi informasi pribadimu.", "Inspect and protect your private information.")}
-          </p>
+          <div className="sirna-hero-copy">
+            <p className="sirna-kicker"><span aria-hidden="true" />{t("RUANG KERJA PRIVAT", "PRIVATE FILE WORKSPACE")}</p>
+            <h1 id="heroTitle" tabIndex={-1} className="sirna-home-title">
+              {t("Sebelum kamu berbagi.", "Before you share.")}
+            </h1>
+            <p className="sirna-hero-subtitle">
+              {t("Periksa file. Lindungi yang sensitif. Bagikan dengan tenang.", "Inspect files. Protect sensitive details. Share with confidence.")}
+            </p>
+          </div>
 
-          {homeMode !== "text" && <WorkflowSteps current="choose" />}
+          {homeMode !== "text" && <div className="sirna-home-workflow"><WorkflowSteps current="choose" /></div>}
 
           {queueCount > 0 && (
             <div className="mt-4 inline-flex items-center gap-2.5 rounded-full border border-[var(--line)] bg-[var(--surface)] py-1.5 pl-4 pr-2 text-xs font-semibold shadow-2xs">
@@ -426,7 +439,8 @@ export function HomeView({
 
           {homeMode !== "all" && <button type="button" onClick={() => onChangeHomeMode("all")} className="sirna-text-action min-h-11 inline-flex items-center gap-2"><ArrowLeft className="h-4 w-4" />{t("Kembali ke file", "Back to files")}</button>}
           {/* Primary Universal Stage Card */}
-          <div className="sirna-stage mt-4">
+          <div className="sirna-home-workspace">
+          <div className="sirna-stage">
             {homeMode === "text" ? (
               <div id="textCleanerStage" className="flex flex-col gap-3 rounded-[16px] bg-[var(--bg)] p-4 sm:p-5 text-left">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -699,15 +713,15 @@ export function HomeView({
                 <div
                   id="dropZone"
                   data-dragging={dragging ? "true" : "false"}
+                  role="region"
                   aria-label={isEn ? activeCfg.titleEn : activeCfg.title}
-                  onClick={onPickFiles}
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
-                  className="sirna-drop-surface flex flex-col items-center justify-center rounded-[20px] px-4 py-7 sm:py-10 text-center transition-colors select-none cursor-pointer"
+                  className="sirna-drop-surface flex flex-col items-center justify-center rounded-[20px] px-4 py-7 sm:py-10 text-center transition-colors select-none"
                 >
-
-                  <div className="grid h-12 w-12 place-items-center text-[var(--ink)]">
+                  <p className="sirna-drop-kicker">{t("01 · MASUKKAN FILE", "01 · ADD A FILE")}</p>
+                  <div className="sirna-drop-mark">
                     {homeMode === "redact" ? (
                       <EyeOff className="h-6 w-6" aria-hidden="true" />
                     ) : homeMode === "docs" ? (
@@ -850,8 +864,15 @@ export function HomeView({
             )}
           </div>
 
-          {/* Goal-First Quick Intent Pills */}
-          <div className="sirna-goals mt-3">
+          <aside className="sirna-home-rail" aria-label={t("Pilih alat Sirna", "Choose a Sirna tool")}>
+          <div className="sirna-rail-heading">
+            <div>
+              <p className="sirna-kicker">{t("PILIH TUJUAN", "CHOOSE A TASK")}</p>
+              <h2>{t("Alat cepat", "Quick tools")}</h2>
+            </div>
+            <span className="sirna-rail-count" aria-hidden="true">04</span>
+          </div>
+          <div className="sirna-goals">
             <div
               id="homeModeRail"
               role="group"
@@ -871,11 +892,21 @@ export function HomeView({
                     className="sirna-quick-tool"
                   >
                     <span className="sirna-quick-icon"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-                    <span>{isEn ? m.labelEn : m.label}</span>
+                    <span className="sirna-quick-copy">
+                      <strong>{isEn ? m.labelEn : m.label}</strong>
+                      <small>{isEn ? m.hintEn : m.hint}</small>
+                    </span>
+                    {active && <Check className="sirna-quick-check h-4 w-4" aria-hidden="true" />}
                   </button>
                 );
               })}
             </div>
+          </div>
+          <div className="sirna-rail-note">
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            <span>{t("File diproses di perangkat.", "Files are processed on this device.")}</span>
+          </div>
+          </aside>
           </div>
 
 
