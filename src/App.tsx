@@ -146,6 +146,7 @@ function AppContent() {
   const [items, setItems] = useState<MediaItem[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [activeTool, setActiveTool] = useState<ToolId | null>(null);
+  const inWorkbenchRef = useRef(false);
   const [options, setOptions] = useState<ExportOptions>({
     profile: "privacy",
     format: "same",
@@ -1593,6 +1594,16 @@ function AppContent() {
     return () => window.removeEventListener("keydown", onKey);
   }, [activeTool, handleCopyResult, handleDownload, selected]);
 
+  useEffect(() => {
+    const inWorkbench = Boolean(activeTool && selected);
+    if (inWorkbench === inWorkbenchRef.current) return;
+    inWorkbenchRef.current = inWorkbench;
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => {
+      document.getElementById(inWorkbench ? "editorBackBtn" : "heroTitle")?.focus({ preventScroll: true });
+    });
+  }, [activeTool, selected]);
+
   const pickerAccept = homeMode === "redact" ? ACCEPT_IMAGES : ACCEPT_ALL;
 
   return (
@@ -1794,6 +1805,7 @@ function AppContent() {
         mobileOffset={activeTool && selected ? { bottom: "calc(160px + env(safe-area-inset-bottom, 0px))" } : 16}
         theme={dark ? "dark" : "light"}
         richColors
+        visibleToasts={1}
         duration={2800}
         toastOptions={{
           style: {

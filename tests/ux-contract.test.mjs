@@ -29,6 +29,9 @@ test('Sirna v2 Workbench preserves file-first, 4-tool rail, version chips and ex
   assert.match(wb, /Unduh hasil/);
   assert.match(wb, /Sedang melihat versi asli/);
   assert.match(home, /id="airgapPill"/);
+  assert.match(home, /<WorkflowSteps current="choose"\s*\/>/);
+  assert.match(wb, /<WorkflowSteps current="review"\s*\/>/);
+  assert.match(wb, /Seret di foto atau pilih preset/);
   const header = await text("src/components/AppHeader.tsx");
   assert.match(home, /<AppHeader/);
   assert.match(header, /id="burnSessionBtn"/);
@@ -108,6 +111,7 @@ test('Quiet Privacy workspace keeps one reachable dock and collapses technical d
   assert.doesNotMatch(wb, /@phosphor-icons/);
   assert.match(css, /@media \(min-width: 768px\)/);
   assert.match(css, /@media \(min-width: 1024px\)/);
+  assert.match(css, /#panel-cleaner #shellImg \{ max-height: min\(48dvh, 420px\); \}/);
 });
 
 test('Global history preference has one owner and examples are disclosed',async()=>{

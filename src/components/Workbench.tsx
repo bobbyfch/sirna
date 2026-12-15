@@ -79,6 +79,7 @@ import { MetadataHost } from "./MetadataHost";
 import { RedactionCanvas } from "./RedactionCanvas";
 import { SignaturePad } from "./SignaturePad";
 import { ZoomPanStage } from "./ZoomPanStage";
+import { WorkflowSteps } from "./WorkflowSteps";
 
 interface WorkbenchProps {
   items: MediaItem[];
@@ -702,12 +703,20 @@ export function Workbench({
         onBack={onBack} onHistory={onOpenHistory} onHelp={onHelp} fileName={selected.file.name} fileDetail={`${formatBytes(curVersion?.blob.size ?? selected.file.size)}${items.length > 1 ? ` · ${selectedIndex + 1}/${items.length}` : ""}`} saveHistory={saveHistory} onToggleSaveHistory={onToggleSaveHistory} hasSession onBurnSession={onBurnSession}
         autoBurnMinutes={autoBurnMinutes} autoBurnLeftSec={autoBurnLeftSec} onCycleAutoBurn={onCycleAutoBurn} />
 
+      <div className="sirna-workflow-wrap">
+        <WorkflowSteps current="review" />
+      </div>
+
       {/* Spatial Workbench Grid */}
       <div className="sirna-workspace flex-1">
         {/* Left/Center Darkroom Matte Stage */}
         <section className="sirna-preview darkroom-matte flex flex-col gap-3 p-3 sm:p-5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-            <p id="shellFileName" className="text-sm font-medium text-[var(--muted)] truncate" title={selected.file.name}>{isOriginal ? t("Pratinjau asli", "Original preview") : t("Pratinjau hasil", "Result preview")}</p>
+            <p id="shellFileName" className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--muted)] truncate" title={selected.file.name}>
+              {activeTool === "redact" ? (
+                <><Hand className="h-4 w-4 shrink-0" aria-hidden="true" />{t("Seret di foto atau pilih preset", "Drag on the photo or choose a preset")}</>
+              ) : isOriginal ? t("Pratinjau asli", "Original preview") : t("Pratinjau hasil", "Result preview")}
+            </p>
             <div className="flex items-center gap-1.5 shrink-0">
               {canCompare && (
                 <button
@@ -1340,7 +1349,7 @@ export function Workbench({
                   ? curInsp.credentials !== "not-seen" || curInsp.aiHints.length > 0
                     ? t("Penanda asal masih terdeteksi", "Provenance markers detected")
                     : afterTraces === 0
-                    ? t("Tidak ada jejak terdeteksi", "No detected traces remaining")
+                    ? t("Tidak ada temuan metadata yang dikenali", "No recognized metadata findings")
                     : t(`${afterTraces} jejak terdeteksi`, `${afterTraces} detected ${afterTraces === 1 ? "trace remains" : "traces remain"}`)
                   : t("Diproses · Verifikasi terbatas", "Processed · Limited verification")}
               </span>

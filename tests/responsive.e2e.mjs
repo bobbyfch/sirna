@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 const url='http://127.0.0.1:4179/';
 const shots=process.env.SIRNA_QA_SCREENSHOTS || 'qa-screenshots';
 await mkdir(shots,{recursive:true});
-const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','4179'],{stdio:'ignore'});
+const viteBin=fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url));
+const server=spawn(process.execPath,[viteBin,'preview','--host','127.0.0.1','--port','4179'],{stdio:'ignore'});
 let browser;
 const errors=[];
 const widths=[320,360,390,600,768,1024,1280,1920];
@@ -18,7 +20,8 @@ try{
     await new Promise(r=>setTimeout(r,250));
   }
   assert.ok(ready,'Preview unavailable');
-  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const channel=process.env.SIRNA_QA_BROWSER_CHANNEL;
+  browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(channel?{channel}:{})});
   for(const viewport of viewports) for(const theme of ['light','dark']){
     const label=viewport.width+'x'+viewport.height+'-'+theme;
     const page=await browser.newPage({viewport,colorScheme:theme,acceptDownloads:true,serviceWorkers:'block',reducedMotion:'reduce'});
@@ -43,6 +46,7 @@ try{
       };
       const overflow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' horizontal overflow');
       await inside('#homeTopBar .sirna-header-glass');
+      await inside('#heroSection .sirna-workflow');
       assert.equal(await page.locator('#voidDeck').count(),0);
       if(viewport.height>=600)await inside('#pickLabel');
       await overflow();
@@ -58,8 +62,10 @@ try{
       await page.click('#sampleBtn');
       await page.locator('#primaryBtn').waitFor({state:'visible',timeout:30000});
       await page.waitForFunction(()=>!document.querySelector('#primaryBtn')?.disabled);
+      await page.waitForFunction(()=>document.activeElement?.id==='editorBackBtn');
       await overflow();
       await inside('#editorTopBar .sirna-header-glass',viewport.height>=600);
+      await inside('#panel-cleaner .sirna-workflow',viewport.height>=600);
       await inside('#saveDock',viewport.height>=600);
       await inside('#primaryBtn',viewport.height>=600);
       await page.screenshot({path:shots+'/'+label+'-workbench.png',animations:'disabled'});

@@ -20,7 +20,10 @@ export interface WebMcpToolDef {
 }
 
 interface ModelContextLike {
-  registerTool?: (tool: WebMcpToolDef, opts?: { signal?: AbortSignal }) => void;
+  registerTool?: (
+    tool: WebMcpToolDef,
+    opts?: { signal?: AbortSignal },
+  ) => void | Promise<unknown>;
 }
 
 export function createWebMcpTools(): WebMcpToolDef[] {
@@ -153,7 +156,10 @@ export function registerSirnaWebMcp(): () => void {
   const tools = createWebMcpTools();
   for (const tool of tools) {
     try {
-      ctx.registerTool(tool, { signal: controller.signal });
+      const registration = ctx.registerTool(tool, { signal: controller.signal });
+      void Promise.resolve(registration).catch(() => {
+        /* Ignore asynchronous browser permission, duplicate, or abort rejections. */
+      });
     } catch {
       /* ignore browser WebMCP permission or duplicate registration differences */
     }

@@ -1,41 +1,64 @@
 <div align="center">
-<img src="public/assets/logo.svg" alt="" width="84" />
-<h1>Sirna</h1>
+  <img src="public/assets/logo.svg" alt="Sirna" width="72" />
+  <h1>Sirna</h1>
+  <p><strong>Know what your files reveal before you share them.</strong></p>
+  <p>
+    <a href="https://sirna.limaraya.com/?lang=en">Open Sirna ↗</a>
+    · <a href="docs/privacy-assurance.md">Privacy boundaries</a>
+    · <a href="SECURITY.md">Security reporting</a>
+  </p>
+  <p>
+    <a href="https://github.com/bobbyfch/sirna/actions/workflows/ui-qa.yml"><img src="https://github.com/bobbyfch/sirna/actions/workflows/ui-qa.yml/badge.svg?branch=main" alt="UI QA workflow status" /></a>
+    <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="AGPL-3.0 license" /></a>
+  </p>
 </div>
 
-**Check what a file reveals before you share it.** Sirna is designed to process files on your device, without an account. The app and model files may need a connection until cached. Local result history is opt-in.
+<p align="center">
+  <a href="https://sirna.limaraya.com/?lang=en"><img src="docs/readme/sirna-home.png" alt="Sirna home screen with a three-step file workflow and file picker" width="960" /></a>
+</p>
 
-**[Open Sirna](https://sirna.limaraya.com/?lang=en)** · [Privacy limits](#privacy-limits) · [Developer setup](#development)
+<p align="center"><sub>Choose a file, review what it reveals, then export a cleaner copy.</sub></p>
 
-[![Sirna showing a fictional document with sensitive fields masked](https://raw.githubusercontent.com/bobbyfch/bobbyfch/91e48c36f30dfb9203c2db7bce850c48c85b862d/assets/side-a-sirna.webp)](https://sirna.limaraya.com/?lang=en)
+Sirna helps you inspect and clean images, documents, audio, text, links and QR codes in your browser. No account is required.
 
-*Redaction of a fictional document.*
+## 🧭 A simple workflow
 
-## Inspect, edit, review
+| 📂 Choose | 👁️ Review | ⬇️ Export |
+| --- | --- | --- |
+| Open a file, folder or sample. | Inspect findings and choose what to clean or redact. | Save the result, then check it before sharing. |
 
-- **Photos and files:** inspect recognized EXIF and GPS fields, clean metadata, compress files or replace filenames.
-- **Indonesian documents:** use editable presets for e-KTP, bank cards, transfers, shipping labels and chats. Local OCR and QR detection can suggest areas to mask.
-- **Documents and audio:** inspect PDFs for metadata and scripts; organize and sign PDFs, review Office metadata or inspect audio tags.
-- **Prompts and logs:** mask recognized patterns or use reversible local aliases.
-- **Links and QR codes:** inspect destinations and remove recognized tracking parameters. URL checks use offline heuristics.
+## ✨ What you can do
 
-**Redacting sensitive text in an image?** Use solid blocks, then reopen the export and check coverage before sharing. Blur, pixelation and emoji are not secure redaction.
+- **Inspect files:** review image metadata and GPS, PDF metadata and scripts, Office properties, audio tags, URLs and QR destinations.
+- **Redact sensitive content:** use editable presets for common Indonesian documents. Local OCR and QR detection can suggest areas to cover.
+- **Clean and export:** remove recognized metadata, compress files, replace filenames, organize or sign PDFs, and mask text with reversible local aliases.
+- **Verify the result:** reopen exports and inspect the pixels or fields that matter. Solid blocks are safer for image redaction than blur, pixelation or emoji.
 
-## Privacy limits
+## 🔐 Privacy, with clear limits
 
-Sirna reports recognized findings, not a safety score. It does not guarantee anonymity, zero traces, AI provenance removal, malware detection or safety to share. Clearing a session is not a physical memory wipe and does not delete downloaded copies or the system clipboard.
+Files are processed in the browser. The app and its models may request same-origin assets until they are cached; local file history is opt-in. Findings cover recognized patterns and formats, so Sirna does not promise anonymity, AI provenance removal, malware detection or that a file is safe to share.
 
-See [privacy assurance](docs/privacy-assurance.md) for format limits, local storage, network assumptions and release checks. Report vulnerabilities through the [security policy](SECURITY.md).
+See [privacy assurance](docs/privacy-assurance.md) for format coverage, storage and network details.
 
-## Development
+## 🧰 Built with
 
-Use Node.js 24–26 and npm. The app uses React, TypeScript, Vite, Tailwind and Motion; browser-side parsers and ML engines run the processing.
+React · TypeScript · Vite · Tailwind CSS · Motion · Lucide · Cloudflare Workers
+
+## 🚀 Run the app
+
+Requires Node.js 24–26 and npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Before merging, use the [verification and browser checks](docs/privacy-assurance.md#release-checks). Read the [UI contract](docs/quiet-privacy-ui.md) before changing the workbench or export flow.
+For the release checks, run `npm run verify` and `npm run test:responsive`. See the [UI contract](docs/quiet-privacy-ui.md) before changing the workbench or export flow.
 
-[![License AGPL-3.0](docs/readme/badge-license.svg)](LICENSE) · [Brand policy](TRADEMARKS.md)
+## 📚 Project notes
+
+- [Privacy assurance and release checks](docs/privacy-assurance.md)
+- [UI and interaction contract](docs/quiet-privacy-ui.md)
+- [Security policy](SECURITY.md)
+- [Brand policy](TRADEMARKS.md)
+- [License](LICENSE) · AGPL-3.0

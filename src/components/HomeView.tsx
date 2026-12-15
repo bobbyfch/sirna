@@ -48,6 +48,7 @@ import {
 } from "../engine/textclean";
 import { useI18n } from "../i18n";
 import { AppHeader } from "./AppHeader";
+import { WorkflowSteps } from "./WorkflowSteps";
 import type { HomeMode } from "../types";
 
 interface HomeViewProps {
@@ -400,12 +401,14 @@ export function HomeView({
       <main className="sirna-home-main mx-auto w-full flex-1 px-4 sm:px-6 pb-8">
         {/* Centered Airlock Hero & Single Action Stage */}
         <section id="heroSection" className="sirna-hero pt-5 sm:pt-10 pb-3 text-left">
-          <h1 className="sirna-home-title">
+          <h1 id="heroTitle" tabIndex={-1} className="sirna-home-title">
             {t("Sebelum kamu berbagi.", "Before you share.")}
           </h1>
           <p className="mt-2 max-w-lg text-sm sm:text-base leading-relaxed text-[var(--muted)]">
             {t("Periksa dan lindungi informasi pribadimu.", "Inspect and protect your private information.")}
           </p>
+
+          {homeMode !== "text" && <WorkflowSteps current="choose" />}
 
           {queueCount > 0 && (
             <div className="mt-4 inline-flex items-center gap-2.5 rounded-full border border-[var(--line)] bg-[var(--surface)] py-1.5 pl-4 pr-2 text-xs font-semibold shadow-2xs">
@@ -848,10 +851,7 @@ export function HomeView({
           </div>
 
           {/* Goal-First Quick Intent Pills */}
-          <div className="sirna-goals mt-5">
-            <p className="mb-2 text-sm font-medium text-[var(--muted)]">
-              {t("Alat cepat", "Quick tools")}
-            </p>
+          <div className="sirna-goals mt-3">
             <div
               id="homeModeRail"
               role="group"
