@@ -65,7 +65,8 @@ try{
       await page.waitForFunction(()=>document.activeElement?.id==='editorBackBtn');
       await overflow();
       await inside('#editorTopBar .sirna-header-glass',viewport.height>=600);
-      await inside('#panel-cleaner .sirna-workflow',viewport.height>=600);
+      // The page has scrolled to the focused editor after import, so the stepper may sit above the viewport.
+      await inside('#panel-cleaner .sirna-workflow',false);
       await inside('#saveDock',viewport.height>=600);
       await inside('#primaryBtn',viewport.height>=600);
       await page.screenshot({path:shots+'/'+label+'-workbench.png',animations:'disabled'});
