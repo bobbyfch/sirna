@@ -4,63 +4,63 @@
 
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-  --color-brand: #183D30;
-  --color-clean: #146948;
+  --color-brand: var(--brand);
+  --color-clean: var(--clean);
 }
 
 :root {
-  /* Light theme: neutral surfaces with an emerald success accent. */
-  --bg: #F3F5EF;
-  --surface: #FCFDF9;
-  --subtle: #E8ECE5;
-  --matte: #E5EAE3;
-  --ink: #17211B;
-  --muted: #56665C;
-  --line: #D4DDD3;
-  --brand: #183D30;
-  --brand-ink: #F8FCF7;
-  --brand-soft: #E7F0E5;
+  /* Sirna keeps its own identity, with Limaraya blue reserved for actions. */
+  --bg: #F5F7FB;
+  --surface: #FFFFFF;
+  --subtle: #EDF1F7;
+  --matte: #E2E7EF;
+  --ink: #111318;
+  --muted: #596373;
+  --line: #D6DCE6;
+  --brand: #214A8E;
+  --brand-ink: #FFFFFF;
+  --brand-soft: #E4ECF8;
   --clean: #146948;
   --clean-soft: #E7F3E9;
-  --signal: #D6F08B;
+  --signal: #8FB8F3;
   --warn: #B45309;
   --warn-soft: #FFFBEB;
   --danger: #DC2626;
   --danger-soft: #FEF2F2;
   /* Optional translucent navigation chrome with a solid fallback below. */
-  --glass: rgba(252, 253, 249, 0.96);
-  --glass-elevated: #FCFDF9;
-  --glass-border: rgba(23, 33, 27, 0.12);
+  --glass: rgba(255, 255, 255, 0.96);
+  --glass-elevated: #FFFFFF;
+  --glass-border: rgba(17, 19, 24, 0.12);
   --glass-specular: rgba(255, 255, 255, 0.5);
-  --glass-shadow: 0 12px 28px -22px rgba(23, 33, 27, 0.28);
+  --glass-shadow: 0 12px 28px -22px rgba(17, 19, 24, 0.28);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-tactile: cubic-bezier(0.32, 0.72, 0, 1);
   color-scheme: light;
 }
 
 html.dark {
-  /* Dark theme. */
-  --bg: #101613;
-  --surface: #171F1A;
-  --subtle: #222C25;
-  --matte: #0B100D;
-  --ink: #F0F5EF;
-  --muted: #A9B6AB;
-  --line: #344138;
-  --brand: #D6F08B;
-  --brand-ink: #172115;
-  --brand-soft: rgba(214, 240, 139, 0.13);
+  /* Midnight surfaces keep blue accents legible in dark mode. */
+  --bg: #101D35;
+  --surface: #182640;
+  --subtle: #24334D;
+  --matte: #0B1528;
+  --ink: #F5F7FB;
+  --muted: #B1BACB;
+  --line: #35445D;
+  --brand: #8FB8F3;
+  --brand-ink: #101D35;
+  --brand-soft: rgba(143, 184, 243, 0.16);
   --clean: #83D6A1;
   --clean-soft: rgba(131, 214, 161, 0.14);
-  --signal: #D6F08B;
+  --signal: #8FB8F3;
   --warn: #FBBF24;
   --warn-soft: rgba(251, 191, 36, 0.14);
   --danger: #F87171;
   --danger-soft: rgba(248, 113, 113, 0.14);
   /* Dark theme chrome. */
-  --glass: rgba(23, 31, 26, 0.96);
-  --glass-elevated: #171F1A;
-  --glass-border: rgba(240, 245, 239, 0.14);
+  --glass: rgba(24, 38, 64, 0.96);
+  --glass-elevated: #182640;
+  --glass-border: rgba(245, 247, 251, 0.14);
   --glass-specular: rgba(255, 255, 255, 0.05);
   --glass-shadow: 0 12px 28px -22px rgba(0, 0, 0, 0.72);
   color-scheme: dark;
@@ -380,8 +380,8 @@ html.dark .btn-brand-primary {
 
 .sirna-home-main { max-width: 1200px; container-type: inline-size; }
 .sirna-home-title {
-  max-width: 820px;
-  font-size: clamp(36px, 5.8cqi, 68px);
+  max-width: 760px;
+  font-size: clamp(36px, 4.5cqi, 60px);
   font-weight: 750;
   line-height: .99;
   letter-spacing: -.065em;
@@ -407,7 +407,7 @@ html.dark .btn-brand-primary {
   height: 7px;
   flex: none;
   border-radius: 2px;
-  background: var(--clean);
+  background: var(--brand);
   content: "";
 }
 .sirna-hero-subtitle {
@@ -471,19 +471,20 @@ html.dark .btn-brand-primary {
   grid-template-columns: minmax(0,1fr) minmax(278px,330px);
   gap: 16px;
   align-items: stretch;
-  margin-top: 20px;
+  margin-top: 14px;
 }
 .sirna-stage {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 12px;
+  scroll-margin-top: 96px;
   box-shadow: none;
 }
 .sirna-drop-surface {
   position: relative;
   display: flex;
-  min-height: 330px;
+  min-height: 300px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -499,7 +500,7 @@ html.dark .btn-brand-primary {
   align-items: center;
   gap: 7px;
   margin: 0;
-  color: var(--clean);
+  color: var(--brand);
   font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
   font-size: 10px;
   font-weight: 750;
@@ -559,10 +560,11 @@ html.dark .btn-brand-primary {
 
 .sirna-home-rail {
   display: flex;
+  align-self: start;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
-  padding: 17px;
+  gap: 8px;
+  padding: 13px;
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);
   background: var(--surface);
@@ -571,44 +573,30 @@ html.dark .btn-brand-primary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
+  gap: 8px;
+  padding: 2px 2px 9px;
   border-bottom: 1px solid var(--line);
 }
-.sirna-rail-heading .sirna-kicker { margin-bottom: 5px; }
 .sirna-rail-heading h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 750;
   letter-spacing: -.04em;
 }
-.sirna-rail-count {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  color: var(--muted);
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
-  font-size: 10px;
-  font-weight: 700;
-}
 .sirna-goals { margin: 0; }
-#homeModeRail { display: grid; grid-template-columns: minmax(0,1fr); gap: 5px; }
+#homeModeRail { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; }
 .sirna-quick-tool {
   position: relative;
   display: grid;
-  grid-template-columns: 40px minmax(0,1fr) 16px;
+  grid-template-columns: 34px minmax(0,1fr) 14px;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   min-width: 0;
-  min-height: 64px;
-  padding: 7px 8px;
+  min-height: 52px;
+  padding: 5px 7px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
   color: var(--ink);
   text-align: start;
@@ -620,10 +608,10 @@ html.dark .btn-brand-primary {
 .sirna-quick-tool:hover:not([aria-pressed="true"]) { background: var(--subtle); }
 .sirna-quick-icon {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   place-items: center;
-  border-radius: 11px;
+  border-radius: 9px;
   background: var(--subtle);
   color: var(--ink);
 }
@@ -631,32 +619,29 @@ html.dark .btn-brand-primary {
   background: var(--brand);
   color: var(--brand-ink);
 }
-.sirna-quick-copy { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.sirna-quick-copy { display: flex; min-width: 0; align-items: center; }
 .sirna-quick-copy strong {
   overflow-wrap: anywhere;
   font-size: 12px;
   font-weight: 750;
   line-height: 1.25;
 }
-.sirna-quick-copy small {
-  overflow-wrap: anywhere;
-  color: var(--muted);
-  font-size: 10px;
-  line-height: 1.3;
-}
-.sirna-quick-check { color: var(--clean); }
-.sirna-rail-note {
+.sirna-quick-check { color: var(--brand); }
+.sirna-mode-back {
   display: flex;
-  align-items: flex-start;
+  min-height: 42px;
+  align-items: center;
   gap: 8px;
   margin-top: auto;
-  padding-top: 12px;
+  padding: 8px 4px 0;
   border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: start;
 }
-.sirna-rail-note svg { flex: none; color: var(--clean); }
+.sirna-mode-back:hover { color: var(--ink); }
+.sirna-mode-back svg { flex: none; }
 
 .sirna-header {
   position: sticky;
@@ -925,17 +910,15 @@ html.dark .btn-brand-primary {
   .sirna-home-workspace { grid-template-columns: minmax(0,1fr); }
   .sirna-home-rail { padding: 14px; }
   #homeModeRail { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .sirna-quick-tool { grid-template-columns: 36px minmax(0,1fr) 14px; min-height: 64px; gap: 7px; padding: 7px; }
-  .sirna-quick-icon { width: 36px; height: 36px; border-radius: 10px; }
+  .sirna-quick-tool { grid-template-columns: 32px minmax(0,1fr) 12px; min-height: 48px; gap: 6px; padding: 5px; }
+  .sirna-quick-icon { width: 32px; height: 32px; border-radius: 9px; }
   .sirna-quick-copy strong { font-size: 11px; }
-  .sirna-quick-copy small { font-size: 9px; }
 }
 @container (max-width: 360px) {
   #homeModeRail { grid-template-columns: minmax(0,1fr); }
-  .sirna-home-rail { gap: 10px; padding: 12px; }
-  .sirna-quick-tool { min-height: 54px; }
-  .sirna-quick-icon { width: 34px; height: 34px; }
-  .sirna-quick-copy small { display: none; }
+  .sirna-home-rail { gap: 8px; padding: 12px; }
+  .sirna-quick-tool { min-height: 48px; }
+  .sirna-quick-icon { width: 32px; height: 32px; }
   .sirna-drop-surface { min-height: 280px; }
 }
 @media (min-width: 768px) {

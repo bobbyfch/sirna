@@ -51,6 +51,24 @@ try{
       if(viewport.height>=600)await inside('#pickLabel');
       await overflow();
       await page.screenshot({path:shots+'/'+label+'-home.png',animations:'disabled'});
+      await page.locator('[data-home-mode="docs"]').click();
+      await page.waitForFunction(()=>document.querySelector('[data-home-mode="docs"]')?.getAttribute('aria-pressed')==='true');
+      if(viewport.height<600){
+        await page.waitForFunction(()=>{
+          const stage=document.querySelector('.sirna-stage')?.getBoundingClientRect();
+          const header=document.querySelector('#homeTopBar .sirna-header-glass')?.getBoundingClientRect();
+          return !!stage&&!!header&&stage.top>=header.bottom+20&&stage.top<140;
+        });
+      }else{
+        await page.waitForFunction(()=>{
+          const stage=document.querySelector('.sirna-stage')?.getBoundingClientRect();
+          const header=document.querySelector('#homeTopBar .sirna-header-glass')?.getBoundingClientRect();
+          return !!stage&&!!header&&stage.top>=header.bottom+20&&stage.top<innerHeight;
+        });
+      }
+      await overflow();
+      await page.locator('[data-home-mode="all"]').click();
+      await page.waitForFunction(()=>document.querySelector('[data-home-mode="all"]')?.getAttribute('aria-pressed')==='true');
       await page.click('#headerSettingsBtn');
       await page.locator('#headerSettingsPanel [data-lang="en"]').click();
       await page.waitForFunction(()=>document.documentElement.lang==='en');

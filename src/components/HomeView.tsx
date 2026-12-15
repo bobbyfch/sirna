@@ -437,476 +437,487 @@ export function HomeView({
             </div>
           )}
 
-          {homeMode !== "all" && <button type="button" onClick={() => onChangeHomeMode("all")} className="sirna-text-action min-h-11 inline-flex items-center gap-2"><ArrowLeft className="h-4 w-4" />{t("Kembali ke file", "Back to files")}</button>}
           {/* Primary Universal Stage Card */}
           <div className="sirna-home-workspace">
-          <div className="sirna-stage">
-            {homeMode === "text" ? (
-              <div id="textCleanerStage" className="flex flex-col gap-3 rounded-[16px] bg-[var(--bg)] p-4 sm:p-5 text-left">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-[17px] font-bold tracking-[-0.02em]">{isEn ? activeCfg.titleEn : activeCfg.title}</h2>
-                    <p className="text-xs text-[var(--muted)]">{isEn ? activeCfg.subtitleEn : activeCfg.subtitle}</p>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      id="sampleTextBtn"
-                      onClick={() => {
-                        setRawText(SAMPLE_DIRTY_TEXT);
-                        setCustomTerms("Budi Santoso, Alpha");
-                      }}
-                      className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
-                    >
-                      {t("Coba teks contoh", "Try sample text")}
-                    </button>
-                    {rawText && (
+            <div className="sirna-stage">
+              {homeMode === "text" ? (
+                <div id="textCleanerStage" className="flex flex-col gap-3 rounded-[16px] bg-[var(--bg)] p-4 sm:p-5 text-left">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-[17px] font-bold tracking-[-0.02em]">{isEn ? activeCfg.titleEn : activeCfg.title}</h2>
+                      <p className="text-xs text-[var(--muted)]">{isEn ? activeCfg.subtitleEn : activeCfg.subtitle}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setRawText("")}
-                        className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
-                      >
-                        {t("Kosongkan", "Clear")}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Custom Always-Hide Terms Input */}
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="customTermsInput" className="text-xs font-medium text-[var(--muted)]">
-                    {t("Daftar kata rahasia tambahan (opsional, pisahkan koma):", "Custom always-hide terms (optional, comma-separated):")}
-                  </label>
-                  <input
-                    id="customTermsInput"
-                    type="text"
-                    value={customTerms}
-                    onChange={e => setCustomTerms(e.target.value)}
-                    placeholder={t("Contoh: Budi Santoso, PT Maju Jaya, ProjectAlpha", "e.g. John Doe, Acme Corp, ProjectAlpha")}
-                    className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-[12.5px] text-[var(--ink)] placeholder:text-[var(--muted)]/60"
-                  />
-                </div>
-
-                <p className="text-xs text-[var(--muted)] leading-relaxed">{t("Periksa hasil secara manual. Nama, alamat, konteks dan rahasia yang tidak cocok dengan pola dapat terlewat. Alias dapat dipulihkan; jangan anggap anonim.", "Review manually. Names, addresses, context and secrets outside recognized patterns may be missed. Aliases are reversible; do not assume anonymity.")}</p>
-                <textarea
-                  id="textCleanInput"
-                  rows={5}
-                  value={rawText}
-                  onChange={e => setRawText(e.target.value)}
-                  placeholder={t(
-                    "Tempel prompt untuk ChatGPT/Claude, log .env, teks AI, atau link di sini…",
-                    "Paste ChatGPT/Claude prompts, .env logs, AI text, or links here…",
-                  )}
-                  aria-label={t(
-                    "Teks, prompt, log, atau link untuk disanitasi secara lokal",
-                    "Text, prompt, log, or links to sanitize locally",
-                  )}
-                  className="w-full resize-y rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 text-[13.5px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--muted)]/70"
-                />
-
-                {textResult && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs">
-                    {textResult.removedCount + textResult.normalizedSpaces + (urlResult?.paramsRemoved ?? 0) > 0 ? (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {textResult.removedCount + textResult.normalizedSpaces > 0 && (
-                          <span className="font-bold text-[var(--ink)]">
-                            {textResult.removedCount} {t("tak terlihat", "hidden")}
-                            {textResult.normalizedSpaces > 0 ? ` · ${textResult.normalizedSpaces} ${t("spasi", "spaces")}` : ""}
-                          </span>
-                        )}
-                        {(urlResult?.paramsRemoved ?? 0) > 0 && (
-                          <span className="rounded-md bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--ink)]">
-                            {urlResult!.paramsRemoved} {t("pelacak link", "link trackers")}
-                          </span>
-                        )}
-                        {textResult.findings.slice(0, 2).map(f => (
-                          <span
-                            key={f.codePoint}
-                            className="rounded-md bg-[var(--subtle)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--muted)]"
-                          >
-                            {f.codePoint} ({f.count})
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 font-bold text-[var(--clean)]">
-                        <Check className="h-3.5 w-3.5" />
-                        {t(
-                          "Teks & link bersih (0 karakter tersembunyi, 0 pelacak)",
-                          "Text & links clean (0 hidden chars, 0 trackers)",
-                        )}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                {urlSafety && urlSafety.urlsFound > 0 && (
-                  <div
-                    id="urlSafetyBanner"
-                    className={`rounded-xl border px-3 py-2 text-xs ${
-                      urlSafety.level === "danger"
-                        ? "border-[var(--danger)]/35 bg-[var(--danger-soft)] text-[var(--danger)]"
-                        : urlSafety.level === "warn"
-                          ? "border-[var(--warn)]/35 bg-[var(--warn-soft)] text-[var(--warn)]"
-                          : "border-[var(--clean)]/30 bg-[var(--clean-soft)] text-[var(--clean)]"
-                    }`}
-                  >
-                    <strong className="block font-extrabold">
-                      {urlSafety.level === "danger"
-                        ? t("Waspada Link Berbahaya / Phishing", "Suspicious or Phishing Link Detected")
-                        : urlSafety.level === "warn"
-                          ? t("Perlu Hati-hati dengan Link Ini", "Proceed with Caution")
-                          : t("Tidak ada indikator dikenal · bukan jaminan aman", "No known indicators · not a safety guarantee")}
-                    </strong>
-                    {(isEn ? urlSafety.reasonsEn : urlSafety.reasonsId).length > 0 && (
-                      <ul className="mt-1 list-disc pl-4 text-[11.5px] font-medium leading-snug">
-                        {(isEn ? urlSafety.reasonsEn : urlSafety.reasonsId).map((r, i) => (
-                          <li key={i}>{r}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="telemetry-mono text-[10.5px] font-semibold text-[var(--muted)]">
-                    {isEn ? activeCfg.formatsEn : activeCfg.formats}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      id="redactPiiTextBtn"
-                      disabled={!rawText}
-                      onClick={() => {
-                        if (!rawText) return;
-                        const pii = redactSensitiveText(rawText);
-                        setRawText(pii.redacted);
-                        onToast(
-                          pii.totalMasked > 0
-                            ? t(
-                                `${pii.totalMasked} rahasia/PII (${pii.categories.map(c => c.label).join(", ")}) disensor permanen ✓`,
-                                `${pii.totalMasked} sensitive items masked permanently ✓`,
-                              )
-                            : t(
-                                "Tidak ditemukan NIK, HP, IP, email, atau secret token.",
-                                "No ID numbers, phones, IPs, emails, or secret tokens found.",
-                              ),
-                        );
-                      }}
-                      className="btn-action-tile inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold"
-                    >
-                      <EyeOff className="h-4 w-4" />
-                      <span>{t("Sensor Permanen", "Mask Permanently")}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      id="llmVaultBtn"
-                      disabled={!rawText}
-                      onClick={() => void handleAnonymizeForLlm()}
-                      className="btn-action-tile inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold"
-                    >
-                      <KeyRound className="h-3.5 w-3.5 text-[var(--clean)]" />
-                      <span>{t("Anonimkan AI (Vault)", "LLM Vault Alias")}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      id="cleanTextBtn"
-                      disabled={!rawText}
-                      onClick={() => void handleCleanAndCopyText()}
-                      className="btn-save-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-[12.5px] font-extrabold"
-                    >
-                      {copiedText ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                      <span>{copiedText ? t("Disalin ✓", "Copied ✓") : t("Bersihkan & salin", "Clean & copy")}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Reversible RAM-Only LLM Reply Restore Panel */}
-                {llmVault.length > 0 && (
-                  <div
-                    id="llmRestorePanel"
-                    className="mt-1 rounded-xl border border-[var(--clean)]/30 bg-[var(--surface)] p-3 flex flex-col gap-2"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--clean)]">
-                        <Lock className="h-3.5 w-3.5" />
-                        {t(
-                          `Vault RAM aktif (${llmVault.length} alias — tidak disimpan ke disk)`,
-                          `RAM Vault active (${llmVault.length} aliases — never written to disk)`,
-                        )}
-                      </span>
-                      <button
-                        type="button"
-                        id="clearVaultBtn"
+                        id="sampleTextBtn"
                         onClick={() => {
-                          setLlmVault([]);
-                          setLlmReply("");
-                          onToast(t("Vault RAM dikosongkan ✓", "RAM Vault cleared ✓"));
+                          setRawText(SAMPLE_DIRTY_TEXT);
+                          setCustomTerms("Budi Santoso, Alpha");
                         }}
-                        className="text-[11px] font-bold text-[var(--danger)] hover:underline"
+                        className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
                       >
-                        {t("Hapus Vault", "Clear Vault")}
+                        {t("Coba teks contoh", "Try sample text")}
                       </button>
-                    </div>
-                    <div className="flex flex-wrap gap-1">
-                      {llmVault.slice(0, 8).map(v => (
-                        <span
-                          key={v.token}
-                          className="telemetry-mono rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--ink)]"
+                      {rawText && (
+                        <button
+                          type="button"
+                          onClick={() => setRawText("")}
+                          className="rounded-full border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
                         >
-                          {v.token}
-                        </span>
-                      ))}
-                      {llmVault.length > 8 && (
-                        <span className="text-[10.5px] font-semibold text-[var(--muted)]">
-                          +{llmVault.length - 8}
-                        </span>
+                          {t("Kosongkan", "Clear")}
+                        </button>
                       )}
                     </div>
-                    <textarea
-                      id="llmReplyInput"
-                      rows={3}
-                      value={llmReply}
-                      onChange={e => setLlmReply(e.target.value)}
-                      placeholder={t(
-                        "Tempel balasan dari ChatGPT/Claude yang masih berisi [EMAIL_1] / [TERM_1] untuk dikembalikan ke teks asli di RAM…",
-                        "Paste the ChatGPT/Claude reply containing [EMAIL_1] / [TERM_1] here to restore original values locally…",
-                      )}
-                      className="w-full resize-y rounded-lg border border-[var(--line)] bg-[var(--bg)] p-2.5 text-[12.5px] text-[var(--ink)] placeholder:text-[var(--muted)]/60"
-                    />
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        id="llmRestoreBtn"
-                        disabled={!llmReply}
-                        onClick={async () => {
-                          const { restored, count } = restoreAnonymizedText(llmReply, llmVault);
-                          setLlmReply(restored);
-                          try {
-                            await navigator.clipboard.writeText(restored);
-                            onToast(
-                              count > 0
-                                ? t(`${count} alias dikembalikan & disalin ✓`, `${count} aliases restored & copied ✓`)
-                                : t("Tidak ada alias Vault ditemukan di balasan.", "No Vault aliases found in reply."),
-                            );
-                          } catch {
-                            onToast(
-                              count > 0
-                                ? t(`${count} alias dikembalikan ✓`, `${count} aliases restored ✓`)
-                                : t("Tidak ada alias Vault ditemukan di balasan.", "No Vault aliases found in reply."),
-                            );
-                          }
-                        }}
-                        className="btn-brand-primary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        <span>{t("Restore Asli & Salin", "Restore & Copy")}</span>
-                      </button>
-                    </div>
                   </div>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2.5 text-left">
-                <div
-                  id="dropZone"
-                  data-dragging={dragging ? "true" : "false"}
-                  role="region"
-                  aria-label={isEn ? activeCfg.titleEn : activeCfg.title}
-                  onDragOver={handleDragOver}
-                  onDragLeave={handleDragLeave}
-                  onDrop={handleDrop}
-                  className="sirna-drop-surface flex flex-col items-center justify-center rounded-[20px] px-4 py-7 sm:py-10 text-center transition-colors select-none"
-                >
-                  <p className="sirna-drop-kicker">{t("01 · MASUKKAN FILE", "01 · ADD A FILE")}</p>
-                  <div className="sirna-drop-mark">
-                    {homeMode === "redact" ? (
-                      <EyeOff className="h-6 w-6" aria-hidden="true" />
-                    ) : homeMode === "docs" ? (
-                      <FileText className="h-6 w-6" aria-hidden="true" />
-                    ) : (
-                      <UploadCloud className="h-6 w-6" />
-                    )}
-                  </div>
-                  <h2 className="mt-3.5 text-[20px] font-bold tracking-[-0.03em]">
-                    {isEn ? activeCfg.titleEn : activeCfg.title}
-                  </h2>
-                  <p className="mt-1 text-[13.5px] text-[var(--muted)]">
-                    {isEn ? activeCfg.subtitleEn : activeCfg.subtitle}{" "}
-                    <span className="hidden sm:inline whitespace-nowrap">
-                      · {t("tempel", "paste")}{" "}
-                      <kbd className="telemetry-mono rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
-                        Ctrl/⌘ V
-                      </kbd>
-                    </span>
-                  </p>
 
-                  <div
-                    className="mt-5 flex w-full flex-wrap items-center justify-center gap-2"
-                    onClick={e => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      id="pickLabel"
-                      onClick={onPickFiles}
-                      className="btn-save-primary inline-flex min-h-12 w-full sm:w-auto justify-center items-center gap-2 rounded-xl px-6 text-sm font-semibold"
-                    >
-                      <FolderOpen className="h-4 w-4" />
-                      <span>{isEn ? activeCfg.ctaEn : activeCfg.cta}</span>
-                    </button>
-                    {isTouch && homeMode === "all" && (
-                      <button
-                        type="button"
-                        id="videoPickBtn"
-                        onClick={onPickVideo}
-                        className="btn-action-tile inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[13px] font-bold"
-                      >
-                        <Film className="h-4 w-4" />
-                        <span>Video</span>
-                      </button>
+                  {/* Custom Always-Hide Terms Input */}
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="customTermsInput" className="text-xs font-medium text-[var(--muted)]">
+                      {t("Daftar kata rahasia tambahan (opsional, pisahkan koma):", "Custom always-hide terms (optional, comma-separated):")}
+                    </label>
+                    <input
+                      id="customTermsInput"
+                      type="text"
+                      value={customTerms}
+                      onChange={e => setCustomTerms(e.target.value)}
+                      placeholder={t("Contoh: Budi Santoso, PT Maju Jaya, ProjectAlpha", "e.g. John Doe, Acme Corp, ProjectAlpha")}
+                      className="w-full rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-[12.5px] text-[var(--ink)] placeholder:text-[var(--muted)]/60"
+                    />
+                  </div>
+
+                  <p className="text-xs text-[var(--muted)] leading-relaxed">{t("Periksa hasil secara manual. Nama, alamat, konteks dan rahasia yang tidak cocok dengan pola dapat terlewat. Alias dapat dipulihkan; jangan anggap anonim.", "Review manually. Names, addresses, context and secrets outside recognized patterns may be missed. Aliases are reversible; do not assume anonymity.")}</p>
+                  <textarea
+                    id="textCleanInput"
+                    rows={5}
+                    value={rawText}
+                    onChange={e => setRawText(e.target.value)}
+                    placeholder={t(
+                      "Tempel prompt untuk ChatGPT/Claude, log .env, teks AI, atau link di sini…",
+                      "Paste ChatGPT/Claude prompts, .env logs, AI text, or links here…",
                     )}
-                    {canPickFolder && !isTouch && homeMode !== "redact" && (
+                    aria-label={t(
+                      "Teks, prompt, log, atau link untuk disanitasi secara lokal",
+                      "Text, prompt, log, or links to sanitize locally",
+                    )}
+                    className="w-full resize-y rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 text-[13.5px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--muted)]/70"
+                  />
+
+                  {textResult && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs">
+                      {textResult.removedCount + textResult.normalizedSpaces + (urlResult?.paramsRemoved ?? 0) > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {textResult.removedCount + textResult.normalizedSpaces > 0 && (
+                            <span className="font-bold text-[var(--ink)]">
+                              {textResult.removedCount} {t("tak terlihat", "hidden")}
+                              {textResult.normalizedSpaces > 0 ? ` · ${textResult.normalizedSpaces} ${t("spasi", "spaces")}` : ""}
+                            </span>
+                          )}
+                          {(urlResult?.paramsRemoved ?? 0) > 0 && (
+                            <span className="rounded-md bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--ink)]">
+                              {urlResult!.paramsRemoved} {t("pelacak link", "link trackers")}
+                            </span>
+                          )}
+                          {textResult.findings.slice(0, 2).map(f => (
+                            <span
+                              key={f.codePoint}
+                              className="rounded-md bg-[var(--subtle)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--muted)]"
+                            >
+                              {f.codePoint} ({f.count})
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 font-bold text-[var(--clean)]">
+                          <Check className="h-3.5 w-3.5" />
+                          {t(
+                            "Teks & link bersih (0 karakter tersembunyi, 0 pelacak)",
+                            "Text & links clean (0 hidden chars, 0 trackers)",
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {urlSafety && urlSafety.urlsFound > 0 && (
+                    <div
+                      id="urlSafetyBanner"
+                      className={`rounded-xl border px-3 py-2 text-xs ${
+                        urlSafety.level === "danger"
+                          ? "border-[var(--danger)]/35 bg-[var(--danger-soft)] text-[var(--danger)]"
+                          : urlSafety.level === "warn"
+                            ? "border-[var(--warn)]/35 bg-[var(--warn-soft)] text-[var(--warn)]"
+                            : "border-[var(--clean)]/30 bg-[var(--clean-soft)] text-[var(--clean)]"
+                      }`}
+                    >
+                      <strong className="block font-extrabold">
+                        {urlSafety.level === "danger"
+                          ? t("Waspada Link Berbahaya / Phishing", "Suspicious or Phishing Link Detected")
+                          : urlSafety.level === "warn"
+                            ? t("Perlu Hati-hati dengan Link Ini", "Proceed with Caution")
+                            : t("Tidak ada indikator dikenal · bukan jaminan aman", "No known indicators · not a safety guarantee")}
+                      </strong>
+                      {(isEn ? urlSafety.reasonsEn : urlSafety.reasonsId).length > 0 && (
+                        <ul className="mt-1 list-disc pl-4 text-[11.5px] font-medium leading-snug">
+                          {(isEn ? urlSafety.reasonsEn : urlSafety.reasonsId).map((r, i) => (
+                            <li key={i}>{r}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="telemetry-mono text-[10.5px] font-semibold text-[var(--muted)]">
+                      {isEn ? activeCfg.formatsEn : activeCfg.formats}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        id="folderBtn"
-                        onClick={onPickFolder}
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-[13px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+                        id="redactPiiTextBtn"
+                        disabled={!rawText}
+                        onClick={() => {
+                          if (!rawText) return;
+                          const pii = redactSensitiveText(rawText);
+                          setRawText(pii.redacted);
+                          onToast(
+                            pii.totalMasked > 0
+                              ? t(
+                                  `${pii.totalMasked} rahasia/PII (${pii.categories.map(c => c.label).join(", ")}) disensor permanen ✓`,
+                                  `${pii.totalMasked} sensitive items masked permanently ✓`,
+                                )
+                              : t(
+                                  "Tidak ditemukan NIK, HP, IP, email, atau secret token.",
+                                  "No ID numbers, phones, IPs, emails, or secret tokens found.",
+                                ),
+                          );
+                        }}
+                        className="btn-action-tile inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold"
+                      >
+                        <EyeOff className="h-4 w-4" />
+                        <span>{t("Sensor Permanen", "Mask Permanently")}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        id="llmVaultBtn"
+                        disabled={!rawText}
+                        onClick={() => void handleAnonymizeForLlm()}
+                        className="btn-action-tile inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-[12px] font-bold"
+                      >
+                        <KeyRound className="h-3.5 w-3.5 text-[var(--clean)]" />
+                        <span>{t("Anonimkan AI (Vault)", "LLM Vault Alias")}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        id="cleanTextBtn"
+                        disabled={!rawText}
+                        onClick={() => void handleCleanAndCopyText()}
+                        className="btn-save-primary inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 text-[12.5px] font-extrabold"
+                      >
+                        {copiedText ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        <span>{copiedText ? t("Disalin ✓", "Copied ✓") : t("Bersihkan & salin", "Clean & copy")}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Reversible RAM-Only LLM Reply Restore Panel */}
+                  {llmVault.length > 0 && (
+                    <div
+                      id="llmRestorePanel"
+                      className="mt-1 rounded-xl border border-[var(--clean)]/30 bg-[var(--surface)] p-3 flex flex-col gap-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--clean)]">
+                          <Lock className="h-3.5 w-3.5" />
+                          {t(
+                            `Vault RAM aktif (${llmVault.length} alias — tidak disimpan ke disk)`,
+                            `RAM Vault active (${llmVault.length} aliases — never written to disk)`,
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          id="clearVaultBtn"
+                          onClick={() => {
+                            setLlmVault([]);
+                            setLlmReply("");
+                            onToast(t("Vault RAM dikosongkan ✓", "RAM Vault cleared ✓"));
+                          }}
+                          className="text-[11px] font-bold text-[var(--danger)] hover:underline"
+                        >
+                          {t("Hapus Vault", "Clear Vault")}
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {llmVault.slice(0, 8).map(v => (
+                          <span
+                            key={v.token}
+                            className="telemetry-mono rounded-md border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--ink)]"
+                          >
+                            {v.token}
+                          </span>
+                        ))}
+                        {llmVault.length > 8 && (
+                          <span className="text-[10.5px] font-semibold text-[var(--muted)]">
+                            +{llmVault.length - 8}
+                          </span>
+                        )}
+                      </div>
+                      <textarea
+                        id="llmReplyInput"
+                        rows={3}
+                        value={llmReply}
+                        onChange={e => setLlmReply(e.target.value)}
+                        placeholder={t(
+                          "Tempel balasan dari ChatGPT/Claude yang masih berisi [EMAIL_1] / [TERM_1] untuk dikembalikan ke teks asli di RAM…",
+                          "Paste the ChatGPT/Claude reply containing [EMAIL_1] / [TERM_1] here to restore original values locally…",
+                        )}
+                        className="w-full resize-y rounded-lg border border-[var(--line)] bg-[var(--bg)] p-2.5 text-[12.5px] text-[var(--ink)] placeholder:text-[var(--muted)]/60"
+                      />
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          id="llmRestoreBtn"
+                          disabled={!llmReply}
+                          onClick={async () => {
+                            const { restored, count } = restoreAnonymizedText(llmReply, llmVault);
+                            setLlmReply(restored);
+                            try {
+                              await navigator.clipboard.writeText(restored);
+                              onToast(
+                                count > 0
+                                  ? t(`${count} alias dikembalikan & disalin ✓`, `${count} aliases restored & copied ✓`)
+                                  : t("Tidak ada alias Vault ditemukan di balasan.", "No Vault aliases found in reply."),
+                              );
+                            } catch {
+                              onToast(
+                                count > 0
+                                  ? t(`${count} alias dikembalikan ✓`, `${count} aliases restored ✓`)
+                                  : t("Tidak ada alias Vault ditemukan di balasan.", "No Vault aliases found in reply."),
+                              );
+                            }
+                          }}
+                          className="btn-brand-primary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-bold"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>{t("Restore Asli & Salin", "Restore & Copy")}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2.5 text-left">
+                  <div
+                    id="dropZone"
+                    data-dragging={dragging ? "true" : "false"}
+                    role="region"
+                    aria-label={isEn ? activeCfg.titleEn : activeCfg.title}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    className="sirna-drop-surface flex flex-col items-center justify-center rounded-[20px] px-4 py-7 sm:py-10 text-center transition-colors select-none"
+                  >
+                    <p className="sirna-drop-kicker">{t("01 · MASUKKAN FILE", "01 · ADD A FILE")}</p>
+                    <div className="sirna-drop-mark">
+                      {homeMode === "redact" ? (
+                        <EyeOff className="h-6 w-6" aria-hidden="true" />
+                      ) : homeMode === "docs" ? (
+                        <FileText className="h-6 w-6" aria-hidden="true" />
+                      ) : (
+                        <UploadCloud className="h-6 w-6" />
+                      )}
+                    </div>
+                    <h2 className="mt-3.5 text-[20px] font-bold tracking-[-0.03em]">
+                      {isEn ? activeCfg.titleEn : activeCfg.title}
+                    </h2>
+                    <p className="mt-1 text-[13.5px] text-[var(--muted)]">
+                      {isEn ? activeCfg.subtitleEn : activeCfg.subtitle}{" "}
+                      <span className="hidden sm:inline whitespace-nowrap">
+                        · {t("tempel", "paste")}{" "}
+                        <kbd className="telemetry-mono rounded-md border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
+                          Ctrl/⌘ V
+                        </kbd>
+                      </span>
+                    </p>
+
+                    <div
+                      className="mt-5 flex w-full flex-wrap items-center justify-center gap-2"
+                      onClick={e => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        id="pickLabel"
+                        onClick={onPickFiles}
+                        className="btn-save-primary inline-flex min-h-12 w-full sm:w-auto justify-center items-center gap-2 rounded-xl px-6 text-sm font-semibold"
                       >
                         <FolderOpen className="h-4 w-4" />
-                        <span>Folder</span>
+                        <span>{isEn ? activeCfg.ctaEn : activeCfg.cta}</span>
                       </button>
-                    )}
-                  </div>
-
-                  <p className="mt-3 text-[11px] font-medium leading-relaxed text-[var(--muted)]">
-                    {isEn ? activeCfg.formatsEn : activeCfg.formats}
-                  </p>
-                </div>
-                <details className="sirna-import-settings">
-                  <summary className="min-h-11 flex items-center justify-between gap-2 px-2 text-xs font-semibold cursor-pointer">
-                    <span>{t("Pengaturan pembersihan", "Cleaning options")}</span>
-                    <span className="text-[var(--muted)]">{profile === "deep" ? t("Mendalam", "Deep clean") : t("Standar", "Standard")}{instantVoid ? t(" · Otomatis", " · Auto") : ""}</span>
-                  </summary>
-                {/* Compact Airlock Mode Bar: Strip vs Void & Instant Void Toggle */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--subtle)] px-3 py-2">
-                  <div
-                    role="group"
-                    aria-label={t("Tingkat pembersihan", "Cleaning level")}
-                    className="inline-flex rounded-[10px] bg-[var(--subtle)] p-0.5"
-                  >
-                    <button
-                      type="button"
-                      data-home-profile="privacy"
-                      aria-pressed={profile !== "deep"}
-                      onClick={() => onChangeProfile("privacy")}
-                      className={`min-h-11 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
-                        profile !== "deep"
-                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-2xs"
-                          : "text-[var(--muted)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      {t("Standar", "Standard")}
-                    </button>
-                    <button
-                      type="button"
-                      data-home-profile="deep"
-                      aria-pressed={profile === "deep"}
-                      onClick={() => onChangeProfile("deep")}
-                      className={`min-h-11 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
-                        profile === "deep"
-                          ? "bg-[var(--brand)] text-[var(--brand-ink)] shadow-2xs"
-                          : "text-[var(--muted)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      {t("Mendalam", "Deep clean")}
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <label
-                      htmlFor="instantVoidToggle"
-                      className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-[var(--ink)]"
-                      title={t(
-                        "Langsung bersihkan & unduh nama acak hex otomatis setelah file dijatuhkan",
-                        "Automatically strip and download randomized hex files right after drop",
+                      {isTouch && homeMode === "all" && (
+                        <button
+                          type="button"
+                          id="videoPickBtn"
+                          onClick={onPickVideo}
+                          className="btn-action-tile inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[13px] font-bold"
+                        >
+                          <Film className="h-4 w-4" />
+                          <span>Video</span>
+                        </button>
                       )}
-                    >
-                      <Zap className="h-3.5 w-3.5 text-[var(--clean)]" />
-                      <span>{t("Otomatis unduh", "Auto-download")}</span>
-                    </label>
-                    <button
-                      id="instantVoidToggle"
-                      type="button"
-                      role="switch"
-                      aria-label={t("Bersihkan dan unduh otomatis", "Automatically clean and download")}
-                      aria-checked={instantVoid}
-                      onClick={() => onToggleInstantVoid(!instantVoid)}
-                      className={`relative inline-flex h-11 w-12 shrink-0 items-center rounded-full transition-colors ${
-                        instantVoid ? "bg-[var(--clean)]" : "bg-[var(--subtle)] border border-[var(--line)]"
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 rounded-full shadow-xs transition-transform ${
-                          instantVoid
-                            ? "translate-x-[28px] bg-[#050506]"
-                            : "translate-x-[4px] bg-[var(--ink)]"
-                        }`}
-                      />
-                    </button>
+                      {canPickFolder && !isTouch && homeMode !== "redact" && (
+                        <button
+                          type="button"
+                          id="folderBtn"
+                          onClick={onPickFolder}
+                          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-4 text-[13px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
+                        >
+                          <FolderOpen className="h-4 w-4" />
+                          <span>Folder</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="mt-3 text-[11px] font-medium leading-relaxed text-[var(--muted)]">
+                      {isEn ? activeCfg.formatsEn : activeCfg.formats}
+                    </p>
                   </div>
+                  <details className="sirna-import-settings">
+                    <summary className="min-h-11 flex items-center justify-between gap-2 px-2 text-xs font-semibold cursor-pointer">
+                      <span>{t("Pengaturan pembersihan", "Cleaning options")}</span>
+                      <span className="text-[var(--muted)]">{profile === "deep" ? t("Mendalam", "Deep clean") : t("Standar", "Standard")}{instantVoid ? t(" · Otomatis", " · Auto") : ""}</span>
+                    </summary>
+                  {/* Compact Airlock Mode Bar: Strip vs Void & Instant Void Toggle */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--subtle)] px-3 py-2">
+                    <div
+                      role="group"
+                      aria-label={t("Tingkat pembersihan", "Cleaning level")}
+                      className="inline-flex rounded-[10px] bg-[var(--subtle)] p-0.5"
+                    >
+                      <button
+                        type="button"
+                        data-home-profile="privacy"
+                        aria-pressed={profile !== "deep"}
+                        onClick={() => onChangeProfile("privacy")}
+                        className={`min-h-11 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
+                          profile !== "deep"
+                            ? "bg-[var(--surface)] text-[var(--ink)] shadow-2xs"
+                            : "text-[var(--muted)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        {t("Standar", "Standard")}
+                      </button>
+                      <button
+                        type="button"
+                        data-home-profile="deep"
+                        aria-pressed={profile === "deep"}
+                        onClick={() => onChangeProfile("deep")}
+                        className={`min-h-11 rounded-lg px-2.5 text-[11px] font-bold transition-colors ${
+                          profile === "deep"
+                            ? "bg-[var(--brand)] text-[var(--brand-ink)] shadow-2xs"
+                            : "text-[var(--muted)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        {t("Mendalam", "Deep clean")}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <label
+                        htmlFor="instantVoidToggle"
+                        className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-bold text-[var(--ink)]"
+                        title={t(
+                          "Langsung bersihkan & unduh nama acak hex otomatis setelah file dijatuhkan",
+                          "Automatically strip and download randomized hex files right after drop",
+                        )}
+                      >
+                        <Zap className="h-3.5 w-3.5 text-[var(--clean)]" />
+                        <span>{t("Otomatis unduh", "Auto-download")}</span>
+                      </label>
+                      <button
+                        id="instantVoidToggle"
+                        type="button"
+                        role="switch"
+                        aria-label={t("Bersihkan dan unduh otomatis", "Automatically clean and download")}
+                        aria-checked={instantVoid}
+                        onClick={() => onToggleInstantVoid(!instantVoid)}
+                        className={`relative inline-flex h-11 w-12 shrink-0 items-center rounded-full transition-colors ${
+                          instantVoid ? "bg-[var(--clean)]" : "bg-[var(--subtle)] border border-[var(--line)]"
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 rounded-full shadow-xs transition-transform ${
+                            instantVoid
+                              ? "translate-x-[28px] bg-[#050506]"
+                              : "translate-x-[4px] bg-[var(--ink)]"
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  </div>
+
+                    <p className="px-3 pb-2 text-xs leading-relaxed text-[var(--muted)]">{t("Mode mendalam dapat mengubah piksel atau mengode ulang file. Hasil tetap perlu ditinjau.", "Deep cleaning may modify pixels or re-encode files. Review the result before sharing.")}</p>
+                  </details>
                 </div>
+              )}
+            </div>
 
-                  <p className="px-3 pb-2 text-xs leading-relaxed text-[var(--muted)]">{t("Mode mendalam dapat mengubah piksel atau mengode ulang file. Hasil tetap perlu ditinjau.", "Deep cleaning may modify pixels or re-encode files. Review the result before sharing.")}</p>
-                </details>
+            <aside className="sirna-home-rail" aria-label={t("Pilih alat Sirna", "Choose a Sirna tool")}>
+              <div className="sirna-rail-heading">
+                <h2>{t("Pilih alat", "Choose a tool")}</h2>
               </div>
-            )}
-          </div>
+              <div className="sirna-goals">
+                <div
+                  id="homeModeRail"
+                  role="group"
+                  aria-label={t("Pilih tujuan cepat", "Choose quick goal")}
+                  className="grid grid-cols-4 gap-1.5"
+                >
+                  {HOME_MODES.map(m => {
+                    const Icon = m.icon;
+                    const active = homeMode === m.id;
+                    const label = isEn ? m.labelEn : m.label;
+                    const hint = isEn ? m.hintEn : m.hint;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        data-home-mode={m.id}
+                        aria-label={`${label} · ${hint}`}
+                        title={`${label} · ${hint}`}
+                        aria-pressed={active}
+                        onClick={() => {
+                          onChangeHomeMode(m.id);
+                          requestAnimationFrame(() => {
+                            const stage = document.querySelector(".sirna-stage");
+                            const header = document.querySelector("#homeTopBar .sirna-header-glass");
+                            if (!stage || !header) return;
 
-          <aside className="sirna-home-rail" aria-label={t("Pilih alat Sirna", "Choose a Sirna tool")}>
-          <div className="sirna-rail-heading">
-            <div>
-              <p className="sirna-kicker">{t("PILIH TUJUAN", "CHOOSE A TASK")}</p>
-              <h2>{t("Alat cepat", "Quick tools")}</h2>
-            </div>
-            <span className="sirna-rail-count" aria-hidden="true">04</span>
-          </div>
-          <div className="sirna-goals">
-            <div
-              id="homeModeRail"
-              role="group"
-              aria-label={t("Pilih tujuan cepat", "Choose quick goal")}
-              className="grid grid-cols-4 gap-1.5"
-            >
-              {HOME_MODES.map(m => {
-                const Icon = m.icon;
-                const active = homeMode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    data-home-mode={m.id}
-                    aria-pressed={active}
-                    onClick={() => { onChangeHomeMode(m.id); requestAnimationFrame(() => document.querySelector(".sirna-stage")?.scrollIntoView({ block: "nearest" })); }}
-                    className="sirna-quick-tool"
-                  >
-                    <span className="sirna-quick-icon"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-                    <span className="sirna-quick-copy">
-                      <strong>{isEn ? m.labelEn : m.label}</strong>
-                      <small>{isEn ? m.hintEn : m.hint}</small>
-                    </span>
-                    {active && <Check className="sirna-quick-check h-4 w-4" aria-hidden="true" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="sirna-rail-note">
-            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            <span>{t("File diproses di perangkat.", "Files are processed on this device.")}</span>
-          </div>
-          </aside>
+                            const stageBounds = stage.getBoundingClientRect();
+                            const headerBottom = header.getBoundingClientRect().bottom;
+                            const hiddenByHeader = stageBounds.top < headerBottom + 16;
+                            const belowViewport = stageBounds.bottom > window.innerHeight;
+                            if (hiddenByHeader || belowViewport) stage.scrollIntoView({ block: "start" });
+                          });
+                        }}
+                        className="sirna-quick-tool"
+                      >
+                        <span className="sirna-quick-icon"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                        <span className="sirna-quick-copy"><strong>{label}</strong></span>
+                        {active && <Check className="sirna-quick-check h-4 w-4" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {homeMode !== "all" && (
+                <button type="button" onClick={() => onChangeHomeMode("all")} className="sirna-mode-back">
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>{t("Semua file", "All files")}</span>
+                </button>
+              )}
+            </aside>
           </div>
 
 
