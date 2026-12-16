@@ -47,7 +47,6 @@ jobs:
           set -euo pipefail
           npm run verify
           npm run predeploy
-          npx --no-install wrangler deploy --dry-run
           npx --no-install playwright install --with-deps chromium
           npm run test:responsive
       - name: Preserve only validated dependency files

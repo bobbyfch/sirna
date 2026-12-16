@@ -9,7 +9,14 @@ test('Worker static assets and branch-safe deployment scripts', async () => {
   assert.equal(config.assets.directory, './dist');
   assert.equal(config.assets.not_found_handling, '404-page');
   assert.match(pkg.scripts['deploy:ci'], /predeploy/);
-  assert.match(pkg.scripts['deploy:ci'], /wrangler@4\.153\.0/);
+  if (pkg.devDependencies?.wrangler) {
+    assert.match(pkg.devDependencies.wrangler, /^4\.\d+\.\d+$/);
+    assert.equal(JSON.parse(await read('package-lock.json')).packages['node_modules/wrangler'].version, pkg.devDependencies.wrangler);
+    assert.match(pkg.scripts['deploy:ci'], /&& wrangler deploy$/);
+    assert.doesNotMatch(pkg.scripts['deploy:ci'], /npx/);
+  } else {
+    assert.match(pkg.scripts['deploy:ci'], /wrangler@4\.153\.0/);
+  }
   assert.equal(pkg.private, true);
   assert.ok(pkg.dependencies.react, 'React 19 dependency present');
   assert.ok(pkg.dependencies['lucide-react'], 'lucide-react dependency present');
