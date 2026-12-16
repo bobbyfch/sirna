@@ -16,3 +16,7 @@ Use Apple HIG for interaction semantics, with the web’s native conventions and
 - Verify the affected paths on applicable sizes, input methods, themes, high contrast, reduced motion, large text, keyboard and assistive technology, permissions, loading/offline states and meaningful recovery. Record PASS/FAIL/NOT TESTED; do not claim design or accessibility certification.
 
 Use Material 3 Expressive, Fluent 2, Spectrum 2 or Primer only for a reasoned platform or task exception.
+
+## Dependency security and CI
+
+Use the locked dependency graph and `npm ci`; run `npm run security:deps` before release and when dependencies change. Confirm current upstream advisory ranges and apply compatible fixes with a regenerated lockfile. Never use `npm audit fix --force`, suppress an unresolved finding, invent integrity hashes, or expose the development server by default. Preserve Node LTS security patches and the pinned local Wrangler CLI. Cloudflare Builds owns web deployments, including fail-closed high/critical dependency checks; use GitHub only for distinct verification. Retain exact-commit evidence, report untested runtime paths, and keep private source private. On release, review install scripts, check secrets and source with approved local scanners, and generate an SBOM (`npm sbom --sbom-format=cyclonedx`) without committing private evidence or enabling paid services.
