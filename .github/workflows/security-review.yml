@@ -1,0 +1,87 @@
+name: On-demand security review
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/security-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: security-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scan:
+    if: github.repository == 'bobbyfch/sirna' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: checkout
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Gitleaks - full reachable Git history (redacted)
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' -o "$d/gitleaks.tar.gz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $d/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$d/gitleaks.tar.gz" -C "$d" gitleaks
+          "$d/gitleaks" version
+          rc=0
+          "$d/gitleaks" git --log-opts="--all" --redact=100 --no-banner --report-format=json --report-path="$d/gitleaks.json" . >"$d/scan.log" 2>&1 || rc=$?
+          python - "$d/gitleaks.json" "$rc" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          if p.exists():
+              rows=json.loads(p.read_text())
+              print('Gitleaks findings:',len(rows))
+              # No secret material or location details in public logs.
+          else: print('Gitleaks did not produce a report; exit code:',sys.argv[2])
+          PY
+          exit "$rc"
+      - name: OSV - locked dependency graph
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' -o "$d/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  $d/osv-scanner" | sha256sum -c -
+          chmod +x "$d/osv-scanner"
+          "$d/osv-scanner" --version
+          "$d/osv-scanner" scan source --no-resolve --lockfile=package-lock.json
+      - name: Semgrep CE - local source scan, metrics disabled
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        shell: bash
+        env:
+          SEMGREP_SEND_METRICS: 'off'
+        run: |
+          set -euo pipefail
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          python -m venv "$d/venv"
+          "$d/venv/bin/python" -m pip install --disable-pip-version-check semgrep==1.189.0
+          rc=0
+          "$d/venv/bin/semgrep" scan --config p/default --metrics off --disable-version-check --error --json --output "$d/semgrep.json" src scripts public >"$d/scan.log" 2>&1 || rc=$?
+          python - "$d/semgrep.json" "$rc" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          if p.exists():
+              report=json.loads(p.read_text())
+              print('Semgrep findings:',len(report.get('results',[])),'scan errors:',len(report.get('errors',[])))
+              # No source snippets or finding locations in public logs.
+              if report.get('errors'): sys.exit(2)
+          else:
+              print('Semgrep report unavailable; exit code:',sys.argv[2]);sys.exit(2)
+          PY
+          exit "$rc"
