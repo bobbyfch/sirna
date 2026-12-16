@@ -59,6 +59,7 @@ jobs:
           chmod +x "$d/osv-scanner"
           "$d/osv-scanner" --version
           "$d/osv-scanner" scan source --no-resolve --lockfile=package-lock.json
+      # Re-run once when the scanner configuration changes; do not scan every push.
       - name: Semgrep CE - local source scan, metrics disabled
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         shell: bash
@@ -80,7 +81,7 @@ jobs:
               report=json.loads(p.read_text())
               print('Semgrep findings:',len(report.get('results',[])),'scan errors:',len(report.get('errors',[])))
               for rule in sorted({r.get('check_id','unknown') for r in report.get('results',[])}): print('Semgrep rule:',rule)
-              for kind in sorted({str(r.get('type','unknown')) for r in report.get('errors',[])}): print('Semgrep error type:',kind)
+              for kind in sorted({str(r.get('type','unknown')[0] if isinstance(r.get('type'),list) and r.get('type') else r.get('type','unknown')) for r in report.get('errors',[])}): print('Semgrep error type:',kind)
               # No source snippets or finding locations in public logs.
               if report.get('errors'): sys.exit(2)
           else:

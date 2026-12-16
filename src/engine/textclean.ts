@@ -242,6 +242,8 @@ export function anonymizeTextForLlm(
   );
   for (const term of terms) {
     const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Literal user term: every RegExp metacharacter is escaped above; only fixed boundaries are added.
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     const re = new RegExp(`(?<![A-Za-z0-9_\\uE100])${escaped}(?![A-Za-z0-9_\\uE101])`, "gi");
     text = text.replace(re, m => allocSentinel("TERM", "Istilah Kustom", m));
   }
@@ -312,9 +314,8 @@ export function restoreAnonymizedText(
   let out = input;
   let count = 0;
   for (const entry of vault) {
-    const escaped = entry.token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp(escaped, "g");
-    out = out.replace(re, () => {
+    if (!entry.token) continue;
+    out = out.replaceAll(entry.token, () => {
       count++;
       return entry.original;
     });

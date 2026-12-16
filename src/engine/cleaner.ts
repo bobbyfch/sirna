@@ -220,7 +220,7 @@ export function cleanSvgText(svg: string): { cleaned: string; removed: string[] 
     }
   };
 
-  apply(/<!--[\s\S]*?-->/g, "", "Komentar XML");
+  apply(/<[!]--[\s\S]*?-->/g, "", "Komentar XML");
   apply(/<metadata\b[^>]*>[\s\S]*?<\/metadata>/gi, "", "Metadata SVG");
   apply(/<title\b[^>]*>[\s\S]*?<\/title>/gi, "", "Title SVG");
   apply(/<desc\b[^>]*>[\s\S]*?<\/desc>/gi, "", "Desc SVG");

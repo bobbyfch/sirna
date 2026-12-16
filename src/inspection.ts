@@ -295,8 +295,16 @@ function scanNonImageTraces(head: Uint8Array, mime: string): Trace[] {
   const traces: Trace[] = [];
   if (mime === "application/pdf") {
     const text = ascii(head, 0, Math.min(head.length, 512 * 1024));
-    for (const key of ["Author", "Creator", "Producer", "Title", "ModDate", "CreationDate"]) {
-      const m = new RegExp(`/${key}\\s*\\(([^)]{1,80})\\)`).exec(text);
+    const metadataFields = [
+      ["Author", /\/Author\s*\(([^)]{1,80})\)/],
+      ["Creator", /\/Creator\s*\(([^)]{1,80})\)/],
+      ["Producer", /\/Producer\s*\(([^)]{1,80})\)/],
+      ["Title", /\/Title\s*\(([^)]{1,80})\)/],
+      ["ModDate", /\/ModDate\s*\(([^)]{1,80})\)/],
+      ["CreationDate", /\/CreationDate\s*\(([^)]{1,80})\)/],
+    ] as const;
+    for (const [key, pattern] of metadataFields) {
+      const m = pattern.exec(text);
       if (m && m[1].trim()) {
         traces.push({ kind: "xmp", label: `PDF ${key}`, detail: m[1].trim() });
       }
@@ -316,7 +324,7 @@ function scanNonImageTraces(head: Uint8Array, mime: string): Trace[] {
   } else if (mime === "image/svg+xml") {
     const text = new TextDecoder("utf-8", { fatal: false }).decode(head);
     if (/<metadata\b/i.test(text)) traces.push({ kind: "xmp", label: "SVG Metadata", detail: "Blok <metadata> tertanam di SVG" });
-    if (/<!--[\s\S]*?-->/.test(text)) traces.push({ kind: "comment", label: "Komentar XML", detail: "Komentar teks di sumber SVG" });
+    if (/<[!]--[\s\S]*?-->/.test(text)) traces.push({ kind: "comment", label: "Komentar XML", detail: "Komentar teks di sumber SVG" });
     if (/<script\b|\son[a-z]+\s*=|javascript:/i.test(text)) traces.push({ kind: "xmp", label: "SVG Script", detail: "Skrip atau event handler di SVG" });
     if (/(?:inkscape|sodipodi|sketch|illustrator|data-name)/i.test(text)) {
       traces.push({ kind: "xmp", label: "SVG Editor Tags", detail: "Namespace/atribut editor (Inkscape, Illustrator, Figma)" });

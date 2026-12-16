@@ -1279,3 +1279,14 @@ test('Receipt reports bounded findings instead of safety scores', () => {
   assert.equal(report.originNote, 'Limited or unavailable inspection');
   assert.ok(report.wipedBadges.includes('NOT A SAFETY CERTIFICATE'));
 });
+
+test('Custom vault terms are literal even with regex metacharacters; restoration does not interpolate dollars', () => {
+  const raw='Alpha (a+)+b and Alpha aaab';
+  const result=anonymizeTextForLlm(raw,['(a+)+b']);
+  assert.match(result.anonymized,/\[TERM_1\]/);
+  assert.match(result.anonymized,/aaab/);
+  assert.equal(restoreAnonymizedText(result.anonymized,result.vault).restored,raw);
+  const restored=restoreAnonymizedText('x [TERM_1] y [TERM_1]',[{token:'[TERM_1]',original:'$& $1',category:'test'}]);
+  assert.equal(restored.restored,'x $& $1 y $& $1');
+  assert.equal(restored.count,2);
+});

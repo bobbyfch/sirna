@@ -11,34 +11,33 @@ export interface OfficeCleanResult {
   note: string;
 }
 
-const CORE_FIELDS: Array<{ tag: string; label: string }> = [
-  { tag: "dc:creator", label: "Author" },
-  { tag: "cp:lastModifiedBy", label: "Editor terakhir" },
-  { tag: "dc:title", label: "Judul" },
-  { tag: "dc:subject", label: "Subjek" },
-  { tag: "dc:description", label: "Deskripsi" },
-  { tag: "cp:keywords", label: "Kata kunci" },
-  { tag: "cp:category", label: "Kategori" },
-  { tag: "cp:revision", label: "Revisi" },
-  { tag: "dcterms:created", label: "Tanggal dibuat" },
-  { tag: "dcterms:modified", label: "Tanggal diubah" },
+const CORE_FIELDS: Array<{ tag: string; label: string; pattern: RegExp }> = [
+  { tag: "dc:creator", label: "Author", pattern: /<dc:creator(\b[^>]*)>([\s\S]*?)<\/dc:creator>/gi },
+  { tag: "cp:lastModifiedBy", label: "Editor terakhir", pattern: /<cp:lastModifiedBy(\b[^>]*)>([\s\S]*?)<\/cp:lastModifiedBy>/gi },
+  { tag: "dc:title", label: "Judul", pattern: /<dc:title(\b[^>]*)>([\s\S]*?)<\/dc:title>/gi },
+  { tag: "dc:subject", label: "Subjek", pattern: /<dc:subject(\b[^>]*)>([\s\S]*?)<\/dc:subject>/gi },
+  { tag: "dc:description", label: "Deskripsi", pattern: /<dc:description(\b[^>]*)>([\s\S]*?)<\/dc:description>/gi },
+  { tag: "cp:keywords", label: "Kata kunci", pattern: /<cp:keywords(\b[^>]*)>([\s\S]*?)<\/cp:keywords>/gi },
+  { tag: "cp:category", label: "Kategori", pattern: /<cp:category(\b[^>]*)>([\s\S]*?)<\/cp:category>/gi },
+  { tag: "cp:revision", label: "Revisi", pattern: /<cp:revision(\b[^>]*)>([\s\S]*?)<\/cp:revision>/gi },
+  { tag: "dcterms:created", label: "Tanggal dibuat", pattern: /<dcterms:created(\b[^>]*)>([\s\S]*?)<\/dcterms:created>/gi },
+  { tag: "dcterms:modified", label: "Tanggal diubah", pattern: /<dcterms:modified(\b[^>]*)>([\s\S]*?)<\/dcterms:modified>/gi },
 ];
 
-const APP_FIELDS: Array<{ tag: string; label: string }> = [
-  { tag: "Company", label: "Perusahaan" },
-  { tag: "Manager", label: "Manajer" },
-  { tag: "Application", label: "Aplikasi" },
-  { tag: "AppVersion", label: "Versi aplikasi" },
-  { tag: "Template", label: "Template" },
+const APP_FIELDS: Array<{ tag: string; label: string; pattern: RegExp }> = [
+  { tag: "Company", label: "Perusahaan", pattern: /<Company(\b[^>]*)>([\s\S]*?)<\/Company>/gi },
+  { tag: "Manager", label: "Manajer", pattern: /<Manager(\b[^>]*)>([\s\S]*?)<\/Manager>/gi },
+  { tag: "Application", label: "Aplikasi", pattern: /<Application(\b[^>]*)>([\s\S]*?)<\/Application>/gi },
+  { tag: "AppVersion", label: "Versi aplikasi", pattern: /<AppVersion(\b[^>]*)>([\s\S]*?)<\/AppVersion>/gi },
+  { tag: "Template", label: "Template", pattern: /<Template(\b[^>]*)>([\s\S]*?)<\/Template>/gi },
 ];
 
 const EPOCH_ZIP_DATE = new Date(Date.UTC(1980, 0, 1, 12, 0, 0));
 
-function stripXmlTagValues(xml: string, fields: Array<{ tag: string; label: string }>, removed: string[]): string {
+function stripXmlTagValues(xml: string, fields: Array<{ tag: string; label: string; pattern: RegExp }>, removed: string[]): string {
   let next = xml;
   for (const f of fields) {
-    const escaped = f.tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp(`<${escaped}(\\b[^>]*)>([\\s\\S]*?)</${escaped}>`, "gi");
+    const re = f.pattern;
     next = next.replace(re, (full, attrs: string, inner: string) => {
       if (inner.trim().length > 0) {
         removed.push(f.label);
