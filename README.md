@@ -1,64 +1,70 @@
 <div align="center">
   <img src="public/assets/logo.svg" alt="Sirna" width="72" />
   <h1>Sirna</h1>
-  <p><strong>Know what your files reveal before you share them.</strong></p>
+  <p><strong>Cek dulu apa yang file-mu bocorkan, sebelum kamu kirim ke orang.</strong></p>
   <p>
-    <a href="https://sirna.limaraya.com/?lang=en">Open Sirna ↗</a>
-    · <a href="docs/privacy-assurance.md">Privacy boundaries</a>
-    · <a href="SECURITY.md">Security reporting</a>
+    <a href="https://sirna.limaraya.com/?lang=en">Buka Sirna ↗</a>
+    · <a href="docs/privacy-assurance.md">Batas privasi</a>
+    · <a href="SECURITY.md">Lapor keamanan</a>
   </p>
   <p>
-    <a href="https://github.com/bobbyfch/sirna/actions/workflows/ui-qa.yml"><img src="https://github.com/bobbyfch/sirna/actions/workflows/ui-qa.yml/badge.svg?branch=main" alt="UI QA workflow status" /></a>
-    <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="AGPL-3.0 license" /></a>
+    <a href="https://github.com/bobbyfch/sirna/actions/workflows/ui-qa.yml"><img src="https://github.com/bobbyfch/sirna/actions/workflows/ui-qa.yml/badge.svg?branch=main" alt="Status workflow UI QA" /></a>
+    <a href="LICENSE"><img src="docs/readme/badge-license.svg" alt="Lisensi AGPL-3.0" /></a>
   </p>
 </div>
 
 <p align="center">
-  <a href="https://sirna.limaraya.com/?lang=en"><img src="docs/readme/sirna-home.png" alt="Sirna desktop home with a three-step workflow, file import and four icon-led quick tools" width="960" /></a>
+  <a href="https://sirna.limaraya.com/?lang=en"><img src="docs/readme/sirna-home.png" alt="Halaman utama Sirna di desktop: alur tiga langkah, impor file, empat alat cepat" width="960" /></a>
 </p>
 
-<p align="center"><sub>Choose a file, review what it reveals, then export a cleaner copy.</sub></p>
+Sirna memeriksa dan membersihkan gambar, dokumen, audio, teks, tautan, dan kode QR langsung di browser. Tanpa akun, file tidak diunggah ke server.
 
-Sirna helps you inspect and clean images, documents, audio, text, links and QR codes in your browser. No account is required.
+## Cara pakai
 
-## 🧭 A simple workflow
-
-| 📂 Choose | 👁️ Review | ⬇️ Export |
+| 1. Pilih | 2. Periksa | 3. Ekspor |
 | --- | --- | --- |
-| Open a file, folder or sample. | Inspect findings and choose what to clean or redact. | Save the result, then check it before sharing. |
+| Buka file, folder, atau contoh bawaan. | Lihat temuan, pilih yang mau dibersihkan atau disensor. | Simpan hasilnya, lalu periksa lagi sebelum dibagikan. |
 
-## ✨ What you can do
+## Yang bisa dilakukan
 
-- **Inspect files:** review image metadata and GPS, PDF metadata and scripts, Office properties, audio tags, URLs and QR destinations.
-- **Redact sensitive content:** use editable presets for common Indonesian documents. Local OCR and QR detection can suggest areas to cover.
-- **Clean and export:** remove recognized metadata, compress files, replace filenames, organize or sign PDFs, and mask text with reversible local aliases.
-- **Verify the result:** reopen exports and inspect the pixels or fields that matter. Solid blocks are safer for image redaction than blur, pixelation or emoji.
+- **Periksa file:** metadata dan GPS gambar, metadata dan script PDF, properti Office, tag audio, URL, dan tujuan QR.
+- **Sensor isi sensitif:** preset yang bisa diedit untuk dokumen Indonesia yang umum. OCR dan deteksi QR lokal bisa menyarankan area yang perlu ditutup.
+- **Bersihkan dan ekspor:** hapus metadata yang dikenali, kompres file, ganti nama file, susun atau tandatangani PDF, samarkan teks dengan alias lokal yang bisa dibalik.
+- **Verifikasi hasil:** buka lagi hasil ekspor dan periksa piksel atau field yang penting. Blok solid lebih aman untuk sensor gambar daripada blur, pikselasi, atau emoji.
 
-## 🔐 Privacy, with clear limits
+## Privasi, dengan batas yang jelas
 
-Files are processed in the browser. The app and its models may request same-origin assets until they are cached; local file history is opt-in. Findings cover recognized patterns and formats, so Sirna does not promise anonymity, AI provenance removal, malware detection or that a file is safe to share.
+File diproses di browser. Aplikasi dan modelnya bisa meminta aset same-origin sampai ter-cache; riwayat file lokal bersifat opt-in. Temuan hanya mencakup pola dan format yang dikenali, jadi Sirna tidak menjanjikan anonimitas, penghapusan jejak asal-usul AI, deteksi malware, atau bahwa sebuah file aman dibagikan.
 
-See [privacy assurance](docs/privacy-assurance.md) for format coverage, storage and network details.
+Detail cakupan format, penyimpanan, dan jaringan ada di [privacy assurance](docs/privacy-assurance.md).
 
-## 🧰 Built with
+## Status
 
-React · TypeScript · Vite · Tailwind CSS · Base UI · Motion · Lucide · Cloudflare Workers
+Live di [sirna.limaraya.com](https://sirna.limaraya.com/). QA perangkat fisik (POCO F6) masih jadi prioritas; jangan anggap semua format teruji di semua perangkat.
 
-## 🚀 Run the app
+## Jalanin lokal
 
-Requires Node.js 24–26 and npm.
+Butuh Node.js 24–26 dan npm.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-For the release checks, run `npm run verify` and `npm run test:responsive`. See the [UI contract](docs/quiet-privacy-ui.md) before changing the workbench or export flow.
+Cek rilis: `npm run verify` dan `npm run test:responsive`. Baca [kontrak UI](docs/quiet-privacy-ui.md) sebelum mengubah workbench atau alur ekspor.
 
-## 📚 Project notes
+## Struktur
 
-- [Privacy assurance and release checks](docs/privacy-assurance.md)
-- [UI and interaction contract](docs/quiet-privacy-ui.md)
-- [Security policy](SECURITY.md)
-- [Brand policy](TRADEMARKS.md)
-- [License](LICENSE) · AGPL-3.0
+- `src/` — aplikasi (React, TypeScript, Vite, Tailwind CSS, Base UI, Motion, Lucide)
+- `public/` — aset statis dan logo
+- `docs/` — privasi, kontrak UI, catatan proyek
+- `tests/` — pengujian
+- `wrangler.jsonc` — deploy Cloudflare Workers
+
+## Catatan proyek
+
+- [Privacy assurance dan cek rilis](docs/privacy-assurance.md)
+- [Kontrak UI dan interaksi](docs/quiet-privacy-ui.md)
+- [Kebijakan keamanan](SECURITY.md)
+- [Kebijakan brand](TRADEMARKS.md)
+- [Lisensi](LICENSE) · AGPL-3.0
